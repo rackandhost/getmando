@@ -81,4 +81,61 @@ describe('SearchTriggerComponent', () => {
 
     await expectNoAxeViolations(view.container);
   });
+
+  describe('in the rail', () => {
+    const setupRail = async () => {
+      const view = await render(SearchTriggerComponent, { inputs: { variant: 'rail' } });
+      return { ...view, modal: TestBed.inject(SearchModalService) };
+    };
+
+    it('is a button named Search that announces the shortcut and the dialog it opens', async () => {
+      await setupRail();
+
+      const trigger = screen.getByRole('button', { name: 'Search' });
+
+      expect(trigger).toHaveAttribute('aria-keyshortcuts', '/');
+      expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
+    });
+
+    it('shows the word Search and a / keycap hidden from assistive technology', async () => {
+      await setupRail();
+
+      const trigger = screen.getByRole('button', { name: 'Search' });
+      const keycap = trigger.querySelector('[data-keycap]');
+
+      expect(trigger).toHaveTextContent('Search');
+      expect(keycap).toHaveTextContent('/');
+      expect(keycap).toHaveAttribute('aria-hidden', 'true');
+      // The name is the visible text, without the keycap (WCAG 2.5.3, label-content-name-mismatch).
+      expect(trigger).toHaveAccessibleName('Search');
+      expect(trigger).not.toHaveAttribute('aria-label');
+    });
+
+    it('opens the modal on click and from the keyboard', async () => {
+      const { modal } = await setupRail();
+      const trigger = screen.getByRole('button', { name: 'Search' });
+
+      await userEvent.click(trigger);
+      expect(modal.isOpen()).toBe(true);
+
+      modal.close();
+      trigger.focus();
+      await userEvent.keyboard('{Enter}');
+      expect(modal.isOpen()).toBe(true);
+    });
+
+    it('is where focus returns after the modal opened from "/"', async () => {
+      const { modal } = await setupRail();
+
+      modal.focusTrigger();
+
+      expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus();
+    });
+
+    it('has no accessibility violations', async () => {
+      const view = await setupRail();
+
+      await expectNoAxeViolations(view.container);
+    });
+  });
 });

@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
+import userEvent from '@testing-library/user-event';
 import { render, screen, within } from '@testing-library/angular';
 
 import {
@@ -102,6 +103,33 @@ describe('DashboardVerticalComponent', () => {
 
     return { ...view, settingsState };
   };
+
+  it('has no in-page search field and no engine selector: one Search button in the rail', async () => {
+    await setup();
+
+    const rail = screen.getByRole('complementary', { name: 'Dashboard' });
+
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Select search engine/ })).not.toBeInTheDocument();
+    const trigger = within(rail).getByRole('button', { name: 'Search' });
+    expect(trigger).toHaveAttribute('aria-keyshortcuts', '/');
+    expect(trigger.querySelector('[data-keycap]')).toHaveTextContent('/');
+  });
+
+  it('opens the search modal from the rail button', async () => {
+    const view = await setup();
+    const modal = TestBed.inject(SearchModalService);
+
+    await userEvent.click(
+      within(screen.getByRole('complementary', { name: 'Dashboard' })).getByRole('button', {
+        name: 'Search',
+      }),
+    );
+    view.fixture.detectChanges();
+
+    expect(modal.isOpen()).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('open');
+  });
 
   it('opens the search modal on "/"', async () => {
     const view = await setup();
@@ -219,8 +247,7 @@ describe('DashboardVerticalComponent', () => {
       // compact position of the actions, right after the brand
       'Open configurator',
       'Change theme, current: Dark',
-      'Select search engine, Apps',
-      'Search applications',
+      expect.stringContaining('Search'),
       'Apps',
       'Media',
       // wide position of the actions, after the categories

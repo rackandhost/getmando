@@ -2,16 +2,27 @@
   #trigger
   aria-haspopup="dialog"
   aria-keyshortcuts="/"
-  aria-label="Search"
-  class="group grid size-11 shrink-0 place-items-center rounded-xl text-text"
-  title="Search  /"
   type="button"
   [attr.aria-expanded]="modal.isOpen()"
+  [attr.aria-label]="variant() === 'icon' ? 'Search' : null"
+  [attr.title]="variant() === 'icon' ? 'Search  /' : null"
+  [class]="buttonClass()"
   (click)="modal.open()"
 >
-  <span
-    class="grid size-9 place-items-center rounded-[10px] border border-line bg-surface-2 transition-transform group-active:scale-95"
-  >
-    <ng-icon aria-hidden="true" class="text-lg" name="heroMagnifyingGlass" />
-  </span>
+  @if (variant() === 'icon') {
+    <span
+      class="grid size-9 place-items-center rounded-[10px] border border-line bg-surface-2 transition-transform group-active:scale-95"
+    >
+      <ng-icon aria-hidden="true" class="text-lg" name="heroMagnifyingGlass" />
+    </span>
+  } @else {
+    <ng-icon aria-hidden="true" class="shrink-0 text-base" name="heroMagnifyingGlass" />
+    <span class="min-w-0 flex-1 truncate">Search</span>
+    <span
+      aria-hidden="true"
+      class="inline-flex h-[22px] min-w-[22px] shrink-0 items-center justify-center rounded-md border border-line bg-surface-2 px-1.5 font-mono text-[11px] font-medium text-muted"
+      data-keycap
+      >/</span
+    >
+  }
 </button>

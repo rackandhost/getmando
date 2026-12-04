@@ -14,11 +14,9 @@
     </div>
 
     <!-- The anchor sits 12 px (the rail padding) below the previous block, so once the rail is stuck nothing of that block shows above it. -->
-    <app-finder
-      class="block min-w-0 max-[1024px]:mt-0.5 max-[1024px]:basis-full"
-      data-rail-anchor
-      variant="rail"
-    />
+    <div class="block min-w-0 max-[1024px]:mt-0.5 max-[1024px]:basis-full" data-rail-anchor>
+      <app-search-trigger variant="rail" />
+    </div>
 
     <app-rail-categories />
 

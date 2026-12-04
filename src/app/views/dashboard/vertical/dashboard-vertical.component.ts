@@ -7,7 +7,6 @@ import { CategoryService } from '../../../core/services/category.service';
 import { SearchService } from '../../../core/services/search.service';
 
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
-import { AppFinderComponent } from '../../../shared/components/app-finder/app-finder.component';
 import { AppFooterComponent } from '../../../shared/components/app-footer/app-footer.component';
 import { AppLoadingComponent } from '../../../shared/components/app-loading/app-loading.component';
 import { AppRailActionsComponent } from '../../../shared/components/rail/app-rail-actions.component';
@@ -16,6 +15,7 @@ import { AppRailCategoriesComponent } from '../../../shared/components/rail/app-
 import { AppRailClockComponent } from '../../../shared/components/rail/app-rail-clock.component';
 import { AppRailComponent } from '../../../shared/components/rail/app-rail.component';
 import { SearchModalComponent } from '../../../shared/components/search-modal/search-modal.component';
+import { SearchTriggerComponent } from '../../../shared/components/search-trigger/search-trigger.component';
 import { SearchShortcutDirective } from '../../../shared/directives/search-shortcut.directive';
 
 /**
@@ -29,7 +29,6 @@ import { SearchShortcutDirective } from '../../../shared/directives/search-short
   imports: [
     NgIcon,
     AppCardComponent,
-    AppFinderComponent,
     AppFooterComponent,
     AppLoadingComponent,
     AppRailActionsComponent,
@@ -38,6 +37,7 @@ import { SearchShortcutDirective } from '../../../shared/directives/search-short
     AppRailClockComponent,
     AppRailComponent,
     SearchModalComponent,
+    SearchTriggerComponent,
   ],
   templateUrl: 'dashboard-vertical.component.html',
   viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
