@@ -735,4 +735,68 @@ describe('SearchModalComponent', () => {
       expect(event.defaultPrevented).toBe(true);
     });
   });
+
+  describe('Escape', () => {
+    const pressEscape = (target: HTMLElement) => {
+      const event = new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      sync();
+      return event;
+    };
+
+    it('closes the modal and clears the query from the query field', async () => {
+      await setup();
+      open();
+      await type('media');
+
+      pressEscape(field());
+
+      expect(dialog()).not.toHaveAttribute('open');
+      expect(modal.isOpen()).toBe(false);
+      open();
+      expect(field()).toHaveValue('');
+    });
+
+    it('closes the modal from the ESC button too', async () => {
+      await setup();
+      open();
+
+      pressEscape(closeButton());
+
+      expect(dialog()).not.toHaveAttribute('open');
+      expect(modal.isOpen()).toBe(false);
+    });
+
+    it('hands focus back like every other way out', async () => {
+      await setup();
+      const origin = button();
+      origin.focus();
+      open();
+
+      pressEscape(field());
+
+      expect(origin).toHaveFocus();
+    });
+  });
+
+  describe('Home and End', () => {
+    it.each(['Home', 'End'])('are not bound, so %s keeps moving the text cursor', async (key) => {
+      await setup();
+      open();
+      await userEvent.hover(options()[2]);
+      const highlighted = selected();
+
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      field().dispatchEvent(event);
+      sync();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(selected()).toEqual(highlighted);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
 });

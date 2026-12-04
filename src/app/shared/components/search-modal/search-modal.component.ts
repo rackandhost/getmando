@@ -216,11 +216,17 @@ export class SearchModalComponent {
   }
 
   /**
-   * The native modal keeps focus off the page but lets it leave for the browser's own interface after
-   * the last control. The dialog has two focusable controls, the query field and `ESC`, so wrapping at
-   * those two edges keeps `Tab` and `Shift+Tab` cycling inside it.
+   * `Escape` closes and clears from anywhere in the dialog. `Tab` is wrapped by hand: the native modal
+   * keeps focus off the page but lets it leave for the browser's own interface after the last control.
+   * The dialog has two focusable controls, the query field and `ESC`, so wrapping at those two edges
+   * keeps `Tab` and `Shift+Tab` cycling inside it.
    */
   protected onDialogKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.close();
+      return;
+    }
     if (event.key !== 'Tab') return;
     const first = this.queryField().nativeElement;
     const last = this.closeButton().nativeElement;
