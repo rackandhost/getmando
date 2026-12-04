@@ -46,13 +46,11 @@ describe('DashboardVerticalComponent', () => {
 
   const setup = async ({
     apps = [plex, radarr, sonarr] as SelfhostedApp[] | null,
-    query = '',
     selected = 'media',
     settings = DEFAULT_DASHBOARD_CONFIG.settings,
     theme = 'dark',
   }: {
     apps?: SelfhostedApp[] | null;
-    query?: string;
     selected?: string;
     settings?: DashboardSettings;
     theme?: ThemeId;
@@ -68,17 +66,14 @@ describe('DashboardVerticalComponent', () => {
             appVersion: '2.2.0',
             filteredApps: signal(apps ?? undefined),
             apps: signal<SelfhostedApp[]>([]),
-            setSearchQuery: vi.fn(),
             setSelectedCategory: vi.fn(),
           },
         },
         {
           provide: SearchService,
           useValue: {
-            searchQuery: signal(query),
             searchEngines: signal([]),
             matchApps: (items: SelfhostedApp[]) => items,
-            haveSearch: signal(query.trim() !== ''),
           },
         },
         {
@@ -175,10 +170,10 @@ describe('DashboardVerticalComponent', () => {
       expect(within(screen.getByRole('main')).getByText('3 items')).toBeInTheDocument();
     });
 
-    it('reads Results and a singular count while a query is active', async () => {
-      await setup({ apps: [plex], query: 'plex' });
+    it('reads the category and a singular count', async () => {
+      await setup({ apps: [plex] });
 
-      expect(screen.getByRole('heading', { level: 2, name: 'Results' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 2, name: 'Media' })).toBeInTheDocument();
       expect(within(screen.getByRole('main')).getByText('1 item')).toBeInTheDocument();
     });
 
@@ -224,15 +219,18 @@ describe('DashboardVerticalComponent', () => {
     expect(screen.queryByRole('list', { name: 'Applications' })).not.toBeInTheDocument();
   });
 
-  it('shows the empty state in the main column', async () => {
-    await setup({ apps: [], query: 'zzz' });
+  it('shows the empty state in the main column with the configuration copy', async () => {
+    await setup({ apps: [] });
 
     const main = screen.getByRole('main');
 
     expect(
       within(main).getByRole('heading', { name: 'No applications found' }),
     ).toBeInTheDocument();
-    expect(within(main).getByText(/Try adjusting your search query/)).toBeInTheDocument();
+    expect(
+      within(main).getByText('Add some applications to your dashboard.yaml configuration.'),
+    ).toBeInTheDocument();
+    expect(within(main).queryByText(/Try adjusting your search query/)).not.toBeInTheDocument();
   });
 
   it('draws the controls in DOM order: brand, compact actions, search, categories, wide actions, cards', async () => {
@@ -279,7 +277,7 @@ describe('DashboardVerticalComponent', () => {
   });
 
   it.each([
-    ['empty', { apps: [] as SelfhostedApp[], query: 'zzz' }],
+    ['empty', { apps: [] as SelfhostedApp[] }],
     ['loading', { apps: null }],
   ])('has no accessibility violations when %s', async (_state, options) => {
     const { container } = await setup(options);

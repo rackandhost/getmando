@@ -48,18 +48,6 @@ describe('SearchService', () => {
     service = TestBed.inject(SearchService);
   });
 
-  it('publishes query state and derives whether a meaningful search exists', () => {
-    expect(service.searchQuery()).toBe('');
-    expect(service.haveSearch()).toBe(false);
-
-    service.setSearchQuery('  Plex  ');
-    expect(service.searchQuery()).toBe('  Plex  ');
-    expect(service.haveSearch()).toBe(true);
-
-    service.setSearchQuery('   ');
-    expect(service.haveSearch()).toBe(false);
-  });
-
   it('projects configured search engines and preserves unknown entries as undefined', () => {
     expect(service.searchEngines()).toEqual([]);
 

@@ -45,14 +45,12 @@ describe('DashboardHorizontalComponent', () => {
 
   const settingsState = signal<DashboardSettings>(DEFAULT_DASHBOARD_CONFIG.settings);
   const selectedCategory = signal(APP_CATEGORY.id);
-  const haveSearch = signal(false);
   const themeStub = themeServiceStub();
 
   const appServiceMock = {
     appVersion: '0.2.0-test',
     filteredApps: signal<SelfhostedApp[] | undefined>([]),
     apps: signal<SelfhostedApp[]>([]),
-    setSearchQuery: vi.fn(),
     setSelectedCategory: vi.fn(),
   };
 
@@ -62,25 +60,21 @@ describe('DashboardHorizontalComponent', () => {
 
   const setup = async ({
     filteredApps = [] as SelfhostedApp[] | null,
-    searchQuery = '',
     settings = DEFAULT_DASHBOARD_CONFIG.settings,
     darkTheme = true,
     scrollState,
     withShell = false,
   }: {
     filteredApps?: SelfhostedApp[] | null;
-    searchQuery?: string;
     settings?: DashboardSettings;
     darkTheme?: boolean;
     scrollState?: Pick<ScrollStateService, 'register'>;
     /** Renders the page inside `app-shell`, which owns the footer. */
     withShell?: boolean;
   } = {}) => {
-    appServiceMock.setSearchQuery.mockReset();
     appServiceMock.setSelectedCategory.mockReset();
     iconServiceMock.getIconUrl.mockClear();
     settingsState.set(settings);
-    haveSearch.set(false);
     selectedCategory.set(APP_CATEGORY.id);
     themeStub.theme.set(darkTheme ? 'dark' : 'light');
     appServiceMock.filteredApps = signal(filteredApps ?? undefined);
@@ -93,10 +87,8 @@ describe('DashboardHorizontalComponent', () => {
       {
         provide: SearchService,
         useValue: {
-          searchQuery: signal(searchQuery),
           searchEngines: signal([]),
           matchApps: (items: SelfhostedApp[]) => items,
-          haveSearch,
         },
       },
       {
@@ -215,10 +207,8 @@ describe('DashboardHorizontalComponent', () => {
         {
           provide: SearchService,
           useValue: {
-            searchQuery: signal(''),
             searchEngines: signal([]),
             matchApps: (items: SelfhostedApp[]) => items,
-            haveSearch,
           },
         },
         {
@@ -264,10 +254,8 @@ describe('DashboardHorizontalComponent', () => {
         {
           provide: SearchService,
           useValue: {
-            searchQuery: signal(''),
             searchEngines: signal([]),
             matchApps: (items: SelfhostedApp[]) => items,
-            haveSearch,
           },
         },
         {
@@ -300,19 +288,9 @@ describe('DashboardHorizontalComponent', () => {
     await expectNoAxeViolations(view.container);
   });
 
-  it('should have no accessibility violations in the empty search state', async () => {
-    const view = await setup({
-      filteredApps: [],
-      searchQuery: 'plex',
-    });
-
-    await expectNoAxeViolations(document.body);
-  });
-
   it('should have no accessibility violations in the empty default state', async () => {
     await setup({
       filteredApps: [],
-      searchQuery: '',
     });
 
     await expectNoAxeViolations(document.body);
@@ -373,30 +351,16 @@ describe('DashboardHorizontalComponent', () => {
     expect(screen.queryByText('No applications found')).not.toBeInTheDocument();
   });
 
-  it('should render the empty state for an active search', async () => {
+  it('should render the empty state with the configuration copy', async () => {
     await setup({
       filteredApps: [],
-      searchQuery: 'plex',
-    });
-
-    expect(screen.getByText('No applications found')).toBeInTheDocument();
-    expect(
-      screen.getByText('Try adjusting your search query or select a different category.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Applications' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Loading dashboard...')).not.toBeInTheDocument();
-  });
-
-  it('should render the empty state without a search query', async () => {
-    await setup({
-      filteredApps: [],
-      searchQuery: '',
     });
 
     expect(screen.getByText('No applications found')).toBeInTheDocument();
     expect(
       screen.getByText('Add some applications to your dashboard.yaml configuration.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Try adjusting your search query/)).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Applications' })).not.toBeInTheDocument();
     expect(screen.queryByText('Loading dashboard...')).not.toBeInTheDocument();
   });
@@ -405,7 +369,7 @@ describe('DashboardHorizontalComponent', () => {
     const emoji = /\p{Extended_Pictographic}/u;
 
     it('shows a titled card with a decorative magnifier-minus icon and no emoji', async () => {
-      await setup({ filteredApps: [], searchQuery: 'plex' });
+      await setup({ filteredApps: [] });
 
       const title = screen.getByRole('heading', { level: 2, name: 'No applications found' });
       const card = title.closest('section');
@@ -418,17 +382,25 @@ describe('DashboardHorizontalComponent', () => {
       expect(card?.textContent).not.toMatch(emoji);
     });
 
-    it('keeps the category tabs disabled while a search has no results', async () => {
-      const view = await setup({ filteredApps: [], searchQuery: 'plex' });
-      haveSearch.set(true);
-      await view.fixture.whenStable();
+    it('leaves the category tabs alone while a query is typed in the search modal', async () => {
+      const view = await setup({ filteredApps: [appFixture] });
+      TestBed.inject(SearchModalService).open();
+      view.fixture.detectChanges();
 
-      const tabs = within(screen.getByRole('navigation', { name: 'Categories' }))
+      await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'zzzz');
+
+      const nav = screen.getByRole('navigation', { name: 'Categories' });
+      const tabs = within(nav)
         .getAllByRole('button')
         .filter((button) => button.hasAttribute('aria-pressed'));
-
       expect(tabs.length).toBeGreaterThan(0);
-      tabs.forEach((tab) => expect(tab).toBeDisabled());
+      tabs.forEach((tab) => expect(tab).toBeEnabled());
+      expect(within(nav).getByRole('button', { name: 'Apps' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(nav.style.opacity).toBe('');
+      expect(screen.getByRole('list', { name: 'Applications' })).toBeInTheDocument();
     });
   });
 

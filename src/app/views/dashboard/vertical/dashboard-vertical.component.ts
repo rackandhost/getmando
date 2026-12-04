@@ -4,7 +4,6 @@ import { heroMagnifyingGlassMinus } from '@ng-icons/heroicons/outline';
 
 import { AppService } from '../../../core/services/app.service';
 import { CategoryService } from '../../../core/services/category.service';
-import { SearchService } from '../../../core/services/search.service';
 
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
 import { AppFooterComponent } from '../../../shared/components/app-footer/app-footer.component';
@@ -47,15 +46,11 @@ import { SearchShortcutDirective } from '../../../shared/directives/search-short
 })
 export class DashboardVerticalComponent {
   private readonly categoryService = inject(CategoryService);
-  private readonly searchService = inject(SearchService);
 
   protected readonly filteredApps = inject(AppService).filteredApps;
-  protected readonly searchQuery = this.searchService.searchQuery;
 
-  /** The selected category's name, or `Results` while a query is active. */
+  /** The selected category's name. */
   protected readonly heading = computed(() => {
-    if (this.searchService.haveSearch()) return 'Results';
-
     const selected = this.categoryService.selectedCategory();
     return (
       this.categoryService.categories().find((category) => category.id === selected)?.name ?? ''

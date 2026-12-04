@@ -131,14 +131,11 @@ describe('AppService', () => {
     });
   });
 
-  it('delegates search and category setters', () => {
-    const searchSpy = vi.spyOn(searchService, 'setSearchQuery');
+  it('delegates the category setter', () => {
     const categorySpy = vi.spyOn(categoryService, 'setSelectedCategory');
 
-    service.setSearchQuery('plex');
     service.setSelectedCategory('media');
 
-    expect(searchSpy).toHaveBeenCalledWith('plex');
     expect(categorySpy).toHaveBeenCalledWith('media');
   });
 
@@ -163,7 +160,7 @@ describe('AppService', () => {
       expect(service.filteredApps()).toBeUndefined();
     });
 
-    it('shows the selected category and ignores a standing search query', () => {
+    it('shows the selected category', () => {
       configState.set(
         createConfig({
           applications: [
@@ -174,7 +171,6 @@ describe('AppService', () => {
         }),
       );
       categoryService.setSelectedCategory('media');
-      searchService.setSearchQuery('zzz-no-match');
 
       expect(service.filteredApps()?.map(({ id }) => id)).toEqual(['plex', 'radarr']);
     });
@@ -186,7 +182,6 @@ describe('AppService', () => {
         }),
       );
       categoryService.setSelectedCategory(FAVORITES_CATEGORY.id);
-      searchService.setSearchQuery('radarr');
 
       expect(service.filteredApps()?.map(({ id }) => id)).toEqual(['plex']);
     });

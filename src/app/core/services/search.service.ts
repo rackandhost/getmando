@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 
 import { ConfigService } from './config.service';
 
@@ -18,9 +18,6 @@ import {
 export class SearchService {
   private configService = inject(ConfigService);
 
-  private readonly searchQueryState = signal('');
-  readonly searchQuery = this.searchQueryState.asReadonly();
-  readonly haveSearch = computed(() => this.searchQuery().trim() !== '');
   readonly searchEngines = computed(() =>
     (this.configService.config()?.settings.searchEngines ?? []).map(this.getSearchEngineById),
   );
@@ -32,14 +29,6 @@ export class SearchService {
    */
   getSearchEngineById(engineId: string): SearchEngine | undefined {
     return DEFAULT_DASHBOARD_SEARCH_ENGINES.find((engine) => engine.id === engineId);
-  }
-
-  /**
-   * Update search query
-   * @param query - Search query string
-   */
-  setSearchQuery(query: string): void {
-    this.searchQueryState.set(query);
   }
 
   /**

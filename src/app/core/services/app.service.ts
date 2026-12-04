@@ -75,14 +75,6 @@ export class AppService {
   }
 
   /**
-   * Update search query
-   * @param query - Search query string
-   */
-  setSearchQuery(query: string): void {
-    this.searchService.setSearchQuery(query);
-  }
-
-  /**
    * Update selected category
    * @param categoryId - Category ID
    */

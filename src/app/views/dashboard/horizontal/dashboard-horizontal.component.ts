@@ -12,7 +12,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroMagnifyingGlassMinus } from '@ng-icons/heroicons/outline';
 
 import { AppService } from '../../../core/services/app.service';
-import { SearchService } from '../../../core/services/search.service';
 import { SettingsService } from '../../../core/services/settings.service';
 
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
@@ -55,12 +54,10 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 228;
 })
 export class DashboardHorizontalComponent {
   private readonly appService = inject(AppService);
-  private readonly searchService = inject(SearchService);
   private readonly settingsService = inject(SettingsService);
   private readonly document = inject(DOCUMENT);
 
   readonly filteredApps = this.appService.filteredApps;
-  readonly searchQuery = this.searchService.searchQuery;
 
   /** Above 600 px wide the desktop dock is the sticky one; at or below it the mobile dock (the tabs) is. */
   private readonly desktop = signal(true);

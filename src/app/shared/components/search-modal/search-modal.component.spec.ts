@@ -535,16 +535,6 @@ describe('SearchModalComponent', () => {
         }),
       ).toBeInTheDocument();
     });
-
-    it('does not drive the dashboard search state', async () => {
-      await setup();
-      const setSearchQuery = vi.spyOn(TestBed.inject(SearchService), 'setSearchQuery');
-      open();
-
-      await type('media');
-
-      expect(setSearchQuery).not.toHaveBeenCalled();
-    });
   });
 
   describe('status pill', () => {
