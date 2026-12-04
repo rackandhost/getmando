@@ -82,4 +82,26 @@ export class SearchService {
         app.tags.some((tag) => tag.toLowerCase().includes(lowerQuery)),
     );
   }
+
+  /**
+   * Match applications and bookmarks for the search modal.
+   * Independent of category and favourites; the query is trimmed and an empty
+   * query keeps everything in its original order.
+   * @param apps - Applications and bookmarks to match
+   * @param query - Search query
+   * @returns Matching items
+   */
+  matchApps(apps: SelfhostedApp[], query: string): SelfhostedApp[] {
+    const lowerQuery = query.trim().toLowerCase();
+    if (!lowerQuery) {
+      return apps;
+    }
+
+    return apps.filter(
+      (app) =>
+        app.name.toLowerCase().includes(lowerQuery) ||
+        app.description.toLowerCase().includes(lowerQuery) ||
+        app.tags.some((tag) => tag.toLowerCase().includes(lowerQuery)),
+    );
+  }
 }
