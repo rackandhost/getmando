@@ -15,6 +15,7 @@ import { AppRailBrandComponent } from '../../../shared/components/rail/app-rail-
 import { AppRailCategoriesComponent } from '../../../shared/components/rail/app-rail-categories.component';
 import { AppRailClockComponent } from '../../../shared/components/rail/app-rail-clock.component';
 import { AppRailComponent } from '../../../shared/components/rail/app-rail.component';
+import { SearchShortcutDirective } from '../../../shared/directives/search-shortcut.directive';
 
 /**
  * The dashboard with the vertical layout: a rail on the side (a bar on top below 1024 px) with the brand,
@@ -39,6 +40,7 @@ import { AppRailComponent } from '../../../shared/components/rail/app-rail.compo
   templateUrl: 'dashboard-vertical.component.html',
   viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [SearchShortcutDirective],
   host: { class: 'contents' },
 })
 export class DashboardVerticalComponent {

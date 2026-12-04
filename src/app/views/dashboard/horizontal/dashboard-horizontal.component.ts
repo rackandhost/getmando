@@ -22,6 +22,7 @@ import { AppLoadingComponent } from '../../../shared/components/app-loading/app-
 import { AppClockComponent } from '../../../shared/components/app-clock/app-clock.component';
 import { AppHeaderComponent } from '../../../shared/components/app-header/app-header.component';
 import { StickyDockDirective } from '../../../shared/directives/sticky-dock.directive';
+import { SearchShortcutDirective } from '../../../shared/directives/search-shortcut.directive';
 import type { ChromeProbe } from '../../../core/scroll/scroll-state.service';
 
 const DESKTOP_DOCK_QUERY = '(min-width: 601px)';
@@ -48,6 +49,7 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 284;
   ],
   templateUrl: 'dashboard-horizontal.component.html',
   viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
+  hostDirectives: [SearchShortcutDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
 })

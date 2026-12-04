@@ -1,5 +1,6 @@
 import { computed, signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
+import { TestBed } from '@angular/core/testing';
 import { render, screen, within } from '@testing-library/angular';
 
 import {
@@ -10,6 +11,7 @@ import {
   type SelfhostedApp,
 } from '../../../core/models/dashboard.models';
 import { AppService } from '../../../core/services/app.service';
+import { SearchModalService } from '../../../core/search/search-modal.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { IconService } from '../../../core/services/icon.service';
 import { MetadataService } from '../../../core/services/metadata.service';
@@ -98,6 +100,17 @@ describe('DashboardVerticalComponent', () => {
 
     return { ...view, settingsState };
   };
+
+  it('opens the search modal on "/"', async () => {
+    await setup();
+    const modal = TestBed.inject(SearchModalService);
+
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
+    );
+
+    expect(modal.isOpen()).toBe(true);
+  });
 
   it('exposes an aside named Dashboard, a nav named Categories and one main', async () => {
     await setup();

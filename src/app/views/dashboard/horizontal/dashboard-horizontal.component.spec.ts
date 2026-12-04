@@ -1,10 +1,12 @@
 import { render, screen, within } from '@testing-library/angular';
 import { computed, signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 
 import { DashboardHorizontalComponent } from './dashboard-horizontal.component';
 
 import { AppService } from '../../../core/services/app.service';
 import { SearchService } from '../../../core/services/search.service';
+import { SearchModalService } from '../../../core/search/search-modal.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { MetadataService } from '../../../core/services/metadata.service';
@@ -129,6 +131,17 @@ describe('DashboardHorizontalComponent', () => {
         })
       : render(DashboardHorizontalComponent, { providers });
   };
+
+  it('opens the search modal on "/"', async () => {
+    await setup();
+    const modal = TestBed.inject(SearchModalService);
+
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
+    );
+
+    expect(modal.isOpen()).toBe(true);
+  });
 
   it('should render the loading state while applications are still pending', async () => {
     const view = await setup({
