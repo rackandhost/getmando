@@ -15,7 +15,9 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroGlobeAlt, heroMagnifyingGlass } from '@ng-icons/heroicons/outline';
 
 import { BOOKMARKS_CATEGORY, SearchEngine } from '../../../core/models/dashboard.models';
+import { activateLink, type LinkTarget } from '../../../core/search/activate-link';
 import { SearchModalService } from '../../../core/search/search-modal.service';
+import { buildWebSearchUrl } from '../../../core/search/web-search-url';
 import { AppService } from '../../../core/services/app.service';
 import { AppStatusService } from '../../../core/services/app-status.service';
 import { IconService } from '../../../core/services/icon.service';
@@ -35,6 +37,8 @@ interface SearchRow {
   iconUrl: string | null;
   /** Health of an application with `healthCheck: true` once a check has run. */
   status: 'up' | 'down' | null;
+  /** What activating the row opens. */
+  link: LinkTarget;
 }
 
 interface SearchGroup {
@@ -103,6 +107,7 @@ export class SearchModalComponent {
           subtitle: showDescriptions ? app.description : new URL(app.url).hostname,
           iconUrl: this.iconService.getIconUrl(app),
           status: app.healthCheck ? (statuses[app.id]?.status ?? null) : null,
+          link: { href: app.url, newTab: app.openNewTab },
         }));
 
     const webRows = (): SearchRow[] =>
@@ -117,6 +122,7 @@ export class SearchModalComponent {
               subtitle: engine.name,
               iconUrl: null,
               status: null,
+              link: { href: buildWebSearchUrl(engine, query), newTab: true },
             }));
 
     const groups: SearchGroup[] = [
@@ -127,12 +133,16 @@ export class SearchModalComponent {
     return groups.filter((group) => group.rows.length > 0);
   });
 
-  private readonly rowCount = computed(() =>
-    this.groups().reduce((count, group) => count + group.rows.length, 0),
-  );
+  private readonly rows = computed(() => this.groups().flatMap((group) => group.rows));
+  private readonly rowCount = computed(() => this.rows().length);
 
   /** Index of the highlighted row, or -1 when the list is empty. */
   protected readonly highlighted = computed(() => Math.min(this.highlight(), this.rowCount() - 1));
+
+  /** A query nothing answers: no match and no engine to search the web with. */
+  protected readonly noResults = computed(
+    () => this.query().trim() !== '' && this.rowCount() === 0,
+  );
 
   private returnFocusTo: HTMLElement | null = null;
   private pressedOnBackdrop = false;
@@ -201,7 +211,23 @@ export class SearchModalComponent {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       this.move(event.key === 'ArrowDown' ? 1 : -1);
+    } else if (event.key === 'Enter') {
+      // Enter confirms an IME composition: it must not open anything.
+      if (event.isComposing) return;
+      const row = this.rows()[this.highlighted()];
+      if (!row) return;
+      event.preventDefault();
+      this.activate(row, event);
     }
+  }
+
+  /**
+   * Opens the row through a real link, inside the user's own key or click event (see `activateLink`),
+   * then closes, clears and returns focus.
+   */
+  protected activate(row: SearchRow, event: MouseEvent | KeyboardEvent): void {
+    activateLink(row.link, event);
+    this.close();
   }
 
   /** Moves the highlight one row, wrapping at both ends, and keeps it in view in the scrolling list. */

@@ -59,6 +59,15 @@ const github = app({
   category: BOOKMARKS_CATEGORY.id,
 });
 
+interface OpenedLink {
+  href: string | null;
+  target: string | null;
+  rel: string | null;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+}
+
 describe('SearchModalComponent', () => {
   let modal: SearchModalService;
   let view: RenderResult<SearchModalComponent>;
@@ -68,6 +77,23 @@ describe('SearchModalComponent', () => {
   let settings: WritableSignal<Pick<DashboardSettings, 'showDescriptions'>>;
   const scrollIntoView = vi.fn();
   const outside: HTMLElement[] = [];
+  let opened: OpenedLink[];
+
+  /** The links the modal clicked. jsdom cannot navigate: cancel the click and keep what the browser would see. */
+  const recordOpenedLink = (event: Event) => {
+    if (!(event.target instanceof HTMLAnchorElement)) return;
+    event.preventDefault();
+    const { target } = event;
+    const { ctrlKey, metaKey, shiftKey } = event as MouseEvent;
+    opened.push({
+      href: target.getAttribute('href'),
+      target: target.getAttribute('target'),
+      rel: target.getAttribute('rel'),
+      ctrlKey,
+      metaKey,
+      shiftKey,
+    });
+  };
 
   const enableEngines = (...ids: DashboardSettings['searchEngines']) =>
     config.set({
@@ -125,6 +151,8 @@ describe('SearchModalComponent', () => {
   };
 
   beforeEach(() => {
+    opened = [];
+    document.addEventListener('click', recordOpenedLink);
     scrollIntoView.mockClear();
     Object.defineProperty(Element.prototype, 'scrollIntoView', {
       configurable: true,
@@ -133,6 +161,7 @@ describe('SearchModalComponent', () => {
   });
 
   afterEach(() => {
+    document.removeEventListener('click', recordOpenedLink);
     outside.splice(0).forEach((element) => element.remove());
     Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
@@ -797,6 +826,241 @@ describe('SearchModalComponent', () => {
       expect(event.defaultPrevented).toBe(false);
       expect(selected()).toEqual(highlighted);
       expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('activation', () => {
+    const optionNamed = (name: string) => screen.getByRole('option', { name });
+
+    it('opens the highlighted application on Enter in a new tab, and closes, clears and returns focus', async () => {
+      await setup();
+      const origin = button();
+      origin.focus();
+      open();
+      await type('pl');
+
+      await userEvent.keyboard('{Enter}');
+
+      expect(opened).toEqual([
+        {
+          href: 'https://plex.example',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+        },
+      ]);
+      expect(dialog()).not.toHaveAttribute('open');
+      expect(modal.isOpen()).toBe(false);
+      expect(origin).toHaveFocus();
+      open();
+      expect(field()).toHaveValue('');
+    });
+
+    it('opens the row moved to with the arrow keys', async () => {
+      await setup();
+      open();
+
+      await userEvent.keyboard('{ArrowDown}{Enter}');
+
+      expect(opened.map(({ href }) => href)).toEqual(['https://sonarr.example']);
+    });
+
+    it('opens a clicked row, not the highlighted one', async () => {
+      await setup();
+      open();
+
+      await userEvent.click(optionNamed('Sonarr'));
+
+      expect(opened.map(({ href }) => href)).toEqual(['https://sonarr.example']);
+      expect(dialog()).not.toHaveAttribute('open');
+    });
+
+    it('keeps the current tab for a bookmark whose openNewTab is false', async () => {
+      await setup();
+      apps.set([plex, { ...github, openNewTab: false }]);
+      open();
+
+      await userEvent.click(optionNamed('GitHub'));
+
+      expect(opened).toEqual([
+        {
+          href: 'https://github.com/rackandhost',
+          target: null,
+          rel: null,
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+        },
+      ]);
+      expect(dialog()).not.toHaveAttribute('open');
+    });
+
+    it('forwards Ctrl, Meta and Shift from Enter', async () => {
+      await setup();
+      open();
+
+      await userEvent.keyboard('{Control>}{Enter}{/Control}');
+      open();
+      await userEvent.keyboard('{Meta>}{Enter}{/Meta}');
+      open();
+      await userEvent.keyboard('{Shift>}{Enter}{/Shift}');
+
+      expect(opened.map(({ ctrlKey, metaKey, shiftKey }) => [ctrlKey, metaKey, shiftKey])).toEqual([
+        [true, false, false],
+        [false, true, false],
+        [false, false, true],
+      ]);
+    });
+
+    it('forwards the modifiers of a click', async () => {
+      await setup();
+      open();
+
+      const user = userEvent.setup();
+      await user.keyboard('{Control>}');
+      await user.click(optionNamed('Sonarr'));
+      await user.keyboard('{/Control}');
+
+      expect(opened[0]).toMatchObject({ href: 'https://sonarr.example', ctrlKey: true });
+    });
+
+    it('opens a web search with the encoded, trimmed query, always in a new tab', async () => {
+      await setup();
+      enableEngines('startpage', 'youtube');
+      open();
+      await type('  zzzz ');
+
+      await userEvent.keyboard('{Enter}');
+
+      expect(opened).toEqual([
+        {
+          href: 'https://www.startpage.com/sp/search?q=zzzz',
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          ctrlKey: false,
+          metaKey: false,
+          shiftKey: false,
+        },
+      ]);
+    });
+
+    it('encodes spaces and reserved characters in the query', async () => {
+      await setup();
+      enableEngines('google');
+      open();
+      await type('home assistant');
+
+      await userEvent.keyboard('{Enter}');
+      open();
+      await type('a&b#c%d');
+      await userEvent.keyboard('{Enter}');
+
+      expect(opened.map(({ href }) => href)).toEqual([
+        'https://www.google.com/search?q=home%20assistant',
+        'https://www.google.com/search?q=a%26b%23c%25d',
+      ]);
+    });
+
+    it('opens the clicked engine rather than the first', async () => {
+      await setup();
+      enableEngines('startpage', 'youtube');
+      open();
+      await type('lofi beats');
+
+      await userEvent.click(optionNamed('Search “lofi beats” on YouTube'));
+
+      expect(opened.map(({ href }) => href)).toEqual([
+        'https://www.youtube.com/results?search_query=lofi%20beats',
+      ]);
+    });
+
+    it('ignores Enter while an IME composition is in progress', async () => {
+      await setup();
+      open();
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'Enter',
+        isComposing: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      field().dispatchEvent(event);
+      sync();
+
+      expect(opened).toEqual([]);
+      expect(event.defaultPrevented).toBe(false);
+      expect(dialog()).toHaveAttribute('open');
+    });
+
+    it('ignores Enter when there is no row to open', async () => {
+      await setup();
+      enableEngines();
+      open();
+      await type('zzzz');
+
+      await userEvent.keyboard('{Enter}');
+
+      expect(opened).toEqual([]);
+      expect(dialog()).toHaveAttribute('open');
+    });
+  });
+
+  describe('empty states', () => {
+    const noResults = 'No results. Turn on a search engine in Settings to search the web.';
+
+    it('shows only the web rows when nothing local matches and an engine is on', async () => {
+      await setup();
+      enableEngines('startpage');
+      open();
+      await type('zzzz');
+
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+      expect(screen.getByRole('option', { name: 'Search “zzzz” on Startpage' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(screen.queryByText(noResults)).not.toBeInTheDocument();
+    });
+
+    it('shows the copy and no rows when nothing matches and no engine is on', async () => {
+      await setup();
+      enableEngines();
+      open();
+      await type('zzzz');
+
+      expect(screen.getByRole('status')).toHaveTextContent(noResults);
+      expect(screen.queryAllByRole('option')).toHaveLength(0);
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+    });
+
+    it('does not show the copy and the web rows together', async () => {
+      await setup();
+      enableEngines('startpage');
+      open();
+      await type('zzzz');
+
+      expect(screen.getByRole('status', { hidden: true })).toBeEmptyDOMElement();
+    });
+
+    it('does not show the copy while the query is empty', async () => {
+      await setup();
+      apps.set([]);
+      enableEngines();
+      open();
+
+      expect(screen.getByRole('status', { hidden: true })).toBeEmptyDOMElement();
+    });
+
+    it('does not show the copy when something matches, even with no engine on', async () => {
+      await setup();
+      enableEngines();
+      open();
+      await type('plex');
+
+      expect(screen.getByRole('status', { hidden: true })).toBeEmptyDOMElement();
+      expect(screen.getAllByRole('option')).toHaveLength(1);
     });
   });
 });

@@ -58,6 +58,7 @@
           {{ group.label }}
         </p>
         @for (row of group.rows; track row.index) {
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
           <div
             class="grid min-h-[56px] grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-xl border border-transparent px-2.5 py-1.5 transition-colors duration-150 motion-reduce:transition-none aria-selected:border-chrome-line aria-selected:bg-surface-2"
             role="option"
@@ -66,6 +67,7 @@
             [attr.aria-labelledby]="row.status ? null : optionId(row.index) + '-title'"
             [attr.aria-selected]="row.index === highlighted()"
             [id]="optionId(row.index)"
+            (click)="activate(row, $event)"
             (mousemove)="setHighlight(row.index)"
           >
             <span
@@ -119,6 +121,12 @@
       </div>
     }
   </div>
+
+  <p class="m-0 px-5 py-[18px] text-sm text-muted" role="status" [hidden]="!noResults()">
+    @if (noResults()) {
+      No results. Turn on a search engine in Settings to search the web.
+    }
+  </p>
 
   <div
     class="flex shrink-0 flex-wrap gap-x-4 gap-y-1.5 border-t border-line px-5 py-3 font-mono text-xs text-muted"
