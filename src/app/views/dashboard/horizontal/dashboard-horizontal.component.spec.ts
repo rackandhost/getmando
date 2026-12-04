@@ -50,6 +50,7 @@ describe('DashboardHorizontalComponent', () => {
   const appServiceMock = {
     appVersion: '0.2.0-test',
     filteredApps: signal<SelfhostedApp[] | undefined>([]),
+    apps: signal<SelfhostedApp[]>([]),
     setSearchQuery: vi.fn(),
     setSelectedCategory: vi.fn(),
   };
@@ -93,6 +94,7 @@ describe('DashboardHorizontalComponent', () => {
         useValue: {
           searchQuery: signal(searchQuery),
           searchEngines: signal([]),
+          matchApps: (items: SelfhostedApp[]) => items,
           haveSearch,
         },
       },
@@ -192,6 +194,7 @@ describe('DashboardHorizontalComponent', () => {
           useValue: {
             searchQuery: signal(''),
             searchEngines: signal([]),
+            matchApps: (items: SelfhostedApp[]) => items,
             haveSearch,
           },
         },
@@ -240,6 +243,7 @@ describe('DashboardHorizontalComponent', () => {
           useValue: {
             searchQuery: signal(''),
             searchEngines: signal([]),
+            matchApps: (items: SelfhostedApp[]) => items,
             haveSearch,
           },
         },

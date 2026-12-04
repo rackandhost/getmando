@@ -66,6 +66,7 @@ describe('DashboardVerticalComponent', () => {
           useValue: {
             appVersion: '2.2.0',
             filteredApps: signal(apps ?? undefined),
+            apps: signal<SelfhostedApp[]>([]),
             setSearchQuery: vi.fn(),
             setSelectedCategory: vi.fn(),
           },
@@ -75,6 +76,7 @@ describe('DashboardVerticalComponent', () => {
           useValue: {
             searchQuery: signal(query),
             searchEngines: signal([]),
+            matchApps: (items: SelfhostedApp[]) => items,
             haveSearch: signal(query.trim() !== ''),
           },
         },

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   effect,
   ElementRef,
@@ -11,11 +12,42 @@ import {
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroMagnifyingGlass } from '@ng-icons/heroicons/outline';
+import { heroGlobeAlt, heroMagnifyingGlass } from '@ng-icons/heroicons/outline';
 
+import { BOOKMARKS_CATEGORY, SearchEngine } from '../../../core/models/dashboard.models';
 import { SearchModalService } from '../../../core/search/search-modal.service';
+import { AppService } from '../../../core/services/app.service';
+import { AppStatusService } from '../../../core/services/app-status.service';
+import { IconService } from '../../../core/services/icon.service';
+import { SearchService } from '../../../core/services/search.service';
+import { SettingsService } from '../../../core/services/settings.service';
 
 let nextId = 0;
+
+type GroupId = 'applications' | 'bookmarks' | 'web';
+
+interface SearchRow {
+  /** Position in the flattened list, which is what the highlight walks. */
+  index: number;
+  title: string;
+  subtitle: string;
+  /** Icon of an application or bookmark; web rows draw a globe instead. */
+  iconUrl: string | null;
+  /** Health of an application with `healthCheck: true` once a check has run. */
+  status: 'up' | 'down' | null;
+}
+
+interface SearchGroup {
+  id: GroupId;
+  label: string;
+  rows: SearchRow[];
+}
+
+const GROUP_LABELS: Record<GroupId, string> = {
+  applications: 'Applications',
+  bookmarks: 'Bookmarks',
+  web: 'Search the web',
+};
 
 /**
  * The Spotlight-style search dialog, shared by both layouts. It is a native `<dialog>` shown with
@@ -23,24 +55,84 @@ let nextId = 0;
  * and draws it in the top layer. `SearchModalService` owns whether it is open; every way out (`Esc`,
  * the `ESC` button, the backdrop, the service) ends in the dialog's `close` event, which clears the
  * query and returns focus.
+ *
+ * The modal does its own matching over every application and bookmark: its query never reaches the
+ * dashboard grid. Focus stays in the query field; the highlighted option is exposed through
+ * `aria-activedescendant`.
  */
 @Component({
   selector: 'app-search-modal',
   imports: [NgIcon],
   templateUrl: 'search-modal.component.html',
-  viewProviders: [provideIcons({ heroMagnifyingGlass })],
+  viewProviders: [provideIcons({ heroGlobeAlt, heroMagnifyingGlass })],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SearchModalComponent {
   private readonly modal = inject(SearchModalService);
+  private readonly appService = inject(AppService);
+  private readonly appStatusService = inject(AppStatusService);
+  private readonly iconService = inject(IconService);
+  private readonly searchService = inject(SearchService);
+  private readonly settingsService = inject(SettingsService);
   private readonly document = inject(DOCUMENT);
 
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly queryField = viewChild.required<ElementRef<HTMLInputElement>>('queryField');
   private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
 
-  protected readonly queryId = `search-modal-${nextId++}-query`;
+  private readonly id = nextId++;
+  protected readonly queryId = `search-modal-${this.id}-query`;
+  protected readonly listId = `search-modal-${this.id}-list`;
   protected readonly query = signal('');
+  /** Index of the highlighted row; clamped by `highlighted` when the list shrinks. */
+  private readonly highlight = signal(0);
+
+  protected readonly groups = computed<SearchGroup[]>(() => {
+    const query = this.query().trim();
+    const showDescriptions = this.settingsService.settings().showDescriptions;
+    const statuses = this.appStatusService.statuses();
+    const matches = this.searchService.matchApps(this.appService.apps(), this.query());
+    let index = 0;
+
+    const itemRows = (bookmarks: boolean): SearchRow[] =>
+      matches
+        .filter((app) => (app.category === BOOKMARKS_CATEGORY.id) === bookmarks)
+        .map((app) => ({
+          index: index++,
+          title: app.name,
+          subtitle: showDescriptions ? app.description : new URL(app.url).hostname,
+          iconUrl: this.iconService.getIconUrl(app),
+          status: app.healthCheck ? (statuses[app.id]?.status ?? null) : null,
+        }));
+
+    const webRows = (): SearchRow[] =>
+      query === ''
+        ? []
+        : this.searchService
+            .searchEngines()
+            .filter((engine): engine is SearchEngine => engine !== undefined)
+            .map((engine) => ({
+              index: index++,
+              title: `Search “${query}” on ${engine.name}`,
+              subtitle: engine.name,
+              iconUrl: null,
+              status: null,
+            }));
+
+    const groups: SearchGroup[] = [
+      { id: 'applications', label: GROUP_LABELS.applications, rows: itemRows(false) },
+      { id: 'bookmarks', label: GROUP_LABELS.bookmarks, rows: itemRows(true) },
+      { id: 'web', label: GROUP_LABELS.web, rows: webRows() },
+    ];
+    return groups.filter((group) => group.rows.length > 0);
+  });
+
+  private readonly rowCount = computed(() =>
+    this.groups().reduce((count, group) => count + group.rows.length, 0),
+  );
+
+  /** Index of the highlighted row, or -1 when the list is empty. */
+  protected readonly highlighted = computed(() => Math.min(this.highlight(), this.rowCount() - 1));
 
   private returnFocusTo: HTMLElement | null = null;
   private pressedOnBackdrop = false;
@@ -52,6 +144,18 @@ export class SearchModalComponent {
       untracked(() => (open ? this.show(dialog) : this.hide(dialog)));
     });
     inject(DestroyRef).onDestroy(() => this.modal.close());
+  }
+
+  protected optionId(index: number): string {
+    return `${this.listId}-option-${index}`;
+  }
+
+  protected groupId(id: GroupId): string {
+    return `${this.listId}-group-${id}`;
+  }
+
+  protected statusName(status: 'up' | 'down'): string {
+    return status === 'up' ? 'online' : 'offline';
   }
 
   private show(dialog: HTMLDialogElement): void {
@@ -68,6 +172,7 @@ export class SearchModalComponent {
   /** Runs for every way the dialog closes. */
   protected onClosed(): void {
     this.query.set('');
+    this.highlight.set(0);
     this.modal.close();
 
     const previous = this.returnFocusTo;
@@ -85,6 +190,29 @@ export class SearchModalComponent {
 
   protected setQuery(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
+    this.highlight.set(0);
+  }
+
+  protected setHighlight(index: number): void {
+    this.highlight.set(index);
+  }
+
+  protected onQueryKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      this.move(event.key === 'ArrowDown' ? 1 : -1);
+    }
+  }
+
+  /** Moves the highlight one row, wrapping at both ends, and keeps it in view in the scrolling list. */
+  private move(step: 1 | -1): void {
+    const count = this.rowCount();
+    if (count === 0) return;
+    const next = (this.highlighted() + step + count) % count;
+    this.highlight.set(next);
+    this.dialog()
+      .nativeElement.querySelector(`#${this.optionId(next)}`)
+      ?.scrollIntoView({ block: 'nearest' });
   }
 
   /**

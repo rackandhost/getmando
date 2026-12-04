@@ -1,18 +1,96 @@
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { render, screen, type RenderResult } from '@testing-library/angular';
+import { render, screen, within, type RenderResult } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 
+import {
+  BOOKMARKS_CATEGORY,
+  DEFAULT_DASHBOARD_CONFIG,
+  type DashboardConfig,
+  type DashboardSettings,
+  type SelfhostedApp,
+} from '../../../core/models/dashboard.models';
 import { SearchModalService } from '../../../core/search/search-modal.service';
+import { AppService } from '../../../core/services/app.service';
+import { AppStatusService, type AppStatus } from '../../../core/services/app-status.service';
+import { ConfigService } from '../../../core/services/config.service';
+import { IconService } from '../../../core/services/icon.service';
+import { SearchService } from '../../../core/services/search.service';
+import { SettingsService } from '../../../core/services/settings.service';
+import { expectNoAxeViolations } from '../../../../testing/a11y';
 
 import { SearchModalComponent } from './search-modal.component';
+
+const app = (overrides: Partial<SelfhostedApp>): SelfhostedApp => ({
+  id: 'app',
+  name: 'App',
+  description: '',
+  url: 'https://app.example',
+  icon: { type: 'name', value: 'app' },
+  category: 'media',
+  openNewTab: true,
+  tags: [],
+  favorite: false,
+  healthCheck: false,
+  ...overrides,
+});
+
+const plex = app({
+  id: 'plex',
+  name: 'Plex',
+  description: 'Media server',
+  url: 'https://plex.example',
+  tags: ['streaming'],
+  healthCheck: true,
+  favorite: true,
+});
+const sonarr = app({
+  id: 'sonarr',
+  name: 'Sonarr',
+  description: 'TV manager',
+  url: 'https://sonarr.example',
+  tags: ['media'],
+});
+const github = app({
+  id: 'github',
+  name: 'GitHub',
+  description: 'Code hosting',
+  url: 'https://github.com/rackandhost',
+  category: BOOKMARKS_CATEGORY.id,
+});
 
 describe('SearchModalComponent', () => {
   let modal: SearchModalService;
   let view: RenderResult<SearchModalComponent>;
+  let apps: WritableSignal<SelfhostedApp[]>;
+  let config: WritableSignal<DashboardConfig>;
+  let statuses: WritableSignal<Record<string, AppStatus>>;
+  let settings: WritableSignal<Pick<DashboardSettings, 'showDescriptions'>>;
+  const scrollIntoView = vi.fn();
   const outside: HTMLElement[] = [];
 
+  const enableEngines = (...ids: DashboardSettings['searchEngines']) =>
+    config.set({
+      ...DEFAULT_DASHBOARD_CONFIG,
+      settings: { ...DEFAULT_DASHBOARD_CONFIG.settings, searchEngines: ids },
+    });
+
   const setup = async () => {
-    view = await render(SearchModalComponent);
+    apps = signal([plex, sonarr, github]);
+    statuses = signal({});
+    settings = signal({ showDescriptions: true });
+    config = signal(DEFAULT_DASHBOARD_CONFIG);
+    enableEngines('startpage', 'youtube');
+
+    view = await render(SearchModalComponent, {
+      providers: [
+        { provide: AppService, useValue: { apps: apps.asReadonly() } },
+        { provide: AppStatusService, useValue: { statuses: statuses.asReadonly() } },
+        { provide: ConfigService, useValue: { config: config.asReadonly() } },
+        { provide: IconService, useValue: { getIconUrl: () => 'https://icons.example/icon.png' } },
+        { provide: SettingsService, useValue: { settings: settings.asReadonly() } },
+      ],
+    });
     modal = TestBed.inject(SearchModalService);
   };
 
@@ -27,8 +105,17 @@ describe('SearchModalComponent', () => {
   };
 
   const dialog = () => document.querySelector('dialog') as HTMLDialogElement;
-  const field = () => screen.getByRole('textbox', { name: 'Search', hidden: true });
+  const field = () => screen.getByRole('combobox', { name: 'Search', hidden: true });
   const closeButton = () => screen.getByRole('button', { name: 'Close', hidden: true });
+  const options = () => screen.getAllByRole('option');
+  const optionTitles = () => options().map((option) => option.textContent?.trim());
+  const selected = () =>
+    options()
+      .filter((option) => option.getAttribute('aria-selected') === 'true')
+      .map((option) => option.getAttribute('id'));
+  const type = async (text: string) => {
+    await userEvent.type(field(), text);
+  };
 
   const button = (): HTMLButtonElement => {
     const element = document.createElement('button');
@@ -37,8 +124,17 @@ describe('SearchModalComponent', () => {
     return element;
   };
 
+  beforeEach(() => {
+    scrollIntoView.mockClear();
+    Object.defineProperty(Element.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    });
+  });
+
   afterEach(() => {
     outside.splice(0).forEach((element) => element.remove());
+    Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
   });
 
   it('is closed until the service opens it', async () => {
@@ -82,7 +178,7 @@ describe('SearchModalComponent', () => {
     it('does not show the dialog twice when asked to open again', async () => {
       await setup();
       open();
-      const showModal = vi.spyOn(dialog() as HTMLDialogElement, 'showModal');
+      const showModal = vi.spyOn(dialog(), 'showModal');
 
       open();
 
@@ -92,7 +188,7 @@ describe('SearchModalComponent', () => {
 
   describe('every way out closes the modal, clears the query and tells the service', () => {
     const typeQuery = async (text: string) => {
-      await userEvent.type(field(), text);
+      await type(text);
       expect(field()).toHaveValue(text);
     };
 
@@ -126,7 +222,7 @@ describe('SearchModalComponent', () => {
       open();
       await typeQuery('media');
 
-      (dialog() as HTMLDialogElement).close();
+      dialog().close();
       sync();
 
       expect(modal.isOpen()).toBe(false);
@@ -254,6 +350,389 @@ describe('SearchModalComponent', () => {
       await userEvent.tab({ shift: true });
 
       expect(closeButton()).toHaveFocus();
+    });
+  });
+
+  describe('results', () => {
+    it('groups every application and bookmark for an empty query, with no web search', async () => {
+      await setup();
+
+      open();
+
+      expect(screen.getByRole('group', { name: 'Applications' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Bookmarks' })).toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Search the web' })).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('group', { name: 'Applications' }))
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual([expect.stringContaining('Plex'), expect.stringContaining('Sonarr')]);
+      expect(
+        within(screen.getByRole('group', { name: 'Bookmarks' })).getAllByRole('option'),
+      ).toHaveLength(1);
+    });
+
+    it('shows a favourite under Applications and has no Favourites group', async () => {
+      await setup();
+
+      open();
+
+      expect(screen.getAllByRole('group')).toHaveLength(2);
+      expect(screen.queryByRole('group', { name: /favou?rites/i })).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('group', { name: 'Applications' })).getByRole('option', {
+          name: 'Plex',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('filters by the query and adds one web row per enabled engine, in order', async () => {
+      await setup();
+      open();
+
+      await type('media');
+
+      const applications = within(screen.getByRole('group', { name: 'Applications' }));
+      expect(applications.getAllByRole('option')).toHaveLength(2);
+      expect(screen.queryByRole('group', { name: 'Bookmarks' })).not.toBeInTheDocument();
+      const web = within(screen.getByRole('group', { name: 'Search the web' }));
+      expect(web.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        expect.stringContaining('Search “media” on Startpage'),
+        expect.stringContaining('Search “media” on YouTube'),
+      ]);
+    });
+
+    it('still matches with a trailing space', async () => {
+      await setup();
+      open();
+
+      await type('plex ');
+
+      expect(
+        within(screen.getByRole('group', { name: 'Applications' })).getByRole('option', {
+          name: 'Plex',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('omits the headings of empty groups: only the web group remains without a local match', async () => {
+      await setup();
+      open();
+
+      await type('zzzz');
+
+      expect(screen.getAllByRole('group')).toHaveLength(1);
+      expect(screen.getByRole('group', { name: 'Search the web' })).toBeInTheDocument();
+      expect(screen.queryByText('Applications')).not.toBeInTheDocument();
+      expect(screen.queryByText('Bookmarks')).not.toBeInTheDocument();
+    });
+
+    it('offers no web row for a blank query', async () => {
+      await setup();
+      open();
+
+      await type('   ');
+
+      expect(screen.queryByRole('group', { name: 'Search the web' })).not.toBeInTheDocument();
+    });
+
+    it('offers no web row when no engine is enabled', async () => {
+      await setup();
+      enableEngines();
+      open();
+
+      await type('media');
+
+      expect(screen.queryByRole('group', { name: 'Search the web' })).not.toBeInTheDocument();
+    });
+
+    it('titles a web row with the trimmed query and gives it a globe tile and the engine as subtitle', async () => {
+      await setup();
+      enableEngines('startpage');
+      open();
+
+      await type('  home assistant ');
+
+      const row = screen.getByRole('option', { name: 'Search “home assistant” on Startpage' });
+      expect(row).toHaveAccessibleDescription('Startpage');
+      expect(row.querySelector('ng-icon[name="heroGlobeAlt"]')).not.toBeNull();
+      expect(row.querySelector('img')).toBeNull();
+    });
+
+    it('gives application and bookmark rows their icon', async () => {
+      await setup();
+      open();
+
+      const row = screen.getByRole('option', { name: 'GitHub' });
+
+      expect(row.querySelector('img')).toHaveAttribute('src', 'https://icons.example/icon.png');
+    });
+
+    it('uses the description as the subtitle when showDescriptions is on', async () => {
+      await setup();
+      open();
+
+      expect(screen.getByRole('option', { name: 'Sonarr' })).toHaveAccessibleDescription(
+        'TV manager',
+      );
+      expect(screen.getByRole('option', { name: 'GitHub' })).toHaveAccessibleDescription(
+        'Code hosting',
+      );
+    });
+
+    it('uses the hostname as the subtitle when showDescriptions is off', async () => {
+      await setup();
+      settings.set({ showDescriptions: false });
+      open();
+
+      expect(screen.getByRole('option', { name: 'Sonarr' })).toHaveAccessibleDescription(
+        'sonarr.example',
+      );
+      expect(screen.getByRole('option', { name: 'GitHub' })).toHaveAccessibleDescription(
+        'github.com',
+      );
+    });
+
+    it('lists what the grid hides: the modal matches every category', async () => {
+      await setup();
+      apps.set([plex, app({ id: 'grafana', name: 'Grafana', category: 'tools' })]);
+      open();
+
+      await type('graf');
+
+      expect(
+        within(screen.getByRole('group', { name: 'Applications' })).getByRole('option', {
+          name: 'Grafana',
+        }),
+      ).toBeInTheDocument();
+    });
+
+    it('does not drive the dashboard search state', async () => {
+      await setup();
+      const setSearchQuery = vi.spyOn(TestBed.inject(SearchService), 'setSearchQuery');
+      open();
+
+      await type('media');
+
+      expect(setSearchQuery).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('status pill', () => {
+    it('shows UP on a health-checked application and names the option online', async () => {
+      await setup();
+      statuses.set({ plex: { status: 'up', checkedAt: '2026-12-04T10:00:00Z' } });
+      open();
+
+      const row = screen.getByRole('option', { name: 'Plex, online' });
+      const pill = row.querySelector('[data-status]');
+
+      expect(pill).toHaveAttribute('data-status', 'up');
+      expect(pill).toHaveTextContent('UP');
+      expect(pill).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('shows DOWN and names the option offline', async () => {
+      await setup();
+      statuses.set({ plex: { status: 'down', checkedAt: '2026-12-04T10:00:00Z' } });
+      open();
+
+      const row = screen.getByRole('option', { name: 'Plex, offline' });
+
+      expect(row.querySelector('[data-status]')).toHaveTextContent('DOWN');
+    });
+
+    it('shows no pill before a check has run', async () => {
+      await setup();
+      open();
+
+      const row = screen.getByRole('option', { name: 'Plex' });
+
+      expect(row.querySelector('[data-status]')).toBeNull();
+    });
+
+    it('shows no pill on applications without healthCheck, bookmarks and web rows', async () => {
+      await setup();
+      statuses.set({
+        plex: { status: 'up', checkedAt: '2026-12-04T10:00:00Z' },
+        sonarr: { status: 'up', checkedAt: '2026-12-04T10:00:00Z' },
+        github: { status: 'up', checkedAt: '2026-12-04T10:00:00Z' },
+      });
+      open();
+      await type('e');
+
+      const withPill = options().filter((option) => option.querySelector('[data-status]'));
+
+      expect(withPill).toHaveLength(1);
+      expect(withPill[0]).toHaveAccessibleName('Plex, online');
+    });
+  });
+
+  describe('highlight', () => {
+    it('starts on the first row and shows the ↵ keycap on that row only', async () => {
+      await setup();
+
+      open();
+
+      const rows = options();
+      expect(rows[0]).toHaveAttribute('aria-selected', 'true');
+      rows.slice(1).forEach((row) => expect(row).toHaveAttribute('aria-selected', 'false'));
+      const keycaps = rows.flatMap((row) => Array.from(row.querySelectorAll('[data-keycap]')));
+      expect(keycaps).toHaveLength(1);
+      expect(rows[0].contains(keycaps[0])).toBe(true);
+      expect(keycaps[0]).toHaveTextContent('↵');
+      expect(keycaps[0]).toHaveAttribute('aria-hidden', 'true');
+    });
+
+    it('moves to the row under the pointer, and the keycap with it', async () => {
+      await setup();
+      open();
+      const rows = options();
+
+      await userEvent.hover(rows[2]);
+
+      expect(rows[2]).toHaveAttribute('aria-selected', 'true');
+      expect(rows[0]).toHaveAttribute('aria-selected', 'false');
+      expect(rows[2].querySelector('[data-keycap]')).not.toBeNull();
+      expect(rows[0].querySelector('[data-keycap]')).toBeNull();
+    });
+
+    it('goes back to the first row when the query changes', async () => {
+      await setup();
+      open();
+      await userEvent.hover(options()[2]);
+
+      await type('e');
+
+      expect(selected()).toEqual([options()[0].getAttribute('id')]);
+    });
+
+    it('goes back to the first row when the modal is reopened', async () => {
+      await setup();
+      open();
+      await userEvent.hover(options()[2]);
+      modal.close();
+      sync();
+
+      open();
+
+      expect(selected()).toEqual([options()[0].getAttribute('id')]);
+    });
+  });
+
+  describe('combobox pattern', () => {
+    it('points the field at the list and at the highlighted option', async () => {
+      await setup();
+      open();
+
+      const list = screen.getByRole('listbox');
+
+      expect(field()).toHaveAttribute('aria-controls', list.getAttribute('id'));
+      expect(field()).toHaveAttribute('aria-expanded', 'true');
+      expect(field()).toHaveAttribute('aria-activedescendant', options()[0].getAttribute('id'));
+    });
+
+    it('follows the highlight', async () => {
+      await setup();
+      open();
+
+      await userEvent.hover(options()[1]);
+
+      expect(field()).toHaveAttribute('aria-activedescendant', options()[1].getAttribute('id'));
+    });
+
+    it('is collapsed and points at nothing when there is no row', async () => {
+      await setup();
+      apps.set([]);
+      enableEngines();
+      open();
+
+      expect(field()).toHaveAttribute('aria-expanded', 'false');
+      expect(field()).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('has no accessibility violations with results, a status pill and web rows', async () => {
+      await setup();
+      statuses.set({ plex: { status: 'up', checkedAt: '2026-12-04T10:00:00Z' } });
+      open();
+      await type('e');
+
+      await expectNoAxeViolations(dialog());
+    });
+  });
+
+  describe('arrow keys', () => {
+    it('move the highlight down and up, and the field follows', async () => {
+      await setup();
+      open();
+
+      await userEvent.keyboard('{ArrowDown}');
+      expect(selected()).toEqual([options()[1].getAttribute('id')]);
+      expect(field()).toHaveAttribute('aria-activedescendant', options()[1].getAttribute('id'));
+
+      await userEvent.keyboard('{ArrowUp}');
+      expect(selected()).toEqual([options()[0].getAttribute('id')]);
+    });
+
+    it('wrap at both ends', async () => {
+      await setup();
+      open();
+      await type('e');
+      const rows = options();
+      const last = rows[rows.length - 1];
+
+      await userEvent.keyboard('{ArrowUp}');
+      expect(selected()).toEqual([last.getAttribute('id')]);
+
+      await userEvent.keyboard('{ArrowDown}');
+      expect(selected()).toEqual([rows[0].getAttribute('id')]);
+    });
+
+    it('scroll the highlighted row into view with block nearest', async () => {
+      await setup();
+      open();
+
+      await userEvent.keyboard('{ArrowDown}');
+
+      expect(scrollIntoView).toHaveBeenCalledOnce();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(options()[1]);
+    });
+
+    it('are not what scrolls the list when the pointer or the query moves the highlight', async () => {
+      await setup();
+      open();
+
+      await userEvent.hover(options()[2]);
+      await type('e');
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('do nothing without rows', async () => {
+      await setup();
+      apps.set([]);
+      enableEngines();
+      open();
+
+      await userEvent.keyboard('{ArrowDown}{ArrowUp}');
+
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      expect(field()).not.toHaveAttribute('aria-activedescendant');
+    });
+
+    it('are kept from moving the text cursor', async () => {
+      await setup();
+      open();
+
+      const event = new KeyboardEvent('keydown', {
+        key: 'ArrowDown',
+        bubbles: true,
+        cancelable: true,
+      });
+      field().dispatchEvent(event);
+
+      expect(event.defaultPrevented).toBe(true);
     });
   });
 });
