@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/angular';
+import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { signal } from '@angular/core';
 
@@ -66,6 +66,16 @@ describe('AppCategoriesComponent', () => {
     expect(screen.getByRole('button', { name: 'Media' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('puts the search trigger at the left of the tabs, inside the tab bar', async () => {
+    await setup();
+
+    const nav = screen.getByRole('navigation', { name: 'Categories' });
+    const [first, ...tabs] = within(nav).getAllByRole('button');
+
+    expect(first).toHaveAccessibleName('Search');
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Apps', 'Media']);
+  });
+
   it('should have no accessibility violations', async () => {
     const view = await setup();
 
@@ -120,7 +130,9 @@ describe('AppCategoriesComponent', () => {
   it('should leave no tab pressed while a search is active, whatever category was selected', async () => {
     await setup({ selectedCategory: 'media', haveSearch: true });
 
-    const tabs = screen.getAllByRole('button');
+    const tabs = screen
+      .getAllByRole('button')
+      .filter((button) => button.hasAttribute('aria-pressed'));
 
     expect(tabs).toHaveLength(categories.length);
     tabs.forEach((tab) => {

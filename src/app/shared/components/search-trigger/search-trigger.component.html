@@ -1,0 +1,17 @@
+<button
+  #trigger
+  aria-haspopup="dialog"
+  aria-keyshortcuts="/"
+  aria-label="Search"
+  class="group grid size-11 shrink-0 place-items-center rounded-xl text-text"
+  title="Search  /"
+  type="button"
+  [attr.aria-expanded]="modal.isOpen()"
+  (click)="modal.open()"
+>
+  <span
+    class="grid size-9 place-items-center rounded-[10px] border border-line bg-surface-2 transition-transform group-active:scale-95"
+  >
+    <ng-icon aria-hidden="true" class="text-lg" name="heroMagnifyingGlass" />
+  </span>
+</button>

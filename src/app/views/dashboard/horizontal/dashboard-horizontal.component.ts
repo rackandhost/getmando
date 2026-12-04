@@ -16,7 +16,6 @@ import { SearchService } from '../../../core/services/search.service';
 import { SettingsService } from '../../../core/services/settings.service';
 
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
-import { AppFinderComponent } from '../../../shared/components/app-finder/app-finder.component';
 import { AppCategoriesComponent } from '../../../shared/components/app-categories/app-categories.component';
 import { AppLoadingComponent } from '../../../shared/components/app-loading/app-loading.component';
 import { AppClockComponent } from '../../../shared/components/app-clock/app-clock.component';
@@ -41,7 +40,6 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 284;
     CommonModule,
     NgIcon,
     AppHeaderComponent,
-    AppFinderComponent,
     AppCategoriesComponent,
     AppCardComponent,
     AppClockComponent,
