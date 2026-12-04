@@ -28,10 +28,10 @@ import type { ChromeProbe } from '../../../core/scroll/scroll-state.service';
 const DESKTOP_DOCK_QUERY = '(min-width: 601px)';
 const DESKTOP_DOCK_MIN_VIEWPORT_HEIGHT = 720;
 const MOBILE_DOCK_MIN_VIEWPORT_HEIGHT = 500;
-/** The mobile dock only compacts the search bar, 60 → 44 px (design.md § 4.1). */
-const MOBILE_DOCK_COMPACT_DELTA = 16;
+/** Nothing in the mobile dock changes size when scrolled, only its band, blur and shadow appear (design.md § 4.1). */
+const MOBILE_DOCK_COMPACT_DELTA = 0;
 /** Mirrors `--dock-compact-height` in tokens.css, for when the stylesheet is not there to read. */
-const DEFAULT_DOCK_COMPACT_HEIGHT = 284;
+const DEFAULT_DOCK_COMPACT_HEIGHT = 228;
 
 @Component({
   selector: 'app-dashboard-horizontal',
@@ -62,7 +62,7 @@ export class DashboardHorizontalComponent {
   readonly filteredApps = this.appService.filteredApps;
   readonly searchQuery = this.searchService.searchQuery;
 
-  /** Above 600 px wide the desktop dock is the sticky one; at or below it the mobile dock (search + tabs) is. */
+  /** Above 600 px wide the desktop dock is the sticky one; at or below it the mobile dock (the tabs) is. */
   private readonly desktop = signal(true);
   private readonly dockElement = viewChild<ElementRef<HTMLElement>>('dockEl');
   /** The dock's height in the Top layout, the last one measured before it compacted. */
@@ -71,7 +71,7 @@ export class DashboardHorizontalComponent {
   /** How the desktop dock takes part in the shared scroll state (design.md § 4.1, D13, D14). */
   protected readonly probe: ChromeProbe;
 
-  /** The mobile dock: search bar and tabs only, header and clock scroll away (design.md § 4.1). */
+  /** The mobile dock: the tab bar and its search trigger only, header and clock scroll away (design.md § 4.1). */
   protected readonly mobileProbe: ChromeProbe;
 
   constructor() {

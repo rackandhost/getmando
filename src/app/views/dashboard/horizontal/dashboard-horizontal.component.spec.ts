@@ -593,6 +593,15 @@ describe('DashboardHorizontalComponent', () => {
       expect(probe()?.compactDelta()).toBe(284);
     });
 
+    it('measures the Top height against the compact height of the dock without a search bar when the token cannot be read', async () => {
+      await renderDock();
+      // 324 px is the Top height of the dock at 1440 px wide; 228 px is the same dock once compact.
+      vi.spyOn(dock(), 'getBoundingClientRect').mockReturnValue({ height: 324 } as DOMRect);
+      document.documentElement.style.removeProperty('--dock-compact-height');
+
+      expect(probe()?.compactDelta()).toBe(96);
+    });
+
     it('keeps the last Top height while scrolled, so flipping never changes the delta', async () => {
       const view = await renderDock();
       const rect = vi
@@ -647,12 +656,12 @@ describe('DashboardHorizontalComponent', () => {
         expect(dock()).toContainElement(mobileDock());
       });
 
-      it('is only active up to 600 px wide, from 500 px of viewport height, with Δ = 16', async () => {
+      it('is only active up to 600 px wide, from 500 px of viewport height, with Δ = 0', async () => {
         stubMatchMedia(false);
         await renderDock();
 
         expect(probe('dashboard-mobile-dock')?.minViewportHeight).toBe(500);
-        expect(probe('dashboard-mobile-dock')?.compactDelta()).toBe(16);
+        expect(probe('dashboard-mobile-dock')?.compactDelta()).toBe(0);
       });
 
       it('stays Static above 600 px wide, where the desktop dock is the sticky one', async () => {
