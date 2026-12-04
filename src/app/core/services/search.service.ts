@@ -43,44 +43,19 @@ export class SearchService {
   }
 
   /**
-   * Filter applications based on search query and category
+   * Filter applications by the selected category
    * @param apps - Applications to filter
-   * @param query - Search query
    * @param categoryId - Category ID
-   * @param searchAll - Search in all applications and bookmarks
-   * @returns Filtered applications
+   * @returns Applications of that category
    */
-  filterApps(
-    apps: SelfhostedApp[],
-    query: string,
-    categoryId: string,
-    searchAll = false,
-  ): SelfhostedApp[] {
-    let filtered = [];
-
-    if (searchAll) {
-      filtered = apps;
-    } else {
-      if (categoryId === APP_CATEGORY.id) {
-        filtered = apps.filter(({ category }) => category !== BOOKMARKS_CATEGORY.id);
-      } else if (categoryId === FAVORITES_CATEGORY.id) {
-        filtered = apps.filter((app) => app.favorite);
-      } else {
-        filtered = apps.filter((app) => app.category === categoryId);
-      }
+  filterApps(apps: SelfhostedApp[], categoryId: string): SelfhostedApp[] {
+    if (categoryId === APP_CATEGORY.id) {
+      return apps.filter(({ category }) => category !== BOOKMARKS_CATEGORY.id);
     }
-
-    if (!query.trim()) {
-      return filtered;
+    if (categoryId === FAVORITES_CATEGORY.id) {
+      return apps.filter((app) => app.favorite);
     }
-
-    const lowerQuery = query.toLowerCase();
-    return filtered.filter(
-      (app) =>
-        app.name.toLowerCase().includes(lowerQuery) ||
-        app.description.toLowerCase().includes(lowerQuery) ||
-        app.tags.some((tag) => tag.toLowerCase().includes(lowerQuery)),
-    );
+    return apps.filter((app) => app.category === categoryId);
   }
 
   /**

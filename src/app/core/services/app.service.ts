@@ -51,16 +51,11 @@ export class AppService {
   });
 
   /**
-   * Computed: Filtered apps based on search and category
+   * Computed: Apps of the selected category. The search modal owns its own matching.
    */
   readonly filteredApps = computed<SelfhostedApp[] | undefined>(() => {
     if (!this.configService.config()) return undefined;
-    return this.searchService.filterApps(
-      this.apps(),
-      this.searchService.searchQuery(),
-      this.categoryService.selectedCategory(),
-      this.searchService.haveSearch(),
-    );
+    return this.searchService.filterApps(this.apps(), this.categoryService.selectedCategory());
   });
 
   /**
