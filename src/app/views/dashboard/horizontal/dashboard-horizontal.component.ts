@@ -21,6 +21,7 @@ import { AppCategoriesComponent } from '../../../shared/components/app-categorie
 import { AppLoadingComponent } from '../../../shared/components/app-loading/app-loading.component';
 import { AppClockComponent } from '../../../shared/components/app-clock/app-clock.component';
 import { AppHeaderComponent } from '../../../shared/components/app-header/app-header.component';
+import { SearchModalComponent } from '../../../shared/components/search-modal/search-modal.component';
 import { StickyDockDirective } from '../../../shared/directives/sticky-dock.directive';
 import { SearchShortcutDirective } from '../../../shared/directives/search-shortcut.directive';
 import type { ChromeProbe } from '../../../core/scroll/scroll-state.service';
@@ -45,6 +46,7 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 284;
     AppCardComponent,
     AppClockComponent,
     AppLoadingComponent,
+    SearchModalComponent,
     StickyDockDirective,
   ],
   templateUrl: 'dashboard-horizontal.component.html',

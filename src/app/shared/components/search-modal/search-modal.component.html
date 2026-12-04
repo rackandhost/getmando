@@ -1,0 +1,46 @@
+<dialog
+  #dialog
+  aria-label="Search"
+  class="glass-chrome m-0 mx-auto mt-[12vh] max-h-[calc(100dvh-12vh-16px)] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-[20px] p-0 text-text shadow-[var(--glass-shadow),0_30px_80px_rgba(0,0,0,0.45)] open:flex backdrop:bg-black/32 backdrop:backdrop-blur-[6px]"
+  (click)="onDialogClick($event)"
+  (close)="onClosed()"
+  (keydown)="onDialogKeydown($event)"
+  (mousedown)="onDialogMouseDown($event)"
+>
+  <!-- The focus ring marks the whole row, drawn inside it because the dialog clips what falls outside. -->
+  <div
+    class="flex h-[60px] shrink-0 items-center gap-3 rounded-t-[19px] border-b border-line px-[18px] has-[input:focus-visible]:shadow-[inset_0_0_0_4px_var(--focus-halo)] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-2 has-[input:focus-visible]:outline-focus"
+  >
+    <ng-icon aria-hidden="true" class="shrink-0 text-xl text-muted" name="heroMagnifyingGlass" />
+    <label class="sr-only" [for]="queryId">Search</label>
+    <input
+      #queryField
+      autocomplete="off"
+      autofocus
+      class="h-11 min-w-0 flex-1 bg-transparent text-lg text-text placeholder:text-muted focus-visible:[box-shadow:none]! focus-visible:outline-none!"
+      placeholder="Search applications, bookmarks and the web…"
+      type="text"
+      [id]="queryId"
+      [value]="query()"
+      (input)="setQuery($event)"
+    />
+    <button
+      #closeButton
+      aria-label="Close"
+      class="h-[26px] shrink-0 rounded-md border border-line bg-surface-2 px-2 font-mono text-[11px] font-medium tracking-[0.06em] text-muted"
+      type="button"
+      (click)="close()"
+    >
+      ESC
+    </button>
+  </div>
+
+  <div class="min-h-0 flex-1 overflow-y-auto"></div>
+
+  <div
+    class="flex shrink-0 flex-wrap gap-x-4 gap-y-1.5 border-t border-line px-5 py-3 font-mono text-xs text-muted"
+    data-testid="search-hints"
+  >
+    <span>↑ ↓ navigate</span><span>↵ open</span><span>esc close</span>
+  </div>
+</dialog>

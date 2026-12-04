@@ -133,14 +133,17 @@ describe('DashboardHorizontalComponent', () => {
   };
 
   it('opens the search modal on "/"', async () => {
-    await setup();
+    const view = await setup();
     const modal = TestBed.inject(SearchModalService);
 
     document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
     );
+    TestBed.flushEffects();
+    view.fixture.detectChanges();
 
     expect(modal.isOpen()).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('open');
   });
 
   it('should render the loading state while applications are still pending', async () => {

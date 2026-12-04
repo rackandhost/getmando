@@ -102,14 +102,17 @@ describe('DashboardVerticalComponent', () => {
   };
 
   it('opens the search modal on "/"', async () => {
-    await setup();
+    const view = await setup();
     const modal = TestBed.inject(SearchModalService);
 
     document.body.dispatchEvent(
       new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
     );
+    TestBed.flushEffects();
+    view.fixture.detectChanges();
 
     expect(modal.isOpen()).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('open');
   });
 
   it('exposes an aside named Dashboard, a nav named Categories and one main', async () => {

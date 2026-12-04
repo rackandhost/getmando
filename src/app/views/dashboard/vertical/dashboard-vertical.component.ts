@@ -15,6 +15,7 @@ import { AppRailBrandComponent } from '../../../shared/components/rail/app-rail-
 import { AppRailCategoriesComponent } from '../../../shared/components/rail/app-rail-categories.component';
 import { AppRailClockComponent } from '../../../shared/components/rail/app-rail-clock.component';
 import { AppRailComponent } from '../../../shared/components/rail/app-rail.component';
+import { SearchModalComponent } from '../../../shared/components/search-modal/search-modal.component';
 import { SearchShortcutDirective } from '../../../shared/directives/search-shortcut.directive';
 
 /**
@@ -36,6 +37,7 @@ import { SearchShortcutDirective } from '../../../shared/directives/search-short
     AppRailCategoriesComponent,
     AppRailClockComponent,
     AppRailComponent,
+    SearchModalComponent,
   ],
   templateUrl: 'dashboard-vertical.component.html',
   viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
