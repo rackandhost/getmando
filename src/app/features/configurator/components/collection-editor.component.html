@@ -182,6 +182,27 @@
                       <p [class]="errorClass" [id]="errorId(index, 'url')">{{ error }}</p>
                     }
                   </label>
+                  @if (collection() === 'applications' && item.healthCheck) {
+                    <label [class]="labelClass">
+                      Health check URL
+                      <input
+                        type="url"
+                        placeholder="Optional, e.g. https://192.168.1.10:8006"
+                        [attr.aria-describedby]="describedBy(index, 'healthCheckUrl')"
+                        [attr.aria-invalid]="errorId(index, 'healthCheckUrl') ? 'true' : null"
+                        [attr.aria-label]="fieldLabel(item, 'healthCheckUrl')"
+                        [class]="monoFieldClass"
+                        [id]="fieldId(index, 'healthCheckUrl')"
+                        [value]="item.healthCheckUrl ?? ''"
+                        (input)="editText(index, 'healthCheckUrl', $event)"
+                      />
+                      @if (errorMessage(index, 'healthCheckUrl'); as error) {
+                        <p [class]="errorClass" [id]="errorId(index, 'healthCheckUrl')">
+                          {{ error }}
+                        </p>
+                      }
+                    </label>
+                  }
                   <label [class]="labelClass + ' col-span-full'">
                     Description
                     <textarea

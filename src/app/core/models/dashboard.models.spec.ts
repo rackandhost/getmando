@@ -180,6 +180,21 @@ describe('DashboardConfigSchema semantic validation', () => {
     expect(result.success).toBe(false);
   });
 
+  it('keeps healthCheckUrl optional and rejects non-http schemes', () => {
+    const config = validConfig();
+    expect(DashboardConfigSchema.safeParse(config).success).toBe(true);
+
+    config.applications[0].healthCheckUrl = 'https://192.0.2.10:8006';
+    const accepted = DashboardConfigSchema.safeParse(config);
+    expect(accepted.success).toBe(true);
+    if (accepted.success) {
+      expect(accepted.data.applications[0].healthCheckUrl).toBe('https://192.0.2.10:8006');
+    }
+
+    config.applications[0].healthCheckUrl = 'javascript:alert(1)';
+    expect(DashboardConfigSchema.safeParse(config).success).toBe(false);
+  });
+
   it('accepts http/https URLs for applications, bookmarks, and URL icons', () => {
     const config = validConfig();
     config.applications[0].icon = { type: 'url', value: 'https://example.test/icon.png' };

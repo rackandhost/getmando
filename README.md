@@ -436,6 +436,7 @@ Each application supports:
 | `tags` | `array[string]` | No | `[]` | Searchable tags |
 | `favorite` | `boolean` | No | `false` | Mark as favorite and show in Favorites category |
 | `healthCheck` | `boolean` | No | `false` | Show a live up/down status badge (see [App Status Indicator](#-app-status-indicator)) |
+| `healthCheckUrl` | `string` (URL) | No | *(uses `url`)* | Only with `healthCheck: true`. Probe this URL instead of `url` — e.g. the app's internal address (`https://192.168.1.10:8006`) when `url` goes through a reverse proxy that answers even if the app is down |
 
 Application IDs must be unique across the whole configuration, and every `category` value must
 match a declared category ID.
@@ -643,6 +644,10 @@ Semantics and guarantees:
 - The cached results are served by the unauthenticated, read-only `GET /api/status` endpoint,
   which exposes only the status and last-checked timestamp per app id — no URLs or other config
   data.
+- **Reverse proxies can hide a dead app.** A proxy such as Pangolin answers every request itself,
+  so a check against `url` reports `up` even when the app behind it is down. Set `healthCheckUrl`
+  to the app's internal address and the check goes straight to it. The dashboard host must be able
+  to reach that address, and the URL is never exposed by `GET /api/status`.
 
 ### Environment Variables
 

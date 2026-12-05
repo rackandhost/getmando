@@ -431,8 +431,9 @@ export class ConfiguratorPageComponent {
       return;
     }
 
+    const value = event.field === 'healthCheckUrl' && event.value === '' ? undefined : event.value;
     this.store.updateApplication(event.index, {
-      [event.field]: event.value,
+      [event.field]: value,
     } as Partial<SelfhostedApp>);
   }
 
