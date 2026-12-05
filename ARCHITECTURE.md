@@ -544,7 +544,8 @@ The workflow runs with a read-only token, cancels a run when a newer push supers
 every job a `timeout-minutes`.
 Third-party actions in `.github/workflows` are pinned by commit SHA (version in a comment), and
 [.github/dependabot.yml](.github/dependabot.yml) updates the app and sidecar npm dependencies, the
-actions and the Docker base images weekly, in grouped pull requests.
+actions and the Docker base images weekly, in grouped pull requests. After each `npm ci` the
+workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for the sidecar.
 
 Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
 spec files. The statement threshold is 70%. The latest stable measurement is recorded in the

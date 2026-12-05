@@ -128,6 +128,10 @@ When reviewing code, writing security documentation, or doing security research,
 - Writes are atomic (`.tmp` + fsync + `.bak` + rename). A failed step must leave the live file intact.
 - `GET /api/status` and `GET /api/capabilities` are unauthenticated and read-only by design. They
   must never expose URLs, `healthCheckUrl`, tokens, or other configuration.
+- CI audits production dependencies (`npm audit --omit=dev --audit-level=critical`, in the app and
+  in `server/`) and fails on a critical advisory; high and lower, and development-only packages,
+  never fail a pull request. An advisory that cannot be fixed is accepted in this list with its id,
+  the date and the reason, never by lowering the level. None is accepted at the moment.
 
 **When flagging security concerns, distinguish between:**
 

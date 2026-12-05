@@ -33,6 +33,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Fails on a critical advisory in a production dependency. High and lower, and everything in
+      # development-only packages, do not fail the build (see AGENTS.md "Security Model").
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical
+
       - name: Check focused tests
         run: npm run check:focused-tests
 
@@ -76,6 +81,12 @@ jobs:
       # so needs the root dependencies (zod) installed above.
       - name: Install server dependencies
         run: npm ci
+        working-directory: server
+
+      # Same gate for the sidecar's own lockfile. Only production dependencies count: development
+      # tooling advisories are Dependabot's to raise and never fail a pull request.
+      - name: Audit server production dependencies
+        run: npm audit --omit=dev --audit-level=critical
         working-directory: server
 
       - name: Typecheck server
