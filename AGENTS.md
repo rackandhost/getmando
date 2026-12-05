@@ -258,8 +258,8 @@ When reviewing code, writing security documentation, or doing security research,
 - Third-party GitHub Actions in `.github/workflows` are pinned by commit SHA with the version in a
   trailing comment; do not move them to a tag. Dependabot (`.github/dependabot.yml`) raises the
   updates, grouped weekly, and ignores Angular major versions (those are `ng update` migrations).
-- No new dependencies without need: the app is intentionally small (initial bundle already exceeds
-  the 500 kB warning budget). Ask first (see Boundaries).
+- No new dependencies without need: the app is intentionally small (initial bundle 967.7 kB against
+  a 1000 kB warning and a 1050 kB error budget in `angular.json`). Ask first (see Boundaries).
 
 ## Testing Standards
 

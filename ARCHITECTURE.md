@@ -560,6 +560,10 @@ treat CI output as authoritative if code has changed. CI always uploads `coverag
 `server/vitest.config.ts`, excluding `index.ts`, the process entry point), run by CI through
 `npm run test:coverage` in `server/` and uploaded as `server-coverage-report`.
 
+The production build fails when the initial bundle exceeds 1050 kB and warns above 1000 kB
+(`angular.json` budgets; 967.66 kB when they were set), so growth is a reviewed decision: raising a
+budget goes in a pull request with the reason, and the CHANGELOG records the new figure.
+
 The shared [axe helper](src/testing/a11y.ts) checks covered rendered states. It disables
 `color-contrast` because jsdom cannot evaluate that rule reliably, so browser/manual contrast
 verification remains required. Automated AXE success is not proof of complete WCAG compliance.
