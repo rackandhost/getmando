@@ -32,6 +32,7 @@
 - **Safer, bounded CI runs**: the `Test` workflow now runs with a read-only repository token, cancels the run of a pull request when a newer commit is pushed to it, and gives its `test` job a 15-minute limit (the slowest of the last five runs took about 3 minutes), as the `gitleaks` job already had.
 - **Pinned actions and Dependabot**: the third-party actions of the GitHub workflows are now pinned by commit SHA instead of a moving tag, and Dependabot opens weekly, grouped update pull requests for the app's npm dependencies, the sidecar's, the actions and the Docker base images (`@angular/*` major versions are left to `ng update`).
 - **Production dependency audit**: pull requests fail when `npm audit` finds a critical advisory in a production dependency of the app or of the sidecar; development-only tooling never fails them.
+- **Container build and start on every pull request**: the `Test` workflow now builds the whole image (linux/amd64, not pushed) and starts it with no write token and no mounted config, and fails unless nginx answers `/health` and the sidecar answers `/api/capabilities` with `{"write":false}` through it. A `Dockerfile` that cannot build the sidecar, as happened when the theme registry was not copied into the sidecar stage, now fails the pull request instead of the build on `main`.
 
 ### Testing & Quality
 

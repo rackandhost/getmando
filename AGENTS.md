@@ -58,7 +58,7 @@ All commands run from the repository root (the folder holding `package.json`).
 
 Pick the narrowest check that covers the change. Before a pull request, the CI bar is:
 `check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, the gitleaks
-scan, and — for sidecar changes — `typecheck` and `test` in `server/`.
+scan, the container build and start, and — for sidecar changes — `typecheck` and `test` in `server/`.
 
 ## Repository Structure
 
@@ -285,7 +285,7 @@ Use the Change Map in [ARCHITECTURE.md](ARCHITECTURE.md#change-map) for the full
 | Templates, styles, tokens    | affected specs, `npm run build -- --configuration production`, a real-browser check |
 | Config schema                | parser, loader and sidecar specs; keep the example YAML and README aligned          |
 | `server/`                    | `npm --prefix server run typecheck` and `npm --prefix server test`                  |
-| Dockerfile, nginx, `deploy/` | `npm run verify:k8s` for manifests; a container build for image changes             |
+| Dockerfile, nginx, `deploy/` | `npm run verify:k8s` for manifests; CI builds and starts the image on every PR     |
 
 UI changes are verified on the real surface: open the app in a browser, in both layouts
 (`horizontal`, `vertical`) and every registered theme when the change is visual.

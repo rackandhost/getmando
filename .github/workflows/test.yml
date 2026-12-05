@@ -130,3 +130,61 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: /tmp/gitleaks git . --config .gitleaks.toml --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}"
+
+  # Builds the whole image and starts it. The image is built only on `main` otherwise, so a Dockerfile
+  # that cannot build the sidecar (for example a file the sidecar bundle imports that is not copied
+  # into `server-builder`) would first fail after merging. linux/amd64 only: docker-publish.yml keeps
+  # the multi-arch build. Nothing is pushed.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build the image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/amd64
+          tags: getmando:ci
+          cache-from: type=gha,scope=pull-request
+          cache-to: type=gha,scope=pull-request,mode=max
+
+      # No CONFIG_WRITE_TOKEN and no config mount: nginx answers /health on its own, and
+      # /api/capabilities is proxied to the sidecar, so a sidecar that does not start fails here.
+      - name: Start the container
+        run: docker run -d --name getmando-smoke -p 8080:80 getmando:ci
+
+      - name: Wait for nginx
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "nginx did not answer /health within 30 seconds" >&2
+          exit 1
+
+      - name: Check the sidecar through nginx
+        run: |
+          for attempt in $(seq 1 30); do
+            body=$(curl -fsS http://localhost:8080/api/capabilities || true)
+            if [ "$body" = '{"write":false}' ]; then exit 0; fi
+            sleep 1
+          done
+          echo "expected {\"write\":false} from /api/capabilities, got: ${body}" >&2
+          exit 1
+
+      - name: Container logs
+        if: failure()
+        run: docker logs getmando-smoke
+
+      - name: Remove the container
+        if: always()
+        run: docker rm -f getmando-smoke

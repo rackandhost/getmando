@@ -546,6 +546,11 @@ Third-party actions in `.github/workflows` are pinned by commit SHA (version in 
 [.github/dependabot.yml](.github/dependabot.yml) updates the app and sidecar npm dependencies, the
 actions and the Docker base images weekly, in grouped pull requests. After each `npm ci` the
 workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for the sidecar.
+The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
+build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
+mount, and requires `/health` and then `/api/capabilities` through nginx to answer `{"write":false}`
+within 30 seconds each, which proves the sidecar bundle exists and starts. It prints the container logs
+on failure.
 
 Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
 spec files. The statement threshold is 70%. The latest stable measurement is recorded in the
