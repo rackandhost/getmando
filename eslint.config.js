@@ -4,6 +4,19 @@ const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
 const globals = require('globals');
 
+const bannedImports = [
+  {
+    name: '@angular/common',
+    importNames: ['NgClass', 'NgStyle'],
+    message: 'Use class and style bindings instead of NgClass and NgStyle.',
+  },
+  {
+    name: 'rxjs',
+    importNames: ['BehaviorSubject'],
+    message: 'Expose readonly signals over private writable signals instead of a BehaviorSubject.',
+  },
+];
+
 module.exports = tseslint.config(
   {
     ignores: ['dist/**', 'server/dist/**'],
@@ -123,6 +136,36 @@ module.exports = tseslint.config(
     extends: [eslint.configs.recommended],
     languageOptions: { globals: globals.node },
   },
+  // AGENTS.md bans for the whole app. `no-restricted-imports` is one rule per file, so the boundary
+  // blocks below repeat `bannedImports` in their own options.
+  {
+    files: ['src/**/*.ts'],
+    rules: {
+      'no-console': 'error',
+      'no-restricted-imports': ['error', { paths: bannedImports }],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='mutate']",
+          message: 'Do not use mutate() on signals; use update() or set().',
+        },
+        {
+          selector: 'Decorator[expression.callee.name=/^(HostBinding|HostListener)$/]',
+          message: 'Use the `host` object of @Component or @Directive instead of host decorators.',
+        },
+      ],
+    },
+  },
+  {
+    // LoggerService is the app's one door to the console; the global error handler's fallback and the
+    // bootstrap failure in main.ts run when no service can be relied on.
+    files: [
+      'src/app/core/services/logger.service.ts',
+      'src/app/core/errors/global-error-handler.ts',
+      'src/main.ts',
+    ],
+    rules: { 'no-console': 'off' },
+  },
   // Architecture boundaries (AGENTS.md "Architecture Boundaries" 2, 3, 4 and 7). Each block sets the
   // whole `no-restricted-imports` rule for its files, so a file matched by two blocks gets the last one.
   {
@@ -131,6 +174,7 @@ module.exports = tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: bannedImports,
           patterns: [
             {
               regex: '(^|/)(views|features)/|(^|/)shared/components/',
@@ -147,6 +191,7 @@ module.exports = tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: bannedImports,
           patterns: [
             {
               regex: '(^|/)(views|features)/',
@@ -163,6 +208,7 @@ module.exports = tseslint.config(
       'no-restricted-imports': [
         'error',
         {
+          paths: bannedImports,
           patterns: [
             {
               regex: '(^|/)views/',
