@@ -59,7 +59,11 @@ function sanitizeContentForPatternMatch(content) {
     }
 
     if (!inDoubleQuote && !inTemplateLiteral && current === "'" && previous !== '\\') {
-      if (!inSingleQuote && content.slice(index + 1, index + 5) === 'only' && content[index + 5] === current) {
+      if (
+        !inSingleQuote &&
+        content.slice(index + 1, index + 5) === 'only' &&
+        content[index + 5] === current
+      ) {
         result += content.slice(index, index + 6);
         index += 5;
         continue;
@@ -71,7 +75,11 @@ function sanitizeContentForPatternMatch(content) {
     }
 
     if (!inSingleQuote && !inTemplateLiteral && current === '"' && previous !== '\\') {
-      if (!inDoubleQuote && content.slice(index + 1, index + 5) === 'only' && content[index + 5] === current) {
+      if (
+        !inDoubleQuote &&
+        content.slice(index + 1, index + 5) === 'only' &&
+        content[index + 5] === current
+      ) {
         result += content.slice(index, index + 6);
         index += 5;
         continue;
@@ -123,9 +131,8 @@ export function collectFocusedTestViolations(files) {
     return FOCUSED_TEST_PATTERNS.flatMap(({ label, regex }) =>
       Array.from(searchableContent.matchAll(regex), (match) => {
         const matchText = match[0] ?? '';
-        const lineAnchorOffset = label === '.only'
-          ? Math.max(matchText.indexOf('.only'), matchText.indexOf('['))
-          : 0;
+        const lineAnchorOffset =
+          label === '.only' ? Math.max(matchText.indexOf('.only'), matchText.indexOf('[')) : 0;
 
         return {
           filePath,

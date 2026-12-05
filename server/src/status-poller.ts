@@ -82,7 +82,9 @@ export function createStatusPoller({
   async function runCycleOnce(): Promise<void> {
     let applications;
     try {
-      applications = DashboardConfigSchema.parse(load(await readFile(configPath, 'utf8'))).applications;
+      applications = DashboardConfigSchema.parse(
+        load(await readFile(configPath, 'utf8')),
+      ).applications;
     } catch (error) {
       console.error(
         `[status-poller] could not read or parse ${configPath}; keeping previous statuses`,
@@ -104,7 +106,10 @@ export function createStatusPoller({
     // and must never make this cycle (or the poller) reject.
     const results = await Promise.allSettled(
       monitored.map(async (application) => {
-        const { status } = await check(application.healthCheckUrl ?? application.url, checkTimeoutMs);
+        const { status } = await check(
+          application.healthCheckUrl ?? application.url,
+          checkTimeoutMs,
+        );
         cache.set(application.id, { status, checkedAt: new Date().toISOString() });
       }),
     );

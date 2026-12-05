@@ -130,7 +130,9 @@ describe('createStatusPoller', () => {
 
     const statuses = poller.getStatuses();
     expect(statuses['app1']?.status).toBe('up');
-    expect(new Date(statuses['app1']?.checkedAt ?? '').toISOString()).toBe(statuses['app1']?.checkedAt);
+    expect(new Date(statuses['app1']?.checkedAt ?? '').toISOString()).toBe(
+      statuses['app1']?.checkedAt,
+    );
     poller.stop();
   });
 
@@ -139,7 +141,9 @@ describe('createStatusPoller', () => {
     const poller = createStatusPoller({ configPath, check });
     poller.start(50);
 
-    await vi.waitFor(() => expect(check.mock.calls.length).toBeGreaterThanOrEqual(2), { timeout: 2_000 });
+    await vi.waitFor(() => expect(check.mock.calls.length).toBeGreaterThanOrEqual(2), {
+      timeout: 2_000,
+    });
 
     poller.stop();
   });
