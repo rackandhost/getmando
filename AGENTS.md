@@ -87,6 +87,9 @@ capability spec first. Spec updates go to that repository, never into this one.
 
 ## Architecture Boundaries
 
+Rules 2, 3, 4 and 7 are enforced by `no-restricted-imports` in `eslint.config.js` (static imports;
+the lazy route entry in `app.routes.ts` is outside the checked folders).
+
 1. Startup is owned by one initializer: `provideAppInitializer(initializeDashboard)` loads
    `/config/dashboard.yaml` once, validates it with `DashboardConfigSchema` and calls
    `AppService.initializeConfig` exactly once. Services expose state and transformations; they do not

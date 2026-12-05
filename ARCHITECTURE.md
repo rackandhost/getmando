@@ -115,7 +115,9 @@ through the `getmando.code-workspace` multi-root workspace.
   in `CONFIGURATOR_ROUTES` and lives only while the `configure` route is active.
 - `server/` is a separate npm package. It imports exactly one file from the app,
   [dashboard.models.ts](src/app/core/models/dashboard.models.ts), to share the Zod schema, and
-  nothing else. Keep that file free of Angular and browser-only imports.
+  nothing else. Keep that file free of Angular and browser-only imports. `eslint.config.js` enforces
+  these boundaries with `no-restricted-imports` per folder, and `dashboard.models.ts` may import only
+  `zod` and the theme registry.
 - `app.ts` is composition only. It places `AppShellComponent` and the routed outlet beside the
   global `AppToastComponent`; it does not own feature state.
 - Tests remain beside the code they protect. Cross-cutting helpers belong in `src/testing/`.
