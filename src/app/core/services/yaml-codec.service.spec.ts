@@ -48,6 +48,38 @@ describe('YamlCodecService', () => {
     if (result.success) expect(result.config.applications[0].healthCheck).toBe(true);
   });
 
+  it('round-trips healthCheckUrl and omits it when unset', () => {
+    const application = {
+      id: 'plex',
+      name: 'Plex',
+      description: 'Media server',
+      url: 'https://plex.example.test',
+      icon: { type: 'name' as const, value: 'plex' },
+      category: 'media',
+      openNewTab: true,
+      tags: [],
+      favorite: false,
+      healthCheck: true,
+    };
+    const base = { ...DEFAULT_DASHBOARD_CONFIG, categories: [{ id: 'media', name: 'Media' }] };
+
+    expect(service.serialize({ ...base, applications: [application] })).not.toContain(
+      'healthCheckUrl',
+    );
+
+    const content = service.serialize({
+      ...base,
+      applications: [{ ...application, healthCheckUrl: 'https://192.0.2.10:8006' }],
+    });
+    expect(content).toContain('healthCheckUrl: https://192.0.2.10:8006');
+
+    const result = service.parse(content);
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.config.applications[0].healthCheckUrl).toBe('https://192.0.2.10:8006');
+    }
+  });
+
   it('returns actionable paths for YAML that violates semantic validation', () => {
     const result = service.parse(
       `metadata: { title: Test, description: Test }\ncategories: [{ id: apps, name: Apps }]\napplications: [{ id: plex, name: Plex, description: Media, url: https://plex.example.test, icon: { type: name, value: plex }, category: apps }]\nbookmarks: []\nsettings: {}`,

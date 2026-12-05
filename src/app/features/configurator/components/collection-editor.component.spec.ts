@@ -720,6 +720,7 @@ describe('CollectionEditorComponent', () => {
       expect(controls).toEqual([
         'Application name for Plex',
         'Application URL for Plex',
+        'Health check URL for Plex',
         'Application description for Plex',
         'Icon type for Plex',
         'Icon name for Plex',

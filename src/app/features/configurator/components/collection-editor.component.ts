@@ -45,6 +45,7 @@ type EditableItem = {
   tags?: readonly string[];
   favorite?: boolean;
   healthCheck?: boolean;
+  healthCheckUrl?: string;
 };
 type EditableField =
   | 'id'
@@ -55,8 +56,12 @@ type EditableField =
   | 'openNewTab'
   | 'tags'
   | 'favorite'
-  | 'healthCheck';
-type TextField = Extract<EditableField, 'id' | 'name' | 'category' | 'description' | 'url'>;
+  | 'healthCheck'
+  | 'healthCheckUrl';
+type TextField = Extract<
+  EditableField,
+  'id' | 'name' | 'category' | 'description' | 'url' | 'healthCheckUrl'
+>;
 type BooleanField = Extract<EditableField, 'openNewTab' | 'favorite' | 'healthCheck'>;
 type ArrayField = Extract<EditableField, 'tags'>;
 type IconField = 'iconType' | 'iconValue';
@@ -192,6 +197,7 @@ export class CollectionEditorComponent {
       tags: `${capitalized} tags for ${itemLabel}`,
       favorite: `Favorite for ${itemLabel}`,
       healthCheck: `Health check for ${itemLabel}`,
+      healthCheckUrl: `Health check URL for ${itemLabel}`,
     };
 
     return labels[field];

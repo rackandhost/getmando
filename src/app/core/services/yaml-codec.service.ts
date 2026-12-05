@@ -54,6 +54,7 @@ export class YamlCodecService {
         tags: [...application.tags],
         favorite: application.favorite,
         healthCheck: application.healthCheck,
+        ...(application.healthCheckUrl ? { healthCheckUrl: application.healthCheckUrl } : {}),
       })),
       bookmarks: config.bookmarks.map((bookmark) => ({
         id: bookmark.id,

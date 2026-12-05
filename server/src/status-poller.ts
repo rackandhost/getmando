@@ -104,7 +104,7 @@ export function createStatusPoller({
     // and must never make this cycle (or the poller) reject.
     const results = await Promise.allSettled(
       monitored.map(async (application) => {
-        const { status } = await check(application.url, checkTimeoutMs);
+        const { status } = await check(application.healthCheckUrl ?? application.url, checkTimeoutMs);
         cache.set(application.id, { status, checkedAt: new Date().toISOString() });
       }),
     );

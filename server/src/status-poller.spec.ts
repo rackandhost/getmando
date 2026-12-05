@@ -16,10 +16,12 @@ import {
   StatusCheck,
 } from './status-poller';
 
-const configWith = (apps: { id: string; healthCheck: boolean }[]): DashboardConfig => ({
+const configWith = (
+  apps: { id: string; healthCheck: boolean; healthCheckUrl?: string }[],
+): DashboardConfig => ({
   metadata: { title: 'Mando', description: 'My Selfhosted Applications' },
   categories: [{ id: 'homelab', name: 'Homelab' }],
-  applications: apps.map(({ id, healthCheck }) => ({
+  applications: apps.map(({ id, healthCheck, healthCheckUrl }) => ({
     id,
     name: `App ${id}`,
     description: '',
@@ -30,6 +32,7 @@ const configWith = (apps: { id: string; healthCheck: boolean }[]): DashboardConf
     tags: [],
     favorite: false,
     healthCheck,
+    ...(healthCheckUrl ? { healthCheckUrl } : {}),
   })),
   bookmarks: [],
   settings: {
@@ -96,6 +99,25 @@ describe('createStatusPoller', () => {
 
     expect(check.mock.calls.map(([url]) => url)).toEqual(['https://monitored.example.test']);
     expect(Object.keys(poller.getStatuses())).toEqual(['monitored']);
+    poller.stop();
+  });
+
+  it('checks healthCheckUrl instead of url when set, and url otherwise', async () => {
+    await writeConfig(
+      configWith([
+        { id: 'internal', healthCheck: true, healthCheckUrl: 'https://192.0.2.10:8006' },
+        { id: 'plain', healthCheck: true },
+      ]),
+    );
+    const poller = createStatusPoller({ configPath, check });
+    poller.start(2_000);
+
+    await vi.waitFor(() => expect(check).toHaveBeenCalledTimes(2));
+
+    expect(check.mock.calls.map(([url]) => url).sort()).toEqual([
+      'https://192.0.2.10:8006',
+      'https://plain.example.test',
+    ]);
     poller.stop();
   });
 

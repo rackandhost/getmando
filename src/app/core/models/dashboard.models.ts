@@ -47,6 +47,7 @@ export const SelfhostedAppSchema = z.object({
   tags: z.array(z.string()).default([]),
   favorite: z.boolean().default(false),
   healthCheck: z.boolean().default(false),
+  healthCheckUrl: HttpUrlSchema.optional(),
 });
 
 /**
