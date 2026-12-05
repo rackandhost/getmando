@@ -247,6 +247,9 @@ When reviewing code, writing security documentation, or doing security research,
   `public/config/dashboard.example.yaml`, and the README configuration reference.
 - Do not hand-edit generated or pinned output: `package-lock.json` (use `npm install`), `dist/`,
   `coverage/`, and the image digest in `deploy/kubernetes/` (pinned by CI).
+- Third-party GitHub Actions in `.github/workflows` are pinned by commit SHA with the version in a
+  trailing comment; do not move them to a tag. Dependabot (`.github/dependabot.yml`) raises the
+  updates, grouped weekly, and ignores Angular major versions (those are `ng update` migrations).
 - No new dependencies without need: the app is intentionally small (initial bundle already exceeds
   the 500 kB warning budget). Ask first (see Boundaries).
 

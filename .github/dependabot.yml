@@ -1,0 +1,79 @@
+version: 2
+
+# One grouped pull request per ecosystem group and week, at most five open per ecosystem. Dependabot
+# puts a dependency in the first group that matches, so the specific groups come first.
+updates:
+  # The Angular app (root package.json).
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      angular:
+        patterns:
+          - '@angular/*'
+          - '@angular-devkit/*'
+        update-types:
+          - minor
+          - patch
+      eslint:
+        patterns:
+          - eslint
+          - '@eslint/*'
+          - typescript-eslint
+          - '@typescript-eslint/*'
+          - angular-eslint
+        update-types:
+          - minor
+          - patch
+      dev-tooling:
+        dependency-type: development
+      production:
+        dependency-type: production
+    ignore:
+      # An Angular major is a migration (`ng update`), decided by hand, not a bump.
+      - dependency-name: '@angular/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular-devkit/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: angular-eslint
+        update-types: ['version-update:semver-major']
+
+  # The config-write-api sidecar (server/package.json).
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      dev-tooling:
+        dependency-type: development
+      production:
+        dependency-type: production
+
+  # Third-party actions in .github/workflows, pinned by SHA with the version in a comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: ci(deps)
+    groups:
+      actions:
+        patterns:
+          - '*'
+
+  # The base images of the Dockerfile (node:20-alpine, nginx:alpine).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)

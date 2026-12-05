@@ -542,6 +542,9 @@ integration. CI ([.github/workflows/test.yml](.github/workflows/test.yml), on pu
 production build, and then the sidecar's `npm ci`, `npm run typecheck`, and `npm test` in `server/`.
 The workflow runs with a read-only token, cancels a run when a newer push supersedes it, and gives
 every job a `timeout-minutes`.
+Third-party actions in `.github/workflows` are pinned by commit SHA (version in a comment), and
+[.github/dependabot.yml](.github/dependabot.yml) updates the app and sidecar npm dependencies, the
+actions and the Docker base images weekly, in grouped pull requests.
 
 Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
 spec files. The statement threshold is 70%. The latest stable measurement is recorded in the
