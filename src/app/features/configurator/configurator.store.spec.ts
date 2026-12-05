@@ -54,6 +54,33 @@ describe('ConfiguratorStore', () => {
     store = TestBed.inject(ConfiguratorStore);
   });
 
+  describe('on entering the configurator', () => {
+    it('starts from a valid mounted YAML, selected and clean, without a toast', () => {
+      mountedConfigResult.set({ status: 'valid', config: validConfig });
+
+      const entered = TestBed.runInInjectionContext(() => new ConfiguratorStore());
+
+      expect(entered.source()).toBe('mounted');
+      expect(entered.isDirty()).toBe(false);
+      expect(entered.draft().applications.map((app) => app.id)).toEqual(['plex']);
+      expect(notifications.success).not.toHaveBeenCalled();
+    });
+
+    it.each<MountedConfigResult | undefined>([
+      { status: 'missing' },
+      { status: 'invalid', errors: [{ path: [], message: 'bad' }] },
+      { status: 'unavailable', message: 'Unavailable' },
+      undefined,
+    ])('leaves the starting point unchosen when the mounted YAML is %j', (result) => {
+      mountedConfigResult.set(result);
+
+      const entered = TestBed.runInInjectionContext(() => new ConfiguratorStore());
+
+      expect(entered.source()).toBeNull();
+      expect(entered.draft().applications).toEqual([]);
+    });
+  });
+
   it('starts with an editable empty draft when mounted YAML is unavailable', () => {
     mountedConfigResult.set({ status: 'unavailable', message: 'Unavailable' });
 
