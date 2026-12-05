@@ -43,21 +43,16 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the thresholds)
 - **Run one spec file:** `npm test -- --watch=false --coverage=false --include src/app/path/to/file.spec.ts`
 - **Coverage:** `npm run test:coverage`
-- **Lint:** `npm run lint` (TypeScript, external and inline Angular templates with the
-  `angular-eslint` accessibility rules, the sidecar in `server/src/` and `scripts/*.mjs`; the root
-  toolchain lints all of it, `server/` has no ESLint of its own)
-- **Check formatting:** `npm run format:check` (fix with `npm run format`); it covers `src/`, the
-  sidecar, `scripts/`, the JSON and YAML configuration and the workflows, not Markdown
+- **Lint:** `npm run lint` (TypeScript, Angular templates, the sidecar and `scripts/`)
+- **Check formatting:** `npm run format:check` (fix with `npm run format`); Markdown is not covered
 - **Committed `.only`/`fit`/`fdescribe` guard:** `npm run check:focused-tests` (also runs as `pretest`)
 - **Production build:** `npm run build -- --configuration production`
 - **Sidecar typecheck:** `npm --prefix server run typecheck`
-- **Sidecar tests:** `npm --prefix server test` (with coverage and its thresholds:
-  `npm --prefix server run test:coverage`, what CI runs)
+- **Sidecar tests:** `npm --prefix server test` (CI runs `npm --prefix server run test:coverage`)
 - **Validate Kubernetes manifests:** `npm run verify:k8s` (after touching `deploy/kubernetes/`)
-- **Secret and private-address scan:** CI runs `gitleaks` on the pull request's commits with
-  `.gitleaks.toml`; `npm run verify:gitleaks` checks the rules (needs the `gitleaks` binary). Install
-  gitleaks locally to get the same scan in the pre-commit hook, which skips it with a notice
-  otherwise. Use the RFC 5737 range (`192.0.2.x`) for example addresses.
+- **Secret and private-address scan:** CI runs `gitleaks`; `npm run verify:gitleaks` checks
+  `.gitleaks.toml`. Install gitleaks to get the scan in the pre-commit hook. Use the RFC 5737 range
+  (`192.0.2.x`) for example addresses.
 
 Pick the narrowest check that covers the change. Before a pull request, the CI bar is:
 `check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, the gitleaks
@@ -131,10 +126,8 @@ When reviewing code, writing security documentation, or doing security research,
 - Writes are atomic (`.tmp` + fsync + `.bak` + rename). A failed step must leave the live file intact.
 - `GET /api/status` and `GET /api/capabilities` are unauthenticated and read-only by design. They
   must never expose URLs, `healthCheckUrl`, tokens, or other configuration.
-- CI audits production dependencies (`npm audit --omit=dev --audit-level=critical`, in the app and
-  in `server/`) and fails on a critical advisory; high and lower, and development-only packages,
-  never fail a pull request. An advisory that cannot be fixed is accepted in this list with its id,
-  the date and the reason, never by lowering the level. None is accepted at the moment.
+- CI audits production dependencies at the `critical` level (app and `server/`). An advisory that
+  cannot be fixed is recorded here with its id, date and reason, never by lowering the level.
 
 **When flagging security concerns, distinguish between:**
 
@@ -224,13 +217,10 @@ When reviewing code, writing security documentation, or doing security research,
 - Send diagnostics through `LoggerService`; show concise, user-safe copy through `NotificationService`.
 - Retry only transient operations. The final fallback owns one notification, and producers must not duplicate it.
 - Treat the global error handler as a last resort for uncaught errors, not a replacement for local recovery.
-- Do not use raw `console` calls except for the documented last-resort fallback in the global error
-  handler. ESLint enforces this in `src/` (`no-console`); `LoggerService`, the global error handler
-  and the bootstrap failure in `main.ts` are the only exceptions. The sidecar in `server/` is not
-  covered: it has no `LoggerService` and logs with `console`.
-- ESLint also rejects `NgClass`/`NgStyle` and `BehaviorSubject` imports, `.mutate()` calls and the
-  `@HostBinding`/`@HostListener` decorators in `src/`. `ngClass` reached through `CommonModule` is not
-  caught.
+- Do not use raw `console` calls except for the documented last-resort fallback in the global error handler.
+  ESLint enforces this in `src/` (`LoggerService` and `main.ts` are the other exceptions) and also
+  rejects `NgClass`/`NgStyle`, `BehaviorSubject`, `.mutate()` and the host decorators; the limits of
+  those rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
 - In `server/`, return the documented status for each failure (`401` bad token, `400` schema
   rejection in the browser's `ParseError` shape, `413` oversized body) and never leak stack traces,
   file paths or the token in a response.
@@ -240,11 +230,9 @@ When reviewing code, writing security documentation, or doing security research,
 - **Format and lint what you touch.** Run `npx prettier --write <file>` and `npx eslint --fix <file>`
   on each file you create or modify. Prettier is `printWidth: 100`, single quotes; `.editorconfig`
   sets 2-space indent and a final newline. The pre-commit hook (`lint-staged`) enforces the same.
-  Prettier covers the app, the sidecar, the scripts, the TypeScript and build configuration, the
-  example and deployment YAML and the workflow files; it does not cover Markdown, lockfiles or
-  `package.json`. Formatting-only commits go in `.git-blame-ignore-revs`; run
-  `git config blame.ignoreRevsFile .git-blame-ignore-revs` to skip them in `git blame`, and merge
-  pull requests with a merge commit, not a squash, so those SHAs survive.
+  Formatting-only commits go in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile
+  .git-blame-ignore-revs` makes `git blame` skip them); merge pull requests with a merge commit,
+  not a squash, so those SHAs survive.
 - **Comment only when context is not readily apparent from the code.**
   Generic explanations do not qualify: `// Log for debugging` above a log call,
   `// Validate for safety`, `// Retry for reliability`. Useful comments record a specific constraint,
@@ -256,16 +244,14 @@ When reviewing code, writing security documentation, or doing security research,
 - Keep `dashboard.models.ts` the single home of the config schema and cross-collection rules (IDs
   unique across categories, applications and bookmarks; `apps`, `bookmarks`, `favorites` reserved).
   When the schema changes, update in the same work unit: parser and loader specs, sidecar validation,
-  `config/dashboard.example.yaml`, and the README configuration reference. The example must contain
-  every schema field and survive parse, serialize and parse (`dashboard.example.spec.ts`), and the
-  sidecar must accept it (`server/src/app.spec.ts`); those tests fail when it does not.
+  `config/dashboard.example.yaml`, and the README configuration reference. `dashboard.example.spec.ts`
+  and `server/src/app.spec.ts` fail when the example misses a schema field or the sidecar rejects it.
 - Do not hand-edit generated or pinned output: `package-lock.json` (use `npm install`), `dist/`,
   `coverage/`, and the image digest in `deploy/kubernetes/` (pinned by CI).
-- Third-party GitHub Actions in `.github/workflows` are pinned by commit SHA with the version in a
-  trailing comment; do not move them to a tag. Dependabot (`.github/dependabot.yml`) raises the
-  updates, grouped weekly, and ignores Angular major versions (those are `ng update` migrations).
-- No new dependencies without need: the app is intentionally small (initial bundle 967.7 kB against
-  a 1000 kB warning and a 1050 kB error budget in `angular.json`). Ask first (see Boundaries).
+- Third-party GitHub Actions are pinned by commit SHA with the version in a trailing comment;
+  Dependabot (`.github/dependabot.yml`) raises the updates.
+- No new dependencies without need: the app is intentionally small (the initial bundle has a warning
+  and an error budget in `angular.json`). Ask first (see Boundaries).
 
 ## Testing Standards
 
@@ -281,9 +267,9 @@ When reviewing code, writing security documentation, or doing security research,
   polling). Never rely on real waits.
 - Specs sit beside their source as `*.spec.ts`; the sidecar's live in `server/src/*.spec.ts`.
 - Never commit `.only`, `fit`, `fdescribe` or skipped tests to get green; `check:focused-tests` fails CI on them.
-- Never weaken a test, a coverage threshold (statements 90, branches 85, functions 90 and lines 90
-  over all of `src/app`; the sidecar's are in `server/vitest.config.ts`), or an assertion to pass a
-  check. A file with nothing to cover is excluded with a reason, not by lowering a threshold.
+- Never weaken a test, a coverage threshold (`angular.json`; the sidecar's are in
+  `server/vitest.config.ts`), or an assertion to pass a check. A file with nothing to cover is
+  excluded with a reason, not by lowering a threshold.
 - Sidecar changes need tests for token auth, schema rejection and the atomic write path.
 
 ## Verification by change

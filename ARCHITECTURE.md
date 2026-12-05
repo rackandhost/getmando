@@ -53,7 +53,11 @@ Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (s
 and npm 11. CI uses Node 22; the Docker build stages use `node:20-alpine`, and the production image
 adds the Node runtime so the sidecar can run beside nginx. ESLint also lints every Angular template
 (`.html` and inline) with the `angular-eslint` recommended and accessibility rule sets;
-`eslint.config.js` scopes the few documented exceptions per file.
+`eslint.config.js` scopes the few documented exceptions per file. It also enforces, in `src/`,
+`no-console` (except `LoggerService`, the global error handler and `main.ts`) and bans `NgClass`,
+`NgStyle`, `BehaviorSubject`, `.mutate()` and the host decorators. Limits: `ngClass` reached through
+`CommonModule` is not caught, the sidecar is exempt from `no-console` (it has no `LoggerService`),
+and the import-boundary rules see static imports only, not the lazy `import()` in `app.routes.ts`.
 
 ## Repository Shape
 
