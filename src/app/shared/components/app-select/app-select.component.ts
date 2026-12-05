@@ -21,7 +21,7 @@ export interface SelectOption {
 }
 
 /**
- * A single-choice dropdown whose menu looks and behaves like the search engine selector's: a button that
+ * A single-choice dropdown whose menu looks and behaves like the theme picker's: a button that
  * opens a listbox on `--menu`, the chosen option checked, arrows / Home / End to move, Enter or Space to
  * choose, Escape to close with the focus back on the button. It does not hold the value: the owner passes
  * `value` and applies `valueChange`.

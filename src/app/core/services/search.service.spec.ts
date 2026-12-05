@@ -48,18 +48,6 @@ describe('SearchService', () => {
     service = TestBed.inject(SearchService);
   });
 
-  it('publishes query state and derives whether a meaningful search exists', () => {
-    expect(service.searchQuery()).toBe('');
-    expect(service.haveSearch()).toBe(false);
-
-    service.setSearchQuery('  Plex  ');
-    expect(service.searchQuery()).toBe('  Plex  ');
-    expect(service.haveSearch()).toBe(true);
-
-    service.setSearchQuery('   ');
-    expect(service.haveSearch()).toBe(false);
-  });
-
   it('projects configured search engines and preserves unknown entries as undefined', () => {
     expect(service.searchEngines()).toEqual([]);
 
@@ -76,31 +64,27 @@ describe('SearchService', () => {
   });
 
   describe('filterApps', () => {
-    it('filters app and bookmark categories without search text', () => {
+    it('filters app and bookmark categories', () => {
       const apps = [
         createApp({ id: 'app', category: 'media' }),
         createApp({ id: 'bookmark', category: BOOKMARKS_CATEGORY.id }),
       ];
 
-      expect(service.filterApps(apps, '  ', APP_CATEGORY.id).map(({ id }) => id)).toEqual(['app']);
-      expect(service.filterApps(apps, '', BOOKMARKS_CATEGORY.id).map(({ id }) => id)).toEqual([
+      expect(service.filterApps(apps, APP_CATEGORY.id).map(({ id }) => id)).toEqual(['app']);
+      expect(service.filterApps(apps, BOOKMARKS_CATEGORY.id).map(({ id }) => id)).toEqual([
         'bookmark',
       ]);
     });
 
-    it('matches name, description, and tags case-insensitively', () => {
+    it('keeps only the apps of a regular category', () => {
       const apps = [
-        createApp({ id: 'name', name: 'PLEX Server' }),
-        createApp({ id: 'description', name: 'Other', description: 'Media manager' }),
-        createApp({ id: 'tag', name: 'Third', description: '', tags: ['STREAMING'] }),
+        createApp({ id: 'plex', category: 'media' }),
+        createApp({ id: 'grafana', category: 'tools' }),
       ];
 
-      expect(service.filterApps(apps, 'plex', 'media').map(({ id }) => id)).toEqual(['name']);
-      expect(service.filterApps(apps, 'MANAGER', 'media').map(({ id }) => id)).toEqual([
-        'description',
-      ]);
-      expect(service.filterApps(apps, 'stream', 'media').map(({ id }) => id)).toEqual(['tag']);
+      expect(service.filterApps(apps, 'tools').map(({ id }) => id)).toEqual(['grafana']);
     });
+
     it('should return only favorited apps when categoryId is FAVORITES_CATEGORY.id', () => {
       const apps: SelfhostedApp[] = [
         createApp({ id: 'plex', name: 'Plex', favorite: true }),
@@ -108,7 +92,7 @@ describe('SearchService', () => {
         createApp({ id: 'sonarr', name: 'Sonarr', favorite: true }),
       ];
 
-      const result = service.filterApps(apps, '', FAVORITES_CATEGORY.id, false);
+      const result = service.filterApps(apps, FAVORITES_CATEGORY.id);
 
       expect(result).toHaveLength(2);
       expect(result.map((a) => a.id)).toEqual(['plex', 'sonarr']);
@@ -120,21 +104,9 @@ describe('SearchService', () => {
         createApp({ id: 'sonarr', name: 'Sonarr', favorite: false }),
       ];
 
-      const result = service.filterApps(apps, '', FAVORITES_CATEGORY.id, false);
+      const result = service.filterApps(apps, FAVORITES_CATEGORY.id);
 
       expect(result).toHaveLength(0);
-    });
-
-    it('should bypass category filter when searchAll is true, returning matching apps regardless of favorite status', () => {
-      const apps: SelfhostedApp[] = [
-        createApp({ id: 'plex', name: 'Plex Media', favorite: true }),
-        createApp({ id: 'radarr', name: 'Radarr', favorite: false }),
-      ];
-
-      const result = service.filterApps(apps, 'Plex', FAVORITES_CATEGORY.id, true);
-
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('plex');
     });
 
     it('should still include favorited apps in their original category', () => {
@@ -143,22 +115,51 @@ describe('SearchService', () => {
         createApp({ id: 'radarr', name: 'Radarr', category: 'media', favorite: false }),
       ];
 
-      const result = service.filterApps(apps, '', 'media', false);
+      const result = service.filterApps(apps, 'media');
 
       expect(result).toHaveLength(2);
     });
+  });
 
-    it('should combine favorites filter with search text', () => {
-      const apps: SelfhostedApp[] = [
-        createApp({ id: 'plex', name: 'Plex', favorite: true }),
-        createApp({ id: 'plex-2', name: 'Plex Two', favorite: true }),
-        createApp({ id: 'radarr', name: 'Radarr', favorite: false }),
+  describe('matchApps', () => {
+    it('matches name, description and tags case-insensitively', () => {
+      const apps = [
+        createApp({ id: 'name', name: 'PLEX Server' }),
+        createApp({ id: 'description', name: 'Other', description: 'Media manager' }),
+        createApp({ id: 'tag', name: 'Third', description: '', tags: ['STREAMING'] }),
+        createApp({ id: 'none', name: 'Unrelated', description: '' }),
       ];
 
-      const result = service.filterApps(apps, 'Two', FAVORITES_CATEGORY.id, false);
+      expect(service.matchApps(apps, 'plex').map(({ id }) => id)).toEqual(['name']);
+      expect(service.matchApps(apps, 'MANAGER').map(({ id }) => id)).toEqual(['description']);
+      expect(service.matchApps(apps, 'stream').map(({ id }) => id)).toEqual(['tag']);
+    });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe('plex-2');
+    it('trims the query before matching', () => {
+      const apps = [createApp({ id: 'plex', name: 'Plex' })];
+
+      expect(service.matchApps(apps, '  plex ').map(({ id }) => id)).toEqual(['plex']);
+    });
+
+    it('returns every app in its original order for an empty or blank query', () => {
+      const apps = [createApp({ id: 'b' }), createApp({ id: 'a' })];
+
+      expect(service.matchApps(apps, '').map(({ id }) => id)).toEqual(['b', 'a']);
+      expect(service.matchApps(apps, '   ').map(({ id }) => id)).toEqual(['b', 'a']);
+    });
+
+    it('ignores category and favourites, so bookmarks and apps of any category match', () => {
+      const apps = [
+        createApp({ id: 'fav', name: 'Plex', category: 'media', favorite: true }),
+        createApp({ id: 'plain', name: 'Plex Two', category: 'tools', favorite: false }),
+        createApp({ id: 'bookmark', name: 'Plex Docs', category: BOOKMARKS_CATEGORY.id }),
+      ];
+
+      expect(service.matchApps(apps, 'plex').map(({ id }) => id)).toEqual([
+        'fav',
+        'plain',
+        'bookmark',
+      ]);
     });
   });
 });

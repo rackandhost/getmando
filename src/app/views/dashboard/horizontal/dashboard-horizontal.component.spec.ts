@@ -1,10 +1,14 @@
 import { render, screen, within } from '@testing-library/angular';
 import { computed, signal, type WritableSignal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import userEvent from '@testing-library/user-event';
 
 import { DashboardHorizontalComponent } from './dashboard-horizontal.component';
 
 import { AppService } from '../../../core/services/app.service';
 import { SearchService } from '../../../core/services/search.service';
+import { THEME_IDS, type ThemeId } from '../../../core/themes/theme.registry';
+import { SearchModalService } from '../../../core/search/search-modal.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ThemeService } from '../../../core/services/theme.service';
 import { MetadataService } from '../../../core/services/metadata.service';
@@ -42,13 +46,12 @@ describe('DashboardHorizontalComponent', () => {
 
   const settingsState = signal<DashboardSettings>(DEFAULT_DASHBOARD_CONFIG.settings);
   const selectedCategory = signal(APP_CATEGORY.id);
-  const haveSearch = signal(false);
   const themeStub = themeServiceStub();
 
   const appServiceMock = {
     appVersion: '0.2.0-test',
     filteredApps: signal<SelfhostedApp[] | undefined>([]),
-    setSearchQuery: vi.fn(),
+    apps: signal<SelfhostedApp[]>([]),
     setSelectedCategory: vi.fn(),
   };
 
@@ -58,25 +61,21 @@ describe('DashboardHorizontalComponent', () => {
 
   const setup = async ({
     filteredApps = [] as SelfhostedApp[] | null,
-    searchQuery = '',
     settings = DEFAULT_DASHBOARD_CONFIG.settings,
     darkTheme = true,
     scrollState,
     withShell = false,
   }: {
     filteredApps?: SelfhostedApp[] | null;
-    searchQuery?: string;
     settings?: DashboardSettings;
     darkTheme?: boolean;
     scrollState?: Pick<ScrollStateService, 'register'>;
     /** Renders the page inside `app-shell`, which owns the footer. */
     withShell?: boolean;
   } = {}) => {
-    appServiceMock.setSearchQuery.mockReset();
     appServiceMock.setSelectedCategory.mockReset();
     iconServiceMock.getIconUrl.mockClear();
     settingsState.set(settings);
-    haveSearch.set(false);
     selectedCategory.set(APP_CATEGORY.id);
     themeStub.theme.set(darkTheme ? 'dark' : 'light');
     appServiceMock.filteredApps = signal(filteredApps ?? undefined);
@@ -89,9 +88,8 @@ describe('DashboardHorizontalComponent', () => {
       {
         provide: SearchService,
         useValue: {
-          searchQuery: signal(searchQuery),
           searchEngines: signal([]),
-          haveSearch,
+          matchApps: (items: SelfhostedApp[]) => items,
         },
       },
       {
@@ -129,6 +127,42 @@ describe('DashboardHorizontalComponent', () => {
         })
       : render(DashboardHorizontalComponent, { providers });
   };
+
+  it('has no in-page search field and no engine selector, only the trigger', async () => {
+    await setup();
+
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Select search engine/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Search' })).toHaveAttribute(
+      'aria-keyshortcuts',
+      '/',
+    );
+  });
+
+  it('opens the search modal from the trigger', async () => {
+    const view = await setup();
+    const modal = TestBed.inject(SearchModalService);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }));
+    view.fixture.detectChanges();
+
+    expect(modal.isOpen()).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('open');
+  });
+
+  it('opens the search modal on "/"', async () => {
+    const view = await setup();
+    const modal = TestBed.inject(SearchModalService);
+
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true }),
+    );
+    TestBed.flushEffects();
+    view.fixture.detectChanges();
+
+    expect(modal.isOpen()).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Search' })).toHaveAttribute('open');
+  });
 
   it('should render the loading state while applications are still pending', async () => {
     const view = await setup({
@@ -174,9 +208,8 @@ describe('DashboardHorizontalComponent', () => {
         {
           provide: SearchService,
           useValue: {
-            searchQuery: signal(''),
             searchEngines: signal([]),
-            haveSearch,
+            matchApps: (items: SelfhostedApp[]) => items,
           },
         },
         {
@@ -222,9 +255,8 @@ describe('DashboardHorizontalComponent', () => {
         {
           provide: SearchService,
           useValue: {
-            searchQuery: signal(''),
             searchEngines: signal([]),
-            haveSearch,
+            matchApps: (items: SelfhostedApp[]) => items,
           },
         },
         {
@@ -257,19 +289,9 @@ describe('DashboardHorizontalComponent', () => {
     await expectNoAxeViolations(view.container);
   });
 
-  it('should have no accessibility violations in the empty search state', async () => {
-    const view = await setup({
-      filteredApps: [],
-      searchQuery: 'plex',
-    });
-
-    await expectNoAxeViolations(document.body);
-  });
-
   it('should have no accessibility violations in the empty default state', async () => {
     await setup({
       filteredApps: [],
-      searchQuery: '',
     });
 
     await expectNoAxeViolations(document.body);
@@ -281,8 +303,7 @@ describe('DashboardHorizontalComponent', () => {
     const path = [
       screen.getByRole('link', { name: 'Open configurator' }),
       screen.getByRole('button', { name: /^Change theme, current:/ }),
-      screen.getByRole('button', { name: /^Select search engine/ }),
-      screen.getByRole('searchbox', { name: 'Search applications' }),
+      screen.getByRole('button', { name: 'Search' }),
       screen.getByRole('button', { name: 'Apps' }),
       screen.getByRole('link', { name: /Plex/ }),
       screen.getByRole('link', { name: 'Mando' }),
@@ -331,30 +352,16 @@ describe('DashboardHorizontalComponent', () => {
     expect(screen.queryByText('No applications found')).not.toBeInTheDocument();
   });
 
-  it('should render the empty state for an active search', async () => {
+  it('should render the empty state with the configuration copy', async () => {
     await setup({
       filteredApps: [],
-      searchQuery: 'plex',
-    });
-
-    expect(screen.getByText('No applications found')).toBeInTheDocument();
-    expect(
-      screen.getByText('Try adjusting your search query or select a different category.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Applications' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Loading dashboard...')).not.toBeInTheDocument();
-  });
-
-  it('should render the empty state without a search query', async () => {
-    await setup({
-      filteredApps: [],
-      searchQuery: '',
     });
 
     expect(screen.getByText('No applications found')).toBeInTheDocument();
     expect(
       screen.getByText('Add some applications to your dashboard.yaml configuration.'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Try adjusting your search query/)).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Applications' })).not.toBeInTheDocument();
     expect(screen.queryByText('Loading dashboard...')).not.toBeInTheDocument();
   });
@@ -363,7 +370,7 @@ describe('DashboardHorizontalComponent', () => {
     const emoji = /\p{Extended_Pictographic}/u;
 
     it('shows a titled card with a decorative magnifier-minus icon and no emoji', async () => {
-      await setup({ filteredApps: [], searchQuery: 'plex' });
+      await setup({ filteredApps: [] });
 
       const title = screen.getByRole('heading', { level: 2, name: 'No applications found' });
       const card = title.closest('section');
@@ -376,17 +383,25 @@ describe('DashboardHorizontalComponent', () => {
       expect(card?.textContent).not.toMatch(emoji);
     });
 
-    it('keeps the category tabs disabled while a search has no results', async () => {
-      const view = await setup({ filteredApps: [], searchQuery: 'plex' });
-      haveSearch.set(true);
-      await view.fixture.whenStable();
+    it('leaves the category tabs alone while a query is typed in the search modal', async () => {
+      const view = await setup({ filteredApps: [appFixture] });
+      TestBed.inject(SearchModalService).open();
+      view.fixture.detectChanges();
 
-      const tabs = within(screen.getByRole('navigation', { name: 'Categories' })).getAllByRole(
-        'button',
-      );
+      await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'zzzz');
 
+      const nav = screen.getByRole('navigation', { name: 'Categories' });
+      const tabs = within(nav)
+        .getAllByRole('button')
+        .filter((button) => button.hasAttribute('aria-pressed'));
       expect(tabs.length).toBeGreaterThan(0);
-      tabs.forEach((tab) => expect(tab).toBeDisabled());
+      tabs.forEach((tab) => expect(tab).toBeEnabled());
+      expect(within(nav).getByRole('button', { name: 'Apps' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(nav.style.opacity).toBe('');
+      expect(screen.getByRole('list', { name: 'Applications' })).toBeInTheDocument();
     });
   });
 
@@ -453,16 +468,15 @@ describe('DashboardHorizontalComponent', () => {
       document.documentElement.style.removeProperty('--dock-compact-height');
     });
 
-    it('wraps the header, clock, search and tabs in one dock and leaves the grid outside', async () => {
+    it('wraps the header, clock and tabs with the search trigger in one dock and leaves the grid outside', async () => {
       await renderDock();
 
       const stickyDock = dock();
 
       expect(within(stickyDock).getByRole('banner')).toBeInTheDocument();
       expect(within(stickyDock).getByRole('img', { name: /^\d\d:\d\d/ })).toBeInTheDocument();
-      expect(
-        within(stickyDock).getByRole('searchbox', { name: 'Search applications' }),
-      ).toBeInTheDocument();
+      expect(within(stickyDock).getByRole('button', { name: 'Search' })).toBeInTheDocument();
+      expect(within(stickyDock).queryByRole('searchbox')).not.toBeInTheDocument();
       expect(
         within(stickyDock).getByRole('navigation', { name: 'Categories' }),
       ).toBeInTheDocument();
@@ -480,7 +494,9 @@ describe('DashboardHorizontalComponent', () => {
 
       expect(screen.getByRole('main')).not.toContainElement(screen.getByRole('banner'));
       expect(
-        within(screen.getByRole('region', { name: 'Dashboard controls' })).getByRole('searchbox'),
+        within(screen.getByRole('region', { name: 'Dashboard controls' })).getByRole('button', {
+          name: 'Search',
+        }),
       ).toBeInTheDocument();
     });
 
@@ -501,7 +517,7 @@ describe('DashboardHorizontalComponent', () => {
       ['top', 'false'],
       ['scrolled', 'true'],
     ] as const)(
-      'makes header, clock and search compact only when scrolled (%s)',
+      'makes header and clock compact only when scrolled (%s)',
       async (state, expected) => {
         const view = await renderDock();
         mode.set(state);
@@ -509,7 +525,7 @@ describe('DashboardHorizontalComponent', () => {
 
         const compacts = Array.from(dock().querySelectorAll('[data-compact]'));
 
-        expect(compacts).toHaveLength(3);
+        expect(compacts).toHaveLength(2);
         compacts.forEach((element) => expect(element).toHaveAttribute('data-compact', expected));
       },
     );
@@ -548,6 +564,15 @@ describe('DashboardHorizontalComponent', () => {
       document.documentElement.style.setProperty('--dock-compact-height', '300px');
 
       expect(probe()?.compactDelta()).toBe(284);
+    });
+
+    it('measures the Top height against the compact height of the dock without a search bar when the token cannot be read', async () => {
+      await renderDock();
+      // 324 px is the Top height of the dock at 1440 px wide; 228 px is the same dock once compact.
+      vi.spyOn(dock(), 'getBoundingClientRect').mockReturnValue({ height: 324 } as DOMRect);
+      document.documentElement.style.removeProperty('--dock-compact-height');
+
+      expect(probe()?.compactDelta()).toBe(96);
     });
 
     it('keeps the last Top height while scrolled, so flipping never changes the delta', async () => {
@@ -591,24 +616,25 @@ describe('DashboardHorizontalComponent', () => {
       const mobileDock = () =>
         document.querySelectorAll<HTMLElement>('[data-dock]')[1] as HTMLElement;
 
-      it('wraps only the search bar and the tabs, with the banner and the clock outside', async () => {
+      it('wraps only the search trigger and the tabs, with the banner and the clock outside', async () => {
         await renderDock();
 
         const inner = within(mobileDock());
 
-        expect(inner.getByRole('searchbox', { name: 'Search applications' })).toBeInTheDocument();
+        expect(inner.getByRole('button', { name: 'Search' })).toBeInTheDocument();
+        expect(inner.queryByRole('searchbox')).not.toBeInTheDocument();
         expect(inner.getByRole('navigation', { name: 'Categories' })).toBeInTheDocument();
         expect(inner.queryByRole('banner')).not.toBeInTheDocument();
         expect(inner.queryByRole('img', { name: /^\d\d:\d\d/ })).not.toBeInTheDocument();
         expect(dock()).toContainElement(mobileDock());
       });
 
-      it('is only active up to 600 px wide, from 500 px of viewport height, with Δ = 16', async () => {
+      it('is only active up to 600 px wide, from 500 px of viewport height, with Δ = 0', async () => {
         stubMatchMedia(false);
         await renderDock();
 
         expect(probe('dashboard-mobile-dock')?.minViewportHeight).toBe(500);
-        expect(probe('dashboard-mobile-dock')?.compactDelta()).toBe(16);
+        expect(probe('dashboard-mobile-dock')?.compactDelta()).toBe(0);
       });
 
       it('stays Static above 600 px wide, where the desktop dock is the sticky one', async () => {
@@ -629,18 +655,13 @@ describe('DashboardHorizontalComponent', () => {
         expect(dock()).toHaveAttribute('data-dock', 'static');
       });
 
-      it('compacts the search bar but never the header or the clock', async () => {
+      it('has nothing in it that compacts: the header and the clock stay full', async () => {
         const view = await renderDock();
         modes['dashboard-mobile-dock'].set('scrolled');
         await view.fixture.whenStable();
 
-        const inner = Array.from(mobileDock().querySelectorAll('[data-compact]'));
-        const outer = Array.from(dock().querySelectorAll('[data-compact]')).filter(
-          (element) => !inner.includes(element),
-        );
-
-        expect(inner).toHaveLength(1);
-        inner.forEach((element) => expect(element).toHaveAttribute('data-compact', 'true'));
+        expect(mobileDock().querySelectorAll('[data-compact]')).toHaveLength(0);
+        const outer = Array.from(dock().querySelectorAll('[data-compact]'));
         expect(outer).toHaveLength(2);
         outer.forEach((element) => expect(element).toHaveAttribute('data-compact', 'false'));
       });
@@ -658,6 +679,32 @@ describe('DashboardHorizontalComponent', () => {
         await view.fixture.whenStable();
 
         await expectNoAxeViolations(document.body);
+      });
+
+      describe('with the search modal open', () => {
+        afterEach(() => {
+          appServiceMock.apps = signal<SelfhostedApp[]>([]);
+        });
+
+        it.each(
+          THEME_IDS.flatMap((theme) => [
+            [theme, 'desktop', true],
+            [theme, 'phone', false],
+          ]) as [ThemeId, string, boolean][],
+        )('has no axe violations in the %s theme at the %s width', async (theme, _width, wide) => {
+          appServiceMock.apps = signal([
+            appFixture,
+            { ...appFixture, id: 'radarr', name: 'Radarr' },
+          ]);
+          stubMatchMedia(wide);
+          const view = await renderDock();
+          themeStub.theme.set(theme);
+          TestBed.inject(SearchModalService).open();
+          view.fixture.detectChanges();
+          await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'a');
+
+          await expectNoAxeViolations(document.body);
+        });
       });
     });
   });

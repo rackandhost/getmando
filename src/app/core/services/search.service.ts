@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable } from '@angular/core';
 
 import { ConfigService } from './config.service';
 
@@ -18,9 +18,6 @@ import {
 export class SearchService {
   private configService = inject(ConfigService);
 
-  private readonly searchQueryState = signal('');
-  readonly searchQuery = this.searchQueryState.asReadonly();
-  readonly haveSearch = computed(() => this.searchQuery().trim() !== '');
   readonly searchEngines = computed(() =>
     (this.configService.config()?.settings.searchEngines ?? []).map(this.getSearchEngineById),
   );
@@ -35,47 +32,36 @@ export class SearchService {
   }
 
   /**
-   * Update search query
-   * @param query - Search query string
+   * Filter applications by the selected category
+   * @param apps - Applications to filter
+   * @param categoryId - Category ID
+   * @returns Applications of that category
    */
-  setSearchQuery(query: string): void {
-    this.searchQueryState.set(query);
+  filterApps(apps: SelfhostedApp[], categoryId: string): SelfhostedApp[] {
+    if (categoryId === APP_CATEGORY.id) {
+      return apps.filter(({ category }) => category !== BOOKMARKS_CATEGORY.id);
+    }
+    if (categoryId === FAVORITES_CATEGORY.id) {
+      return apps.filter((app) => app.favorite);
+    }
+    return apps.filter((app) => app.category === categoryId);
   }
 
   /**
-   * Filter applications based on search query and category
-   * @param apps - Applications to filter
+   * Match applications and bookmarks for the search modal.
+   * Independent of category and favourites; the query is trimmed and an empty
+   * query keeps everything in its original order.
+   * @param apps - Applications and bookmarks to match
    * @param query - Search query
-   * @param categoryId - Category ID
-   * @param searchAll - Search in all applications and bookmarks
-   * @returns Filtered applications
+   * @returns Matching items
    */
-  filterApps(
-    apps: SelfhostedApp[],
-    query: string,
-    categoryId: string,
-    searchAll = false,
-  ): SelfhostedApp[] {
-    let filtered = [];
-
-    if (searchAll) {
-      filtered = apps;
-    } else {
-      if (categoryId === APP_CATEGORY.id) {
-        filtered = apps.filter(({ category }) => category !== BOOKMARKS_CATEGORY.id);
-      } else if (categoryId === FAVORITES_CATEGORY.id) {
-        filtered = apps.filter((app) => app.favorite);
-      } else {
-        filtered = apps.filter((app) => app.category === categoryId);
-      }
+  matchApps(apps: SelfhostedApp[], query: string): SelfhostedApp[] {
+    const lowerQuery = query.trim().toLowerCase();
+    if (!lowerQuery) {
+      return apps;
     }
 
-    if (!query.trim()) {
-      return filtered;
-    }
-
-    const lowerQuery = query.toLowerCase();
-    return filtered.filter(
+    return apps.filter(
       (app) =>
         app.name.toLowerCase().includes(lowerQuery) ||
         app.description.toLowerCase().includes(lowerQuery) ||

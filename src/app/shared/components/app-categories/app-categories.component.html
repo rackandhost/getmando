@@ -1,23 +1,20 @@
 <nav
   aria-label="Categories"
-  class="glass-chrome h-[45px] w-full overflow-hidden rounded-[var(--bar-radius)]"
-  [class.cursor-not-allowed]="haveSearch()"
-  [style.opacity]="haveSearch() ? 0.45 : null"
+  class="glass-chrome flex h-[45px] w-full items-center gap-1.5 overflow-hidden rounded-[var(--bar-radius)] pl-1"
 >
   <!-- The bar scrolls sideways when the tabs do not fit; the edge fades sit on this inner scroller so the glass itself stays whole.
-       The scroll padding is the width of the fades: a tab that takes focus is brought clear of them. While a query is typed every tab is disabled,
-       so the scroller stops scrolling (a scrollable region with nothing focusable fails axe scrollable-region-focusable). -->
+       The scroll padding is the width of the fades: a tab that takes focus is brought clear of them. -->
+  <app-search-trigger />
+  <span aria-hidden="true" class="h-[22px] w-px shrink-0 bg-line"></span>
   <div
     appHorizontalNav
-    class="flex h-full scroll-px-7 items-stretch gap-7 overflow-x-auto px-[18px] [scrollbar-width:none] data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%_-_28px),transparent)] data-[fade=end]:[mask-image:linear-gradient(to_left,transparent,#000_28px)] data-[fade=start]:[mask-image:linear-gradient(to_right,transparent,#000_20px)] data-[searching=true]:overflow-x-hidden [&::-webkit-scrollbar]:hidden"
-    [attr.data-searching]="haveSearch() || null"
+    class="flex h-full min-w-0 flex-1 scroll-px-7 items-stretch gap-7 overflow-x-auto pr-[18px] pl-3 [scrollbar-width:none] data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%_-_28px),transparent)] data-[fade=end]:[mask-image:linear-gradient(to_left,transparent,#000_28px)] data-[fade=start]:[mask-image:linear-gradient(to_right,transparent,#000_20px)] [&::-webkit-scrollbar]:hidden"
   >
     @for (category of categories(); track category.id) {
       <button
-        class="relative -mx-1.5 shrink-0 rounded-lg px-1.5 text-[15px] font-medium whitespace-nowrap text-muted transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-transparent hover:text-text focus-visible:outline-offset-[-2px]! focus-visible:[box-shadow:inset_0_0_0_4px_var(--focus-halo)]! disabled:cursor-not-allowed disabled:hover:text-muted aria-pressed:text-text aria-pressed:after:bg-accent"
+        class="relative -mx-1.5 shrink-0 rounded-lg px-1.5 text-[15px] font-medium whitespace-nowrap text-muted transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-transparent hover:text-text focus-visible:outline-offset-[-2px]! focus-visible:[box-shadow:inset_0_0_0_4px_var(--focus-halo)]! aria-pressed:text-text aria-pressed:after:bg-accent"
         type="button"
-        [attr.aria-pressed]="!haveSearch() && selectedCategory() === category.id"
-        [disabled]="haveSearch()"
+        [attr.aria-pressed]="selectedCategory() === category.id"
         (click)="onCategoryChange(category.id)"
       >
         {{ category.name }}

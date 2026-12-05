@@ -4,10 +4,8 @@ import { heroMagnifyingGlassMinus } from '@ng-icons/heroicons/outline';
 
 import { AppService } from '../../../core/services/app.service';
 import { CategoryService } from '../../../core/services/category.service';
-import { SearchService } from '../../../core/services/search.service';
 
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
-import { AppFinderComponent } from '../../../shared/components/app-finder/app-finder.component';
 import { AppFooterComponent } from '../../../shared/components/app-footer/app-footer.component';
 import { AppLoadingComponent } from '../../../shared/components/app-loading/app-loading.component';
 import { AppRailActionsComponent } from '../../../shared/components/rail/app-rail-actions.component';
@@ -15,6 +13,9 @@ import { AppRailBrandComponent } from '../../../shared/components/rail/app-rail-
 import { AppRailCategoriesComponent } from '../../../shared/components/rail/app-rail-categories.component';
 import { AppRailClockComponent } from '../../../shared/components/rail/app-rail-clock.component';
 import { AppRailComponent } from '../../../shared/components/rail/app-rail.component';
+import { SearchModalComponent } from '../../../shared/components/search-modal/search-modal.component';
+import { SearchTriggerComponent } from '../../../shared/components/search-trigger/search-trigger.component';
+import { SearchShortcutDirective } from '../../../shared/directives/search-shortcut.directive';
 
 /**
  * The dashboard with the vertical layout: a rail on the side (a bar on top below 1024 px) with the brand,
@@ -27,7 +28,6 @@ import { AppRailComponent } from '../../../shared/components/rail/app-rail.compo
   imports: [
     NgIcon,
     AppCardComponent,
-    AppFinderComponent,
     AppFooterComponent,
     AppLoadingComponent,
     AppRailActionsComponent,
@@ -35,23 +35,22 @@ import { AppRailComponent } from '../../../shared/components/rail/app-rail.compo
     AppRailCategoriesComponent,
     AppRailClockComponent,
     AppRailComponent,
+    SearchModalComponent,
+    SearchTriggerComponent,
   ],
   templateUrl: 'dashboard-vertical.component.html',
   viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  hostDirectives: [SearchShortcutDirective],
   host: { class: 'contents' },
 })
 export class DashboardVerticalComponent {
   private readonly categoryService = inject(CategoryService);
-  private readonly searchService = inject(SearchService);
 
   protected readonly filteredApps = inject(AppService).filteredApps;
-  protected readonly searchQuery = this.searchService.searchQuery;
 
-  /** The selected category's name, or `Results` while a query is active. */
+  /** The selected category's name. */
   protected readonly heading = computed(() => {
-    if (this.searchService.haveSearch()) return 'Results';
-
     const selected = this.categoryService.selectedCategory();
     return (
       this.categoryService.categories().find((category) => category.id === selected)?.name ?? ''

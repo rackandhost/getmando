@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { APP_CATEGORY, type Category } from '../../../core/models/dashboard.models';
 import { AppService } from '../../../core/services/app.service';
 import { CategoryService } from '../../../core/services/category.service';
-import { SearchService } from '../../../core/services/search.service';
 import { expectNoAxeViolations } from '../../../../testing/a11y';
 
 import { AppRailCategoriesComponent } from './app-rail-categories.component';
@@ -19,12 +18,10 @@ describe('AppRailCategoriesComponent', () => {
 
   const appServiceMock = { setSelectedCategory: vi.fn() };
   const selectedCategory = signal('apps');
-  const haveSearch = signal(false);
 
-  const setup = async ({ selected = 'apps', searching = false } = {}) => {
+  const setup = async ({ selected = 'apps' } = {}) => {
     appServiceMock.setSelectedCategory.mockReset();
     selectedCategory.set(selected);
-    haveSearch.set(searching);
 
     return render(AppRailCategoriesComponent, {
       providers: [
@@ -33,7 +30,6 @@ describe('AppRailCategoriesComponent', () => {
           provide: CategoryService,
           useValue: { categories: signal(categories), selectedCategory },
         },
-        { provide: SearchService, useValue: { haveSearch } },
       ],
     });
   };
@@ -70,37 +66,6 @@ describe('AppRailCategoriesComponent', () => {
     expect(appServiceMock.setSelectedCategory).toHaveBeenCalledExactlyOnceWith('media');
   });
 
-  describe('while a search query is active', () => {
-    it('disables every category and presses none', async () => {
-      await setup({ selected: 'media', searching: true });
-
-      for (const button of screen.getAllByRole('button')) {
-        expect(button).toBeDisabled();
-        expect(button).toHaveAttribute('aria-pressed', 'false');
-      }
-    });
-
-    it('dims the list to 0.45', async () => {
-      await setup({ searching: true });
-
-      expect(nav()).toHaveStyle({ opacity: '0.45' });
-    });
-
-    it('does not select anything when a disabled category is clicked', async () => {
-      await setup({ searching: true });
-
-      await userEvent.click(screen.getByRole('button', { name: 'Media' }));
-
-      expect(appServiceMock.setSelectedCategory).not.toHaveBeenCalled();
-    });
-
-    it('is not dimmed when there is no query', async () => {
-      await setup();
-
-      expect(nav().style.opacity).toBe('');
-    });
-  });
-
   it('marks each chip with its category id so the selected one can be kept in view', async () => {
     const { container } = await setup();
 
@@ -135,12 +100,6 @@ describe('AppRailCategoriesComponent', () => {
 
   it('has no accessibility violations', async () => {
     const { container } = await setup({ selected: 'media' });
-
-    await expectNoAxeViolations(container);
-  });
-
-  it('has no accessibility violations while searching', async () => {
-    const { container } = await setup({ searching: true });
 
     await expectNoAxeViolations(container);
   });

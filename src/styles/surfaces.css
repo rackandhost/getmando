@@ -2,7 +2,7 @@
  * Surface recipes of the UI redesign (design.md § 3.2, spec design-system "Glass surfaces with a
  * legibility floor"). Components take a recipe class and add only their own radius and layout.
  *
- * glass-chrome  header chip, buttons, search bar, tab bar, footer, sticky bands   floor --floor-bar
+ * glass-chrome  header chip, buttons, search trigger, tab bar, footer, sticky bands   floor --floor-bar
  * glass-clock   clock widget                                                       floor --floor-clock
  * glass-card    app cards, configurator panels, toasts, loading and error states   floor --floor-card
  * glass-field   configurator text fields, selects, textareas (sit on a glass-card, no floor of their own)

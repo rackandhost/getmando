@@ -212,9 +212,9 @@ describe('closed loop with the document and the browser clamp', () => {
   }
 
   it.each([
+    [0, 500],
     [10, 500],
-    [16, 500],
-    [306, 720],
+    [96, 720],
   ])(
     'one input change causes at most one mode change and settles within 2 evaluations (Δ %d, guard %d px)',
     (delta, minViewportHeight) => {
@@ -260,4 +260,83 @@ describe('closed loop with the document and the browser clamp', () => {
       }
     },
   );
+});
+
+describe('mobile dock with Δ = 0 (it holds only the tab bar, nothing in it shrinks)', () => {
+  const mobile = (rows: number, viewportHeight = 844): World => ({
+    rows,
+    viewportHeight,
+    delta: 0,
+    minViewportHeight: 500,
+  });
+
+  it('is sticky only when the page can scroll at least 80 px beyond the viewport', () => {
+    const capacities = [1, 2, 3].map((count) => {
+      const world = mobile(count);
+      const state = startAt(world);
+      return remainingCapacity({
+        docHeight: state.docHeight,
+        viewportHeight: world.viewportHeight,
+        delta: world.delta,
+        mode: state.mode,
+      });
+    });
+
+    expect(capacities).toEqual([50, 235, 420]);
+    expect([1, 2, 3].map((count) => startAt(mobile(count)).mode)).toEqual(['static', 'top', 'top']);
+  });
+
+  it('changes state once when the user scrolls and holds, and the page keeps its height', () => {
+    const world = mobile(3);
+    const top = startAt(world);
+
+    const result = settle(world, scrollTo(top, 200));
+
+    expect(result.modeChanges).toBe(1);
+    expect(result.state.mode).toBe('scrolled');
+    expect(result.state.docHeight).toBe(top.docHeight);
+    expect(result.state.scrollY).toBe(200);
+  });
+
+  it('returns to Top at the exit threshold, as the content never moved', () => {
+    const world = mobile(3);
+    const scrolled = settle(world, scrollTo(startAt(world), 200)).state;
+
+    expect(settle(world, scrollTo(scrolled, 4)).state.mode).toBe('top');
+    expect(settle(world, scrollTo(scrolled, 5)).state.mode).toBe('scrolled');
+  });
+});
+
+describe('desktop dock with Δ = 96 (it loses the header padding and the clock collapse, no search bar)', () => {
+  const dock = (rows: number, viewportHeight = 900): World => ({
+    rows,
+    viewportHeight,
+    delta: 96,
+    minViewportHeight: 720,
+  });
+
+  it('is sticky only when the page can scroll at least 80 px beyond the viewport after compaction', () => {
+    const capacities = [1, 2, 3].map((count) => {
+      const world = dock(count);
+      const state = startAt(world);
+      return remainingCapacity({
+        docHeight: state.docHeight,
+        viewportHeight: world.viewportHeight,
+        delta: world.delta,
+        mode: state.mode,
+      });
+    });
+
+    expect(capacities).toEqual([-102, 83, 268]);
+    expect([1, 2, 3].map((count) => startAt(dock(count)).mode)).toEqual(['static', 'top', 'top']);
+  });
+
+  it('changes state 0 times with one row and exactly once from two rows when the user scrolls and holds', () => {
+    const changes = [1, 2, 3].map((count) => {
+      const world = dock(count);
+      return settle(world, scrollTo(startAt(world), 150)).modeChanges;
+    });
+
+    expect(changes).toEqual([0, 1, 1]);
+  });
 });

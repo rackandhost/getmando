@@ -19,6 +19,8 @@
 
 <img alt="Dashboard, vertical layout" width="1024" src="screenshots/dashboard_vertical.webp" />
 
+<img alt="Spotlight search window with an application and one web search row per engine" width="1024" src="screenshots/search.webp" />
+
 <img alt="Visual configurator with the layout selector open" width="1024" src="screenshots/configurator_layout.webp" />
 
 <details>
@@ -45,13 +47,13 @@
 
 ### ✨ Key Features
 
-- **🎨 Inspiring Design** - Minimalist glass interface: a one-row clock, a search dock that compacts as you scroll, and surfaces that stay legible over any background photo
+- **🎨 Inspiring Design** - Minimalist glass interface: a one-row clock, a dock that compacts as you scroll, and surfaces that stay legible over any background photo
 - **🌗 Themes** - Dark, Light and [Catppuccin Mocha](https://catppuccin.com), chosen from a picker that previews each theme before you apply it; the choice is remembered per browser and `settings.theme` sets the default
-- **🧭 Two Layouts** - Choose a horizontal bar (clock, search and categories on top) or a vertical bar (sticky sidebar, apps use the full width) with `settings.layout`, from the configurator or the YAML
+- **🧭 Two Layouts** - Choose a horizontal bar (clock and categories on top) or a vertical bar (sticky sidebar, apps use the full width) with `settings.layout`, from the configurator or the YAML
 - **⚡ Fast & Lightweight** - Built with Angular 21 and TailwindCSS 4 for optimal performance
-- **🔍 Real-time Search** - Instant search through your applications
+- **🔍 Spotlight Search** - Press `/` or use the Search button to open a search window over your applications and bookmarks; `↑ ↓` move, `↵` opens the result, `Esc` closes
 - **🏷️ Categories** - Organize your apps into customizable categories
-- **🔗 Web Search Integration** - Built-in support for Google, DuckDuckGo, Startpage, and YouTube
+- **🔗 Web Search Integration** - The same window offers one "Search the web" row per search engine you turn on: Google, DuckDuckGo, Startpage and YouTube
 - **📱 Fully Responsive** - Optimized for mobile, tablet, and desktop
 - **♿ Accessible** - WCAG AA compliant with keyboard navigation
 - **🐳 Docker Ready** - Easy deployment with pre-built containers
@@ -545,8 +547,8 @@ bookmarks:
 | `lightBackgroundImage` | `string`        | `background.jpg` | -                            | Custom image or url as the background of the `light` theme |
 | `darkBackgroundImage`  | `string`        | `background.jpg` | -                            | Custom image or url as the background of the dark themes (`dark`, `catppuccin-mocha`) |
 
-**Layouts:** `horizontal` is the original page: header, clock, search and categories on top, in a
-centred column. `vertical` puts them in a sticky sidebar next to an app grid that uses the full
+**Layouts:** `horizontal` is the original page: header, clock and categories on top, in a
+centred column, with the Search button next to the categories. `vertical` puts them in a sticky sidebar next to an app grid that uses the full
 width, so `itemsPerRow` does not apply to it (the editor disables that field). Below 1024 px the
 sidebar becomes a bar at the top of the page. A file without `layout` renders the horizontal layout,
 so upgrading changes nothing until you choose the other one. The configurator follows the same
@@ -566,12 +568,22 @@ theme is ignored.
 text keeps its contrast over any image you set in `lightBackgroundImage` / `darkBackgroundImage`,
 bright or dark.
 
-**Scrolling (horizontal layout):** the search dock (clock, search and categories) and the phone's
-search and tabs compact into a band while you scroll, but only when the page has enough rows to
+**Search:** the Search button (the magnifier before the categories; a full-width button in the vertical
+layout's sidebar) opens a window over the dashboard. Press `/` anywhere on the dashboard to open it too
+(on keyboards where `/` needs Shift it works as well; `Ctrl`, `Cmd` and `Alt` combinations are left to
+the browser, and it does nothing while you type in a field or another dialog is open). It lists the
+applications and bookmarks whose name, description or tags contain what you typed, whatever the selected
+category, and then one "Search the web" row for each engine in `searchEngines`. `↵` or a click opens the
+highlighted result like its card does (a new tab only if `openNewTab` is on; web searches always open in a
+new tab), and `Ctrl`, `Cmd` or `Shift` work as on any link. With no match, only the web rows show; with no
+engine turned on you get a hint to turn one on in Settings. Applications with `healthCheck: true` show
+their `UP` / `DOWN` pill. Typing does not filter the dashboard.
+
+**Scrolling (horizontal layout):** the dock (clock and categories) compacts into a band while you scroll, but only when the page has enough rows to
 keep scrolling afterwards (roughly four rows of apps on a 1440 × 900 window). With fewer apps, or
 on a window shorter than 720 px (500 px on the phone layout and the configurator), they stay where
 they are. In the vertical layout the sidebar does not compact; below 1024 px, on a window at least
-500 px tall, the bar scrolls away until only the search and the categories remain stuck at the top.
+500 px tall, the bar scrolls away until only the categories and the Search button remain stuck at the top.
 
 **Search Engine Options:**
 - `google` - Google Search
@@ -677,7 +689,7 @@ npm run format:check
 npm test
 ```
 
-`npm test` includes axe-core accessibility assertions for the rendered `app-finder`, `app-card`, `app-categories`, and `dashboard` states covered by the component specs, so the existing CI test job fails on violations found in those checks. The shared jsdom helper currently disables axe's `color-contrast` rule because that rule needs browser APIs that are not reliably available in this test environment.
+`npm test` includes axe-core accessibility assertions for the rendered `search-modal`, `app-card`, `app-categories`, and `dashboard` states covered by the component specs, so the existing CI test job fails on violations found in those checks. The shared jsdom helper currently disables axe's `color-contrast` rule because that rule needs browser APIs that are not reliably available in this test environment.
 
 `npm install` runs the Husky `prepare` script automatically. The pre-commit hook uses `lint-staged` to lint staged TypeScript and format staged TypeScript, HTML, and SCSS files under `src/`. The formatting scripts and CI check use that same source-only scope.
 

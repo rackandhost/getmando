@@ -1,7 +1,7 @@
-<!-- Above 600 px the outer dock is the sticky one and holds the header, clock, search and tabs. At or below it
-     the outer dock and the region are `display: contents` and the inner dock (search + tabs) is the sticky
-     one, so header and clock scroll away. The header stays a top-level banner; the rest sits in a labelled
-     region so no content is outside a landmark. -->
+<!-- Above 600 px the outer dock is the sticky one and holds the header, clock and tabs (with the search trigger
+     at their left). At or below it the outer dock and the region are `display: contents` and the inner dock
+     (the tabs) is the sticky one, so header and clock scroll away. The header stays a top-level banner; the
+     rest sits in a labelled region so no content is outside a landmark. -->
 <div
   #dockEl
   #dock="appStickyDock"
@@ -16,12 +16,9 @@
     <app-clock [compact]="compact" />
 
     <div
-      #mobileDock="appStickyDock"
       class="max-[601px]:sticky max-[601px]:top-0 max-[601px]:z-20 max-[601px]:-mx-[clamp(16px,4vw,40px)] max-[601px]:px-[clamp(16px,4vw,40px)] max-[601px]:py-3 max-[601px]:transition-[background-color,box-shadow,backdrop-filter] max-[601px]:duration-300 max-[601px]:data-[dock=scrolled]:bg-[var(--band)] max-[601px]:data-[dock=scrolled]:shadow-[var(--band-shadow)] max-[601px]:data-[dock=scrolled]:[backdrop-filter:var(--band-glass)] max-[601px]:data-[dock=static]:relative"
       [appStickyDock]="mobileProbe"
     >
-      <app-finder [compact]="compact || mobileDock.mode() === 'scrolled'" />
-
       <app-categories class="block" />
     </div>
   </section>
@@ -54,11 +51,7 @@
           />
           <h2 class="text-lg font-semibold text-text">No applications found</h2>
           <p class="text-sm text-muted">
-            @if (searchQuery()) {
-              Try adjusting your search query or select a different category.
-            } @else {
-              Add some applications to your dashboard.yaml configuration.
-            }
+            Add some applications to your dashboard.yaml configuration.
           </p>
         </section>
       }
@@ -67,3 +60,5 @@
     }
   </div>
 </main>
+
+<app-search-modal />

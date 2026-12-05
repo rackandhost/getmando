@@ -6,9 +6,10 @@
  */
 
 :root {
-  /* Measured height of the desktop dock once compact (design.md says ≈ 278): the Top height minus this is the
-     probe's Δ, which must equal what the dock really loses (D14). Re-measure if the dock layout changes. */
-  --dock-compact-height: 284px;
+  /* Measured height of the desktop dock once compact, 228 px at 1440 px wide with no search bar (Top is 324 px):
+     the Top height minus this is the probe's Δ, which must equal what the dock really loses (D14).
+     Re-measure if the dock layout changes. */
+  --dock-compact-height: 228px;
 }
 
 /* Colour utilities (bg-accent, text-muted, border-line, …) that follow the active theme. */

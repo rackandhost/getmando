@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/angular';
+import { render, screen, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { signal } from '@angular/core';
 
@@ -6,7 +6,6 @@ import { AppCategoriesComponent } from './app-categories.component';
 
 import { AppService } from '../../../core/services/app.service';
 import { CategoryService } from '../../../core/services/category.service';
-import { SearchService } from '../../../core/services/search.service';
 
 import { APP_CATEGORY, FAVORITES_CATEGORY, Category } from '../../../core/models/dashboard.models';
 import { expectNoAxeViolations } from '../../../../testing/a11y';
@@ -25,15 +24,10 @@ describe('AppCategoriesComponent', () => {
   };
 
   const selectedCategoryState = signal('media');
-  const haveSearchState = signal(false);
 
-  const setup = async ({
-    selectedCategory = 'media',
-    haveSearch = false,
-  }: { selectedCategory?: string; haveSearch?: boolean } = {}) => {
+  const setup = async ({ selectedCategory = 'media' }: { selectedCategory?: string } = {}) => {
     appServiceMock.setSelectedCategory.mockReset();
     selectedCategoryState.set(selectedCategory);
-    haveSearchState.set(haveSearch);
 
     return render(AppCategoriesComponent, {
       providers: [
@@ -48,12 +42,6 @@ describe('AppCategoriesComponent', () => {
             selectedCategory: selectedCategoryState,
           },
         },
-        {
-          provide: SearchService,
-          useValue: {
-            haveSearch: haveSearchState,
-          },
-        },
       ],
     });
   };
@@ -64,6 +52,16 @@ describe('AppCategoriesComponent', () => {
     expect(screen.getByRole('navigation', { name: 'Categories' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apps' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Media' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('puts the search trigger at the left of the tabs, inside the tab bar', async () => {
+    await setup();
+
+    const nav = screen.getByRole('navigation', { name: 'Categories' });
+    const [first, ...tabs] = within(nav).getAllByRole('button');
+
+    expect(first).toHaveAccessibleName('Search');
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Apps', 'Media']);
   });
 
   it('should have no accessibility violations', async () => {
@@ -80,53 +78,6 @@ describe('AppCategoriesComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Media' }));
 
     expect(appServiceMock.setSelectedCategory).toHaveBeenCalledWith('media');
-  });
-
-  it('should disable category interaction when there is an active search', async () => {
-    const user = userEvent.setup();
-
-    await setup({ haveSearch: true });
-
-    const mediaButton = screen.getByRole('button', { name: 'Media' });
-
-    expect(mediaButton).toBeDisabled();
-
-    await user.click(mediaButton);
-
-    expect(appServiceMock.setSelectedCategory).not.toHaveBeenCalled();
-  });
-
-  it('should react when search state changes after render', async () => {
-    const view = await setup({ haveSearch: false });
-
-    const mediaButton = screen.getByRole('button', { name: 'Media' });
-
-    expect(mediaButton).toBeEnabled();
-    expect(mediaButton).toHaveAttribute('aria-pressed', 'true');
-
-    haveSearchState.set(true);
-    await view.fixture.whenStable();
-
-    expect(mediaButton).toBeDisabled();
-    expect(mediaButton).toHaveAttribute('aria-pressed', 'false');
-
-    haveSearchState.set(false);
-    await view.fixture.whenStable();
-
-    expect(mediaButton).toBeEnabled();
-    expect(mediaButton).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('should leave no tab pressed while a search is active, whatever category was selected', async () => {
-    await setup({ selectedCategory: 'media', haveSearch: true });
-
-    const tabs = screen.getAllByRole('button');
-
-    expect(tabs).toHaveLength(categories.length);
-    tabs.forEach((tab) => {
-      expect(tab).toBeDisabled();
-      expect(tab).toHaveAttribute('aria-pressed', 'false');
-    });
   });
 
   it('should update the selected category state after render', async () => {
@@ -168,12 +119,6 @@ describe('AppCategoriesComponent', () => {
           useValue: {
             categories: signal(categoriesWithFavorites),
             selectedCategory: selectedCategoryState,
-          },
-        },
-        {
-          provide: SearchService,
-          useValue: {
-            haveSearch: haveSearchState,
           },
         },
       ],

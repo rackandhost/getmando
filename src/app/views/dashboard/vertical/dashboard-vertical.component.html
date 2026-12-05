@@ -14,11 +14,9 @@
     </div>
 
     <!-- The anchor sits 12 px (the rail padding) below the previous block, so once the rail is stuck nothing of that block shows above it. -->
-    <app-finder
-      class="block min-w-0 max-[1024px]:mt-0.5 max-[1024px]:basis-full"
-      data-rail-anchor
-      variant="rail"
-    />
+    <div class="block min-w-0 max-[1024px]:mt-0.5 max-[1024px]:basis-full" data-rail-anchor>
+      <app-search-trigger variant="rail" />
+    </div>
 
     <app-rail-categories />
 
@@ -66,11 +64,7 @@
             />
             <h2 class="text-lg font-semibold text-text">No applications found</h2>
             <p class="text-sm text-muted">
-              @if (searchQuery()) {
-                Try adjusting your search query or select a different category.
-              } @else {
-                Add some applications to your dashboard.yaml configuration.
-              }
+              Add some applications to your dashboard.yaml configuration.
             </p>
           </section>
         }
@@ -85,3 +79,5 @@
 <div class="min-[1024px]:hidden">
   <app-footer />
 </div>
+
+<app-search-modal />

@@ -178,7 +178,7 @@ const PAIRS: Pair[] = [
     on: ['--field'],
     ink: ['--field-border'],
   },
-  // The vertical layout's rail: the bar recipe, the field on it, the pills of the main column.
+  // The vertical layout's rail: the bar recipe and the pills of the main column.
   // Spec design-system "Contrast pairs of the rail".
   { name: 'text on rail', surface: 'bar', required: 4.5, ink: ['--text'] },
   { name: 'muted on rail', surface: 'bar', required: 4.5, ink: ['--muted'] },
@@ -200,20 +200,93 @@ const PAIRS: Pair[] = [
     on: [SELECTED_TINT],
     ink: ['--accent'],
   },
+  // The search trigger (spec design-system "Contrast pairs of the rail", scenario "Search surfaces"). The
+  // horizontal magnifier sits on a `--surface-2` tile in the tab bar; the rail button is a field on the rail
+  // with the word Search, the magnifier and a `/` keycap (`--surface-2`) in `--muted`.
   {
-    name: 'search text on field',
+    name: 'search trigger magnifier on its tile',
     surface: 'bar',
-    required: 4.5,
-    on: ['--field'],
+    required: 3,
+    on: ['--surface-2'],
     ink: ['--text'],
   },
   {
-    name: 'search placeholder on field',
+    name: 'search trigger label on rail field',
     surface: 'bar',
     required: 4.5,
     on: ['--field'],
     ink: ['--muted'],
   },
+  {
+    name: 'search trigger magnifier on rail field',
+    surface: 'bar',
+    required: 3,
+    on: ['--field'],
+    ink: ['--muted'],
+  },
+  {
+    name: 'search trigger keycap on rail field',
+    surface: 'bar',
+    required: 3,
+    on: ['--field', '--surface-2'],
+    ink: ['--muted'],
+  },
+  // The search modal: a `glass-chrome` dialog, so the bar recipe. Its dimmed backdrop only narrows the range
+  // of what shows through, which the black and white backdrops already bound. The highlighted row is
+  // `--surface-2`, where the subtitle takes the `--text` ink (`--muted` is under 4.5 : 1 on it in dark and Mocha); its
+  // `↵` keycap is an opaque `--surface` chip. The `ESC` button is a `--field` chip with a `--field-border` outline. The empty-state copy is the muted ink of
+  // the hint footer.
+  { name: 'search query text on modal', surface: 'bar', required: 4.5, ink: ['--text'] },
+  { name: 'search placeholder on modal', surface: 'bar', required: 4.5, ink: ['--muted'] },
+  { name: 'search group heading on modal', surface: 'bar', required: 4.5, ink: ['--muted'] },
+  { name: 'search row name on modal', surface: 'bar', required: 4.5, ink: ['--text'] },
+  { name: 'search row subtitle on modal', surface: 'bar', required: 4.5, ink: ['--muted'] },
+  {
+    name: 'search row name on highlighted row',
+    surface: 'bar',
+    required: 4.5,
+    on: ['--surface-2'],
+    ink: ['--text'],
+  },
+  {
+    name: 'search row subtitle on highlighted row',
+    surface: 'bar',
+    required: 4.5,
+    on: ['--surface-2'],
+    ink: ['--text'],
+  },
+  { name: 'search web row globe on modal', surface: 'bar', required: 3, ink: ['--muted'] },
+  // The pill is opaque `--surface` under its state tint, so the row (and its highlight) does not show through.
+  {
+    name: 'search UP pill on modal row',
+    surface: 'bar',
+    required: 4.5,
+    on: ['--surface', '--up-bg'],
+    ink: ['--up'],
+  },
+  {
+    name: 'search DOWN pill on modal row',
+    surface: 'bar',
+    required: 4.5,
+    on: ['--surface', '--down-bg'],
+    ink: ['--down'],
+  },
+  {
+    name: 'search ESC label on its button',
+    surface: 'bar',
+    required: 4.5,
+    on: ['--field'],
+    ink: ['--muted'],
+  },
+  { name: 'search ESC border on modal', surface: 'bar', required: 3, ink: ['--field-border'] },
+  {
+    name: 'search return keycap on highlighted row',
+    surface: 'bar',
+    required: 3,
+    on: ['--surface-2', '--surface'],
+    ink: ['--muted'],
+  },
+  { name: 'search hint footer on modal', surface: 'bar', required: 4.5, ink: ['--muted'] },
   {
     name: 'placeholder on configurator field',
     surface: 'card',
