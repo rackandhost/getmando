@@ -7,6 +7,7 @@ import { DashboardHorizontalComponent } from './dashboard-horizontal.component';
 
 import { AppService } from '../../../core/services/app.service';
 import { SearchService } from '../../../core/services/search.service';
+import { THEME_IDS, type ThemeId } from '../../../core/themes/theme.registry';
 import { SearchModalService } from '../../../core/search/search-modal.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -678,6 +679,32 @@ describe('DashboardHorizontalComponent', () => {
         await view.fixture.whenStable();
 
         await expectNoAxeViolations(document.body);
+      });
+
+      describe('with the search modal open', () => {
+        afterEach(() => {
+          appServiceMock.apps = signal<SelfhostedApp[]>([]);
+        });
+
+        it.each(
+          THEME_IDS.flatMap((theme) => [
+            [theme, 'desktop', true],
+            [theme, 'phone', false],
+          ]) as [ThemeId, string, boolean][],
+        )('has no axe violations in the %s theme at the %s width', async (theme, _width, wide) => {
+          appServiceMock.apps = signal([
+            appFixture,
+            { ...appFixture, id: 'radarr', name: 'Radarr' },
+          ]);
+          stubMatchMedia(wide);
+          const view = await renderDock();
+          themeStub.theme.set(theme);
+          TestBed.inject(SearchModalService).open();
+          view.fixture.detectChanges();
+          await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'a');
+
+          await expectNoAxeViolations(document.body);
+        });
       });
     });
   });

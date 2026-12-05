@@ -132,7 +132,7 @@ describe('SearchModalComponent', () => {
 
   const dialog = () => document.querySelector('dialog') as HTMLDialogElement;
   const field = () => screen.getByRole('combobox', { name: 'Search', hidden: true });
-  const closeButton = () => screen.getByRole('button', { name: 'Close', hidden: true });
+  const closeButton = () => screen.getByRole('button', { name: 'Close ESC', hidden: true });
   const options = () => screen.getAllByRole('option');
   const optionTitles = () => options().map((option) => option.textContent?.trim());
   const selected = () =>
@@ -198,6 +198,8 @@ describe('SearchModalComponent', () => {
       open();
 
       expect(closeButton()).toHaveTextContent('ESC');
+      expect(closeButton()).toHaveAccessibleName('Close ESC');
+      expect(closeButton()).toHaveAttribute('aria-keyshortcuts', 'Escape');
       const hints = dialog().querySelector('[data-testid="search-hints"]');
       expect(hints).toHaveTextContent('↑ ↓ navigate');
       expect(hints).toHaveTextContent('↵ open');
@@ -410,7 +412,7 @@ describe('SearchModalComponent', () => {
       expect(screen.queryByRole('group', { name: /favou?rites/i })).not.toBeInTheDocument();
       expect(
         within(screen.getByRole('group', { name: 'Applications' })).getByRole('option', {
-          name: 'Plex',
+          name: /^Plex\b/,
         }),
       ).toBeInTheDocument();
     });
@@ -439,7 +441,7 @@ describe('SearchModalComponent', () => {
 
       expect(
         within(screen.getByRole('group', { name: 'Applications' })).getByRole('option', {
-          name: 'Plex',
+          name: /^Plex\b/,
         }),
       ).toBeInTheDocument();
     });
@@ -482,8 +484,9 @@ describe('SearchModalComponent', () => {
 
       await type('  home assistant ');
 
-      const row = screen.getByRole('option', { name: 'Search “home assistant” on Startpage' });
-      expect(row).toHaveAccessibleDescription('Startpage');
+      const row = screen.getByRole('option', {
+        name: 'Search “home assistant” on Startpage Startpage',
+      });
       expect(row.querySelector('ng-icon[name="heroGlobeAlt"]')).not.toBeNull();
       expect(row.querySelector('img')).toBeNull();
     });
@@ -492,7 +495,7 @@ describe('SearchModalComponent', () => {
       await setup();
       open();
 
-      const row = screen.getByRole('option', { name: 'GitHub' });
+      const row = screen.getByRole('option', { name: /^GitHub\b/ });
 
       expect(row.querySelector('img')).toHaveAttribute('src', 'https://icons.example/icon.png');
     });
@@ -501,12 +504,8 @@ describe('SearchModalComponent', () => {
       await setup();
       open();
 
-      expect(screen.getByRole('option', { name: 'Sonarr' })).toHaveAccessibleDescription(
-        'TV manager',
-      );
-      expect(screen.getByRole('option', { name: 'GitHub' })).toHaveAccessibleDescription(
-        'Code hosting',
-      );
+      expect(screen.getByRole('option', { name: 'Sonarr TV manager' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'GitHub Code hosting' })).toBeInTheDocument();
     });
 
     it('uses the hostname as the subtitle when showDescriptions is off', async () => {
@@ -514,12 +513,8 @@ describe('SearchModalComponent', () => {
       settings.set({ showDescriptions: false });
       open();
 
-      expect(screen.getByRole('option', { name: 'Sonarr' })).toHaveAccessibleDescription(
-        'sonarr.example',
-      );
-      expect(screen.getByRole('option', { name: 'GitHub' })).toHaveAccessibleDescription(
-        'github.com',
-      );
+      expect(screen.getByRole('option', { name: 'Sonarr sonarr.example' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'GitHub github.com' })).toBeInTheDocument();
     });
 
     it('lists what the grid hides: the modal matches every category', async () => {
@@ -531,7 +526,7 @@ describe('SearchModalComponent', () => {
 
       expect(
         within(screen.getByRole('group', { name: 'Applications' })).getByRole('option', {
-          name: 'Grafana',
+          name: /^Grafana\b/,
         }),
       ).toBeInTheDocument();
     });
@@ -543,7 +538,7 @@ describe('SearchModalComponent', () => {
       statuses.set({ plex: { status: 'up', checkedAt: '2026-12-04T10:00:00Z' } });
       open();
 
-      const row = screen.getByRole('option', { name: 'Plex, online' });
+      const row = screen.getByRole('option', { name: 'Plex, online Media server' });
       const pill = row.querySelector('[data-status]');
 
       expect(pill).toHaveAttribute('data-status', 'up');
@@ -556,7 +551,7 @@ describe('SearchModalComponent', () => {
       statuses.set({ plex: { status: 'down', checkedAt: '2026-12-04T10:00:00Z' } });
       open();
 
-      const row = screen.getByRole('option', { name: 'Plex, offline' });
+      const row = screen.getByRole('option', { name: 'Plex, offline Media server' });
 
       expect(row.querySelector('[data-status]')).toHaveTextContent('DOWN');
     });
@@ -565,7 +560,7 @@ describe('SearchModalComponent', () => {
       await setup();
       open();
 
-      const row = screen.getByRole('option', { name: 'Plex' });
+      const row = screen.getByRole('option', { name: 'Plex Media server' });
 
       expect(row.querySelector('[data-status]')).toBeNull();
     });
@@ -583,7 +578,7 @@ describe('SearchModalComponent', () => {
       const withPill = options().filter((option) => option.querySelector('[data-status]'));
 
       expect(withPill).toHaveLength(1);
-      expect(withPill[0]).toHaveAccessibleName('Plex, online');
+      expect(withPill[0]).toHaveAccessibleName('Plex, online Media server');
     });
   });
 
@@ -820,7 +815,7 @@ describe('SearchModalComponent', () => {
   });
 
   describe('activation', () => {
-    const optionNamed = (name: string) => screen.getByRole('option', { name });
+    const optionNamed = (name: string | RegExp) => screen.getByRole('option', { name });
 
     it('opens the highlighted application on Enter in a new tab, and closes, clears and returns focus', async () => {
       await setup();
@@ -861,7 +856,7 @@ describe('SearchModalComponent', () => {
       await setup();
       open();
 
-      await userEvent.click(optionNamed('Sonarr'));
+      await userEvent.click(optionNamed(/^Sonarr\b/));
 
       expect(opened.map(({ href }) => href)).toEqual(['https://sonarr.example']);
       expect(dialog()).not.toHaveAttribute('open');
@@ -872,7 +867,7 @@ describe('SearchModalComponent', () => {
       apps.set([plex, { ...github, openNewTab: false }]);
       open();
 
-      await userEvent.click(optionNamed('GitHub'));
+      await userEvent.click(optionNamed(/^GitHub\b/));
 
       expect(opened).toEqual([
         {
@@ -910,7 +905,7 @@ describe('SearchModalComponent', () => {
 
       const user = userEvent.setup();
       await user.keyboard('{Control>}');
-      await user.click(optionNamed('Sonarr'));
+      await user.click(optionNamed(/^Sonarr\b/));
       await user.keyboard('{/Control}');
 
       expect(opened[0]).toMatchObject({ href: 'https://sonarr.example', ctrlKey: true });
@@ -959,7 +954,7 @@ describe('SearchModalComponent', () => {
       open();
       await type('lofi beats');
 
-      await userEvent.click(optionNamed('Search “lofi beats” on YouTube'));
+      await userEvent.click(optionNamed(/^Search “lofi beats” on YouTube/));
 
       expect(opened.map(({ href }) => href)).toEqual([
         'https://www.youtube.com/results?search_query=lofi%20beats',
@@ -1007,7 +1002,7 @@ describe('SearchModalComponent', () => {
       await type('zzzz');
 
       expect(screen.getAllByRole('option')).toHaveLength(1);
-      expect(screen.getByRole('option', { name: 'Search “zzzz” on Startpage' })).toHaveAttribute(
+      expect(screen.getByRole('option', { name: /^Search “zzzz” on Startpage/ })).toHaveAttribute(
         'aria-selected',
         'true',
       );

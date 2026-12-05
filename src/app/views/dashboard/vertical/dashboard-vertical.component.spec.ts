@@ -65,7 +65,7 @@ describe('DashboardVerticalComponent', () => {
           useValue: {
             appVersion: '2.2.0',
             filteredApps: signal(apps ?? undefined),
-            apps: signal<SelfhostedApp[]>([]),
+            apps: signal<SelfhostedApp[]>(apps ?? []),
             setSelectedCategory: vi.fn(),
           },
         },
@@ -275,6 +275,19 @@ describe('DashboardVerticalComponent', () => {
 
     await expectNoAxeViolations(container);
   });
+
+  it.each(THEME_IDS)(
+    'has no accessibility violations with the search modal open in the %s theme',
+    async (theme) => {
+      const view = await setup({ theme });
+      TestBed.inject(SearchModalService).open();
+      view.fixture.detectChanges();
+      await userEvent.type(screen.getByRole('combobox', { name: 'Search' }), 'a');
+
+      expect(screen.getAllByRole('option').length).toBeGreaterThan(0);
+      await expectNoAxeViolations(document.body);
+    },
+  );
 
   it.each([
     ['empty', { apps: [] as SelfhostedApp[] }],
