@@ -37,6 +37,7 @@
 ### Testing & Quality
 
 - **Performance**: Lighthouse performance median 86 on desktop (84 before) and 61 on mobile (62 before); the initial bundle is 770.9 kB against 743.4 kB on `develop` (the 500 kB warning budget was already exceeded). With a hardware GPU the dashboard keeps its frame rate while scrolling at 4× CPU throttle; with a software rasteriser (no GPU) the sticky band's blur over many cards can drop desktop frames. The layout option, measured against that same `develop` on the desktop preset (median of 3): 89 horizontal and 85 vertical against 86, accessibility and best practices 100 in both, and the initial bundle grows to 812.1 kB (+41 kB).
+- **The example configuration is tested**: a spec fails when `config/dashboard.example.yaml` lacks a field of the configuration schema (the lists of fields are read from the schema), when it is not accepted by the schema, or when it does not survive parse, serialize and parse, and a sidecar test posts it to `POST /api/config`. A field added to the schema without the example, or dropped by the canonical serializer, now fails the tests instead of being found by hand.
 
 ### Documentation
 
@@ -45,6 +46,7 @@
   specifications evolve in their own history while this repository stays code-only. README.md and
   ARCHITECTURE.md point there now. Historical entries below keep their original `openspec/...`
   paths: they refer to where those files lived at the time.
+- **Example configuration path and completeness**: the committed example is `config/dashboard.example.yaml` (the documentation pointed at `public/config/`, which is git-ignored). The example now shows every field of the schema: `settings.theme`, `lightBackgroundImage` and `darkBackgroundImage` (replacing a commented `backgroundImage` key that the schema does not have), and an application's `favorite`, `healthCheck` and `healthCheckUrl`.
 
 ## v2.1.1
 

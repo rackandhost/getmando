@@ -206,8 +206,9 @@ in user configuration. The schema and defaults are in
 [dashboard.models.ts](src/app/core/models/dashboard.models.ts), which also holds the
 cross-collection rules (IDs unique across categories, applications, and bookmarks; every
 application `category` must match a declared category ID). Use
-[dashboard.example.yaml](public/config/dashboard.example.yaml) as the user-facing configuration
-example; keep it aligned when changing the schema.
+[dashboard.example.yaml](config/dashboard.example.yaml) as the user-facing configuration
+example; `dashboard.example.spec.ts` fails when it misses a schema field or does not survive a
+parse, serialize and parse round trip, and the sidecar's `app.spec.ts` posts it to `POST /api/config`.
 
 ## Configuration Editing
 

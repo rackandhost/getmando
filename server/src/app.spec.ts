@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { load } from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -217,6 +218,25 @@ describe('POST /api/config — schema validation and write', () => {
       metadata: validConfig.metadata,
       applications: [expect.objectContaining({ id: 'app1', category: 'homelab' })],
     });
+  });
+
+  it('accepts the committed example configuration and writes every field of it', async () => {
+    const exampleText = await readFile(
+      fileURLToPath(new URL('../../config/dashboard.example.yaml', import.meta.url)),
+      'utf8',
+    );
+    const example = load(exampleText) as object;
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: example,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(load(await readFile(targetPath, 'utf8'))).toMatchObject(example);
   });
 
   it('omits a blank background image override instead of writing it verbatim', async () => {

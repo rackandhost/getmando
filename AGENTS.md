@@ -27,7 +27,8 @@ Use **configurator** for the `/configure` page and **sidecar** for `server/` (th
   `prepare`). The sidecar is a **separate package**: install it with `npm --prefix server install`
   (`npm run dev` does it automatically when `server/node_modules` is missing).
 - `public/config/dashboard.yaml` is the local runtime config served by `ng serve` and is
-  git-ignored. Edit `public/config/dashboard.example.yaml` for the committed user-facing example.
+  git-ignored, like all of `public/config/`. Edit `config/dashboard.example.yaml` for the committed
+  user-facing example.
 - Place temporary scripts and scratch output outside `src/` and `server/src/`, and delete them
   before finishing. Never commit them.
 
@@ -248,7 +249,9 @@ When reviewing code, writing security documentation, or doing security research,
 - Keep `dashboard.models.ts` the single home of the config schema and cross-collection rules (IDs
   unique across categories, applications and bookmarks; `apps`, `bookmarks`, `favorites` reserved).
   When the schema changes, update in the same work unit: parser and loader specs, sidecar validation,
-  `public/config/dashboard.example.yaml`, and the README configuration reference.
+  `config/dashboard.example.yaml`, and the README configuration reference. The example must contain
+  every schema field and survive parse, serialize and parse (`dashboard.example.spec.ts`), and the
+  sidecar must accept it (`server/src/app.spec.ts`); those tests fail when it does not.
 - Do not hand-edit generated or pinned output: `package-lock.json` (use `npm install`), `dist/`,
   `coverage/`, and the image digest in `deploy/kubernetes/` (pinned by CI).
 - Third-party GitHub Actions in `.github/workflows` are pinned by commit SHA with the version in a
@@ -326,5 +329,5 @@ UI changes are verified on the real surface: open the app in a browser, in both 
 - [`README.md`](README.md) — setup, user-facing configuration, deployment
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — ownership, flows, change map
 - [`CHANGELOG.md`](CHANGELOG.md) — user-visible change log
-- [`public/config/dashboard.example.yaml`](public/config/dashboard.example.yaml) — configuration example
+- [`config/dashboard.example.yaml`](config/dashboard.example.yaml) — configuration example
 - [getmando-specs](https://github.com/rackandhost/getmando-specs) — capability specs and active proposals
