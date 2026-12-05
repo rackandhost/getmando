@@ -72,41 +72,45 @@ export function buildApp({
   // has its payload read, per the "before reading or validating its body" requirement. An unset
   // token can never match a provided header (and vice versa), so a token-less sidecar 401s every
   // write instead of becoming writable.
-  app.post('/api/config', {
-    onRequest: async (request, reply) => {
-      const provided = request.headers[CONFIG_TOKEN_HEADER];
-      if (!configWriteToken || provided !== configWriteToken) {
-        await reply.code(401).send({ status: 'unauthorized' });
-      }
+  app.post(
+    '/api/config',
+    {
+      onRequest: async (request, reply) => {
+        const provided = request.headers[CONFIG_TOKEN_HEADER];
+        if (!configWriteToken || provided !== configWriteToken) {
+          await reply.code(401).send({ status: 'unauthorized' });
+        }
+      },
     },
-  }, async (request, reply) => {
-    const result = DashboardConfigSchema.safeParse(request.body);
-    if (!result.success) {
-      const errors: ParseError[] = result.error.issues.map((issue) => ({
-        path: issue.path.map(String),
-        message: issue.message,
-        code: issue.code,
-      }));
-      return reply.code(400).send({ status: 'invalid', errors });
-    }
+    async (request, reply) => {
+      const result = DashboardConfigSchema.safeParse(request.body);
+      if (!result.success) {
+        const errors: ParseError[] = result.error.issues.map((issue) => ({
+          path: issue.path.map(String),
+          message: issue.message,
+          code: issue.code,
+        }));
+        return reply.code(400).send({ status: 'invalid', errors });
+      }
 
-    const canonicalConfig = {
-      ...result.data,
-      settings: omitBlankBackgroundImages(result.data.settings),
-    };
-    const yamlContent = dump(canonicalConfig, { lineWidth: -1, noRefs: true, sortKeys: false });
+      const canonicalConfig = {
+        ...result.data,
+        settings: omitBlankBackgroundImages(result.data.settings),
+      };
+      const yamlContent = dump(canonicalConfig, { lineWidth: -1, noRefs: true, sortKeys: false });
 
-    try {
-      await writeConfigAtomically(targetPath, yamlContent);
-    } catch (error) {
-      return reply.code(500).send({
-        status: 'error',
-        message: error instanceof Error ? error.message : 'Unknown error',
-      });
-    }
+      try {
+        await writeConfigAtomically(targetPath, yamlContent);
+      } catch (error) {
+        return reply.code(500).send({
+          status: 'error',
+          message: error instanceof Error ? error.message : 'Unknown error',
+        });
+      }
 
-    return reply.code(200).send({ status: 'saved' });
-  });
+      return reply.code(200).send({ status: 'saved' });
+    },
+  );
 
   return app;
 }

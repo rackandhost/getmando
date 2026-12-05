@@ -8,8 +8,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint",
-    "format": "prettier --write \"src/**/*.{ts,html,scss}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss}\"",
+    "format": "prettier --write \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
     "prepare": "husky",
     "pretest": "npm run test:focused-tests",
     "test": "ng test",
@@ -40,10 +40,19 @@
       "eslint --fix",
       "prettier --write"
     ],
-    "src/**/*.scss": "prettier --write",
-    "server/src/**/*.ts": "eslint --fix",
-    "scripts/**/*.mjs": "eslint --fix",
-    "test-setup.ts": "eslint --fix"
+    "src/**/*.{scss,css}": "prettier --write",
+    "server/src/**/*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "scripts/**/*.mjs": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "test-setup.ts": "eslint --fix",
+    "{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts}": "prettier --write",
+    "{config,deploy}/**/*.yaml": "prettier --write",
+    "{.github,.forgejo}/**/*.yml": "prettier --write"
   },
   "private": true,
   "packageManager": "npm@11.6.2",
@@ -62,7 +71,7 @@
     "js-yaml": "^4.3.2",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@angular-eslint/builder": "^21.4.0",

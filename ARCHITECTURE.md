@@ -53,7 +53,11 @@ Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (s
 and npm 11. CI uses Node 22; the Docker build stages use `node:20-alpine`, and the production image
 adds the Node runtime so the sidecar can run beside nginx. ESLint also lints every Angular template
 (`.html` and inline) with the `angular-eslint` recommended and accessibility rule sets;
-`eslint.config.js` scopes the few documented exceptions per file.
+`eslint.config.js` scopes the few documented exceptions per file. It also enforces, in `src/`,
+`no-console` (except `LoggerService`, the global error handler and `main.ts`) and bans `NgClass`,
+`NgStyle`, `BehaviorSubject`, `.mutate()` and the host decorators. Limits: `ngClass` reached through
+`CommonModule` is not caught, the sidecar is exempt from `no-console` (it has no `LoggerService`),
+and the import-boundary rules see static imports only, not the lazy `import()` in `app.routes.ts`.
 
 ## Repository Shape
 
@@ -206,8 +210,9 @@ in user configuration. The schema and defaults are in
 [dashboard.models.ts](src/app/core/models/dashboard.models.ts), which also holds the
 cross-collection rules (IDs unique across categories, applications, and bookmarks; every
 application `category` must match a declared category ID). Use
-[dashboard.example.yaml](public/config/dashboard.example.yaml) as the user-facing configuration
-example; keep it aligned when changing the schema.
+[dashboard.example.yaml](config/dashboard.example.yaml) as the user-facing configuration
+example; `dashboard.example.spec.ts` fails when it misses a schema field or does not survive a
+parse, serialize and parse round trip, and the sidecar's `app.spec.ts` posts it to `POST /api/config`.
 
 ## Configuration Editing
 
@@ -540,11 +545,34 @@ source; Angular Testing Library drives component behavior; `server/src/*.spec.ts
 integration. CI ([.github/workflows/test.yml](.github/workflows/test.yml), on pull requests to
 `develop` and `main`) runs `npm run check:focused-tests`, lint, source formatting, coverage, a
 production build, and then the sidecar's `npm ci`, `npm run typecheck`, and `npm test` in `server/`.
+The workflow runs with a read-only token, cancels a run when a newer push supersedes it, and gives
+every job a `timeout-minutes`.
+Third-party actions in `.github/workflows` are pinned by commit SHA (version in a comment), and
+[.github/dependabot.yml](.github/dependabot.yml) updates the app and sidecar npm dependencies, the
+actions and the Docker base images weekly, in grouped pull requests. After each `npm ci` the
+workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for the sidecar.
+The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
+build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
+mount, and requires `/health` and then `/api/capabilities` through nginx to answer `{"write":false}`
+within 30 seconds each, which proves the sidecar bundle exists and starts. It prints the container logs
+on failure.
 
-Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
-spec files. The statement threshold is 70%. The latest stable measurement is recorded in the
-[v2.0.0 changelog](CHANGELOG.md#v200); treat CI output as authoritative if code has changed. CI
-always uploads `coverage/` as the `coverage-report` artifact.
+Coverage includes every non-spec file under `src/app` and enforces statements 90, branches 85,
+functions 90 and lines 90 (the measured values when they were set: 95.4, 92.5, 93.9 and 96.4 %);
+treat CI output as authoritative if code has changed. CI always uploads `coverage/` as the
+`coverage-report` artifact. The sidecar has its own coverage (`@vitest/coverage-v8`, thresholds in
+`server/vitest.config.ts`, excluding `index.ts`, the process entry point), run by CI through
+`npm run test:coverage` in `server/` and uploaded as `server-coverage-report`.
+
+The production build fails when the initial bundle exceeds 1050 kB and warns above 1000 kB
+(`angular.json` budgets; 967.66 kB when they were set), so growth is a reviewed decision: raising a
+budget goes in a pull request with the reason, and the CHANGELOG records the new figure.
+
+`npm run format:check` (Prettier) covers the app sources and styles, `server/src`, `scripts/`, the
+TypeScript, build and proxy configuration, `config/` and `deploy/` YAML and the workflow files; not
+Markdown, lockfiles or `package.json` (npm rewrites it). `lint-staged` formats the same files on
+commit. The commit that brought the pre-existing files into line is listed in
+[.git-blame-ignore-revs](.git-blame-ignore-revs).
 
 The shared [axe helper](src/testing/a11y.ts) checks covered rendered states. It disables
 `color-contrast` because jsdom cannot evaluate that rule reliably, so browser/manual contrast

@@ -6,22 +6,37 @@ on:
       - develop
       - main
 
+# Read-only token: no job here writes to the repository.
+permissions:
+  contents: read
+
+# A new push to a pull request supersedes the run in progress.
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
+
+      # Fails on a critical advisory in a production dependency. High and lower, and everything in
+      # development-only packages, do not fail the build (see AGENTS.md "Security Model").
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=critical
 
       - name: Check focused tests
         run: npm run check:focused-tests
@@ -37,7 +52,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: coverage-report
           path: coverage/
@@ -68,13 +83,27 @@ jobs:
         run: npm ci
         working-directory: server
 
+      # Same gate for the sidecar's own lockfile. Only production dependencies count: development
+      # tooling advisories are Dependabot's to raise and never fail a pull request.
+      - name: Audit server production dependencies
+        run: npm audit --omit=dev --audit-level=critical
+        working-directory: server
+
       - name: Typecheck server
         run: npm run typecheck
         working-directory: server
 
-      - name: Run server tests
-        run: npm test
+      - name: Run server tests with coverage
+        run: npm run test:coverage
         working-directory: server
+
+      - name: Upload server coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: server-coverage-report
+          path: server/coverage/
+          if-no-files-found: error
 
   # Secrets and private network addresses in the commits of the pull request. A separate job: it needs
   # the full history (the diff of every commit, so a secret added and removed inside the PR is still
@@ -86,7 +115,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
 
@@ -109,3 +138,61 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: /tmp/gitleaks git . --config .gitleaks.toml --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}"
+
+  # Builds the whole image and starts it. The image is built only on `main` otherwise, so a Dockerfile
+  # that cannot build the sidecar (for example a file the sidecar bundle imports that is not copied
+  # into `server-builder`) would first fail after merging. linux/amd64 only: docker-publish.yml keeps
+  # the multi-arch build. Nothing is pushed.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build the image
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
+        with:
+          context: .
+          push: false
+          load: true
+          platforms: linux/amd64
+          tags: getmando:ci
+          cache-from: type=gha,scope=pull-request
+          cache-to: type=gha,scope=pull-request,mode=max
+
+      # No CONFIG_WRITE_TOKEN and no config mount: nginx answers /health on its own, and
+      # /api/capabilities is proxied to the sidecar, so a sidecar that does not start fails here.
+      - name: Start the container
+        run: docker run -d --name getmando-smoke -p 8080:80 getmando:ci
+
+      - name: Wait for nginx
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/health > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "nginx did not answer /health within 30 seconds" >&2
+          exit 1
+
+      - name: Check the sidecar through nginx
+        run: |
+          for attempt in $(seq 1 30); do
+            body=$(curl -fsS http://localhost:8080/api/capabilities || true)
+            if [ "$body" = '{"write":false}' ]; then exit 0; fi
+            sleep 1
+          done
+          echo "expected {\"write\":false} from /api/capabilities, got: ${body}" >&2
+          exit 1
+
+      - name: Container logs
+        if: failure()
+        run: docker logs getmando-smoke
+
+      - name: Remove the container
+        if: always()
+        run: docker rm -f getmando-smoke

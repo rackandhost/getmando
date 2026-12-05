@@ -34,14 +34,35 @@ type AngularWorkspace = {
   };
 };
 
+/**
+ * What Prettier owns: the app sources and styles, the sidecar, the scripts, the TypeScript and build
+ * configuration, the example config and deployment YAML, and the workflow files. Markdown, lockfiles
+ * and `package.json` (npm rewrites it) are left out.
+ */
+const FORMATTED_FILES = [
+  '"src/**/*.{ts,html,scss,css}"',
+  '"server/src/**/*.ts"',
+  'server/vitest.config.ts',
+  'server/tsconfig.json',
+  '"scripts/**/*.mjs"',
+  'angular.json',
+  '"tsconfig*.json"',
+  'proxy.conf.json',
+  '.postcssrc.json',
+  '"config/*.yaml"',
+  '"deploy/**/*.yaml"',
+  '".github/**/*.yml"',
+  '".forgejo/**/*.yml"',
+].join(' ');
+
 describe('repository tooling setup', () => {
   it('defines eslint, scoped prettier, and husky tooling', async () => {
     const packageJson = await readRepositoryJson<PackageJson>('package.json');
 
     expect(packageJson.scripts).toMatchObject({
       lint: 'ng lint',
-      format: 'prettier --write "src/**/*.{ts,html,scss}"',
-      'format:check': 'prettier --check "src/**/*.{ts,html,scss}"',
+      format: `prettier --write ${FORMATTED_FILES}`,
+      'format:check': `prettier --check ${FORMATTED_FILES}`,
       prepare: 'husky',
     });
     expect(packageJson.devDependencies).toMatchObject({
@@ -68,10 +89,14 @@ describe('repository tooling setup', () => {
     expect(packageJson['lint-staged']).toEqual({
       'src/**/*.ts': ['eslint --fix', 'prettier --write'],
       'src/**/*.html': ['eslint --fix', 'prettier --write'],
-      'src/**/*.scss': 'prettier --write',
-      'server/src/**/*.ts': 'eslint --fix',
-      'scripts/**/*.mjs': 'eslint --fix',
+      'src/**/*.{scss,css}': 'prettier --write',
+      'server/src/**/*.ts': ['eslint --fix', 'prettier --write'],
+      'scripts/**/*.mjs': ['eslint --fix', 'prettier --write'],
       'test-setup.ts': 'eslint --fix',
+      '{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts}':
+        'prettier --write',
+      '{config,deploy}/**/*.yaml': 'prettier --write',
+      '{.github,.forgejo}/**/*.yml': 'prettier --write',
     });
   });
 

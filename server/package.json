@@ -9,16 +9,18 @@
     "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist/index.mjs",
     "start": "tsx src/index.ts",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest"
   },
   "dependencies": {
     "fastify": "^5.2.0",
     "js-yaml": "^4.1.1",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/node": "^24.0.7",
+    "@vitest/coverage-v8": "4.1.5",
     "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
     "typescript": "~5.9.2",

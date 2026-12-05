@@ -4,6 +4,7 @@ server/dist
 dist
 .angular
 coverage
+server/coverage
 .git
 .github
 .forgejo
