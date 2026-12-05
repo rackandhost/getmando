@@ -46,7 +46,8 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Lint:** `npm run lint` (TypeScript, external and inline Angular templates with the
   `angular-eslint` accessibility rules, the sidecar in `server/src/` and `scripts/*.mjs`; the root
   toolchain lints all of it, `server/` has no ESLint of its own)
-- **Check formatting:** `npm run format:check` (fix with `npm run format`)
+- **Check formatting:** `npm run format:check` (fix with `npm run format`); it covers `src/`, the
+  sidecar, `scripts/`, the JSON and YAML configuration and the workflows, not Markdown
 - **Committed `.only`/`fit`/`fdescribe` guard:** `npm run check:focused-tests` (also runs as `pretest`)
 - **Production build:** `npm run build -- --configuration production`
 - **Sidecar typecheck:** `npm --prefix server run typecheck`
@@ -239,6 +240,11 @@ When reviewing code, writing security documentation, or doing security research,
 - **Format and lint what you touch.** Run `npx prettier --write <file>` and `npx eslint --fix <file>`
   on each file you create or modify. Prettier is `printWidth: 100`, single quotes; `.editorconfig`
   sets 2-space indent and a final newline. The pre-commit hook (`lint-staged`) enforces the same.
+  Prettier covers the app, the sidecar, the scripts, the TypeScript and build configuration, the
+  example and deployment YAML and the workflow files; it does not cover Markdown, lockfiles or
+  `package.json`. Formatting-only commits go in `.git-blame-ignore-revs`; run
+  `git config blame.ignoreRevsFile .git-blame-ignore-revs` to skip them in `git blame`, and merge
+  pull requests with a merge commit, not a squash, so those SHAs survive.
 - **Comment only when context is not readily apparent from the code.**
   Generic explanations do not qualify: `// Log for debugging` above a log call,
   `// Validate for safety`, `// Retry for reliability`. Useful comments record a specific constraint,

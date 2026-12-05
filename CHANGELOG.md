@@ -33,6 +33,7 @@
 - **Pinned actions and Dependabot**: the third-party actions of the GitHub workflows are now pinned by commit SHA instead of a moving tag, and Dependabot opens weekly, grouped update pull requests for the app's npm dependencies, the sidecar's, the actions and the Docker base images (`@angular/*` major versions are left to `ng update`).
 - **Production dependency audit**: pull requests fail when `npm audit` finds a critical advisory in a production dependency of the app or of the sidecar; development-only tooling never fails them.
 - **Container build and start on every pull request**: the `Test` workflow now builds the whole image (linux/amd64, not pushed) and starts it with no write token and no mounted config, and fails unless nginx answers `/health` and the sidecar answers `/api/capabilities` with `{"write":false}` through it. A `Dockerfile` that cannot build the sidecar, as happened when the theme registry was not copied into the sidecar stage, now fails the pull request instead of the build on `main`.
+- **Wider formatting scope**: `npm run format:check` and the pre-commit hook now cover the sidecar (`server/src`), the scripts, the stylesheets, the TypeScript, build and proxy configuration, the example and deployment YAML and the GitHub and Forgejo workflow files, not only `src/**/*.{ts,html,scss}`; ten files that did not follow the project style were reformatted in a formatting-only commit, which `.git-blame-ignore-revs` lists so `git blame` skips it. Markdown, lockfiles and `package.json` stay out.
 
 ### Testing & Quality
 

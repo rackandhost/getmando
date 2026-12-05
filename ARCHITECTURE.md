@@ -564,6 +564,12 @@ The production build fails when the initial bundle exceeds 1050 kB and warns abo
 (`angular.json` budgets; 967.66 kB when they were set), so growth is a reviewed decision: raising a
 budget goes in a pull request with the reason, and the CHANGELOG records the new figure.
 
+`npm run format:check` (Prettier) covers the app sources and styles, `server/src`, `scripts/`, the
+TypeScript, build and proxy configuration, `config/` and `deploy/` YAML and the workflow files; not
+Markdown, lockfiles or `package.json` (npm rewrites it). `lint-staged` formats the same files on
+commit. The commit that brought the pre-existing files into line is listed in
+[.git-blame-ignore-revs](.git-blame-ignore-revs).
+
 The shared [axe helper](src/testing/a11y.ts) checks covered rendered states. It disables
 `color-contrast` because jsdom cannot evaluate that rule reliably, so browser/manual contrast
 verification remains required. Automated AXE success is not proof of complete WCAG compliance.
