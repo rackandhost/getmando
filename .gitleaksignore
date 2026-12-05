@@ -1,0 +1,5 @@
+# Findings in history that were reviewed and accepted. A fingerprint is commit:file:rule:line.
+# A generic private example address in the README and in a form placeholder, replaced afterwards
+# by an RFC 5737 address; no real network address is involved.
+007f86c55f6c06f273d8966ffb8e2fdd74bb8573:README.md:private-ipv4:439
+007f86c55f6c06f273d8966ffb8e2fdd74bb8573:src/app/features/configurator/components/collection-editor.component.html:private-ipv4:190

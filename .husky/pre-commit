@@ -1,2 +1,9 @@
 #!/usr/bin/env sh
 npm exec lint-staged
+
+# Secrets and private network addresses. CI is the gate; this only gives the answer earlier.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --config .gitleaks.toml --no-banner --redact
+else
+  echo "gitleaks is not installed: skipping the local secret scan (CI scans the pull request)."
+fi
