@@ -34,7 +34,7 @@
       #closeButton
       aria-keyshortcuts="Escape"
       aria-label="Close ESC"
-      class="h-[26px] shrink-0 rounded-md border border-line bg-surface-2 px-2 font-mono text-[11px] font-medium tracking-[0.06em] text-muted"
+      class="h-[26px] shrink-0 rounded-md border border-field-border bg-field px-2 font-mono text-[11px] font-medium tracking-[0.06em] text-muted"
       type="button"
       (click)="close()"
     >
@@ -83,16 +83,14 @@
             <!-- prettier-ignore -->
             <span class="flex min-w-0 flex-col gap-0.5">
               <span class="truncate text-[15px] font-semibold">{{ row.title }}@if (row.status; as status) {<span class="sr-only">, {{ statusName(status) }}</span>}</span>
-              @if (row.subtitle) {&ngsp;<span class="truncate text-[13px] text-muted">{{ row.subtitle }}</span>}
+              @if (row.subtitle) {&ngsp;<span class="truncate text-[13px] text-muted [[aria-selected=true]_&]:text-text">{{ row.subtitle }}</span>}
             </span>
             @if (row.status; as status) {
               <!-- Decorative: the state is carried by the option's name; the text is the non-colour cue (WCAG 1.4.1). -->
               <span
                 aria-hidden="true"
-                class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-md px-2 font-mono text-[11px] font-medium tracking-[0.08em]"
+                class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-md bg-surface px-2 data-[status=down]:bg-[linear-gradient(var(--down-bg),var(--down-bg))] data-[status=up]:bg-[linear-gradient(var(--up-bg),var(--up-bg))] font-mono text-[11px] font-medium tracking-[0.08em]"
                 [attr.data-status]="status"
-                [class.bg-down-bg]="status === 'down'"
-                [class.bg-up-bg]="status === 'up'"
                 [class.text-down]="status === 'down'"
                 [class.text-up]="status === 'up'"
               >

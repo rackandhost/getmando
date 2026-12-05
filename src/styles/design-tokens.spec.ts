@@ -280,8 +280,25 @@ describe('token contrast audit', () => {
     'unselected category on rail',
     'selected category on its tint',
     'selected category marker on its tint',
-    'search text on field',
-    'search placeholder on field',
+    // The search trigger and modal (spec design-system "Contrast pairs of the rail", scenario "Search surfaces")
+    'search trigger magnifier on its tile',
+    'search trigger label on rail field',
+    'search trigger magnifier on rail field',
+    'search trigger keycap on rail field',
+    'search query text on modal',
+    'search placeholder on modal',
+    'search group heading on modal',
+    'search row name on modal',
+    'search row subtitle on modal',
+    'search row name on highlighted row',
+    'search row subtitle on highlighted row',
+    'search web row globe on modal',
+    'search UP pill on modal row',
+    'search DOWN pill on modal row',
+    'search ESC label on its button',
+    'search ESC border on modal',
+    'search return keycap on highlighted row',
+    'search hint footer on modal',
     'placeholder on configurator field',
     'main heading on its pill',
     'item count on its pill',
@@ -394,7 +411,7 @@ describe('token contrast audit', () => {
     expect(violations.every((v) => v.theme === theme)).toBe(true);
   });
 
-  it('catches a Mocha field border at 0.45, which leaves the unselected layout radio ring under 3 : 1', () => {
+  it('catches a Mocha field border at 0.45, which leaves the unselected layout radio ring and the ESC border under 3 : 1', () => {
     const weak = withOverrides({
       'catppuccin-mocha': '--field-border: rgba(205, 214, 244, 0.45);',
     });
@@ -403,6 +420,7 @@ describe('token contrast audit', () => {
     const ring = violations.find((v) => v.pair === 'unselected layout radio ring');
 
     expect(violations.map((v) => [v.pair, v.theme])).toEqual([
+      ['search ESC border on modal', 'catppuccin-mocha'],
       ['unselected layout radio ring', 'catppuccin-mocha'],
     ]);
     expect(ring?.ratio).toBeCloseTo(2.95, 1);
