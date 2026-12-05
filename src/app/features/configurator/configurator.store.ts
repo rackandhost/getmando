@@ -123,6 +123,12 @@ export class ConfiguratorStore {
     () => this.yamlLoader.mountedConfigResult()?.status === 'valid',
   );
 
+  constructor() {
+    // Entering the configurator starts from the mounted YAML when there is a valid one; otherwise
+    // the draft stays unchosen and the user picks a starting point, as before.
+    this.applyMountedConfig();
+  }
+
   startEmpty(): void {
     this.draftState.set(createEmptyDraft());
     this.validationErrorState.set([]);
@@ -132,14 +138,20 @@ export class ConfiguratorStore {
   }
 
   loadMountedConfig(): void {
+    if (this.applyMountedConfig()) {
+      this.notifications.success('Loaded the mounted dashboard YAML.');
+    }
+  }
+
+  private applyMountedConfig(): boolean {
     const mountedConfig = this.yamlLoader.mountedConfigResult();
-    if (mountedConfig?.status !== 'valid') return;
+    if (mountedConfig?.status !== 'valid') return false;
 
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(mountedConfig.config)));
     this.validationErrorState.set([]);
     this.dirtyState.set(false);
     this.sourceState.set('mounted');
-    this.notifications.success('Loaded the mounted dashboard YAML.');
+    return true;
   }
 
   importLocalYaml(content: string): void {
