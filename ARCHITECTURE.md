@@ -540,6 +540,8 @@ source; Angular Testing Library drives component behavior; `server/src/*.spec.ts
 integration. CI ([.github/workflows/test.yml](.github/workflows/test.yml), on pull requests to
 `develop` and `main`) runs `npm run check:focused-tests`, lint, source formatting, coverage, a
 production build, and then the sidecar's `npm ci`, `npm run typecheck`, and `npm test` in `server/`.
+The workflow runs with a read-only token, cancels a run when a newer push supersedes it, and gives
+every job a `timeout-minutes`.
 
 Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
 spec files. The statement threshold is 70%. The latest stable measurement is recorded in the

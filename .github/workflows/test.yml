@@ -6,9 +6,19 @@ on:
       - develop
       - main
 
+# Read-only token: no job here writes to the repository.
+permissions:
+  contents: read
+
+# A new push to a pull request supersedes the run in progress.
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout code
