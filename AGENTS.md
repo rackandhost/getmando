@@ -49,10 +49,14 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Sidecar typecheck:** `npm --prefix server run typecheck`
 - **Sidecar tests:** `npm --prefix server test`
 - **Validate Kubernetes manifests:** `npm run verify:k8s` (after touching `deploy/kubernetes/`)
+- **Secret and private-address scan:** CI runs `gitleaks` on the pull request's commits with
+  `.gitleaks.toml`; `npm run verify:gitleaks` checks the rules (needs the `gitleaks` binary). Install
+  gitleaks locally to get the same scan in the pre-commit hook, which skips it with a notice
+  otherwise. Use the RFC 5737 range (`192.0.2.x`) for example addresses.
 
 Pick the narrowest check that covers the change. Before a pull request, the CI bar is:
-`check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, and — for
-sidecar changes — `typecheck` and `test` in `server/`.
+`check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, the gitleaks
+scan, and — for sidecar changes — `typecheck` and `test` in `server/`.
 
 ## Repository Structure
 

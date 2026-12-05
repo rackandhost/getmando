@@ -75,3 +75,37 @@ jobs:
       - name: Run server tests
         run: npm test
         working-directory: server
+
+  # Secrets and private network addresses in the commits of the pull request. A separate job: it needs
+  # the full history (the diff of every commit, so a secret added and removed inside the PR is still
+  # found) and does not share the Angular toolchain. The gitleaks release is pinned and its download
+  # is checked against its published SHA-256 before extraction, like kubeconform above.
+  gitleaks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSL -o /tmp/gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar xz -C /tmp -f /tmp/gitleaks.tar.gz gitleaks
+
+      - name: Verify the gitleaks rules
+        env:
+          GITLEAKS: /tmp/gitleaks
+        run: npm run verify:gitleaks
+
+      - name: Scan the pull request commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: /tmp/gitleaks git . --config .gitleaks.toml --no-banner --redact --log-opts="${BASE_SHA}..${HEAD_SHA}"

@@ -436,7 +436,7 @@ Each application supports:
 | `tags` | `array[string]` | No | `[]` | Searchable tags |
 | `favorite` | `boolean` | No | `false` | Mark as favorite and show in Favorites category |
 | `healthCheck` | `boolean` | No | `false` | Show a live up/down status badge (see [App Status Indicator](#-app-status-indicator)) |
-| `healthCheckUrl` | `string` (URL) | No | *(uses `url`)* | Only with `healthCheck: true`. Probe this URL instead of `url` — e.g. the app's internal address (`https://192.168.1.10:8006`) when `url` goes through a reverse proxy that answers even if the app is down |
+| `healthCheckUrl` | `string` (URL) | No | *(uses `url`)* | Only with `healthCheck: true`. Probe this URL instead of `url` — e.g. the app's internal address (`https://192.0.2.10:8006`) when `url` goes through a reverse proxy that answers even if the app is down |
 
 Application IDs must be unique across the whole configuration, and every `category` value must
 match a declared category ID.
