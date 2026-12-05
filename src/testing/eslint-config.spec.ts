@@ -103,4 +103,93 @@ describe('eslint configuration', () => {
       );
     });
   });
+
+  describe('architecture boundaries', () => {
+    const restricted = 'no-restricted-imports';
+
+    it.each([
+      ['a view', "import { A } from '../../views/dashboard/dashboard.component';"],
+      ['a feature', "import { A } from '../../features/configurator/configurator.store';"],
+      ['a shared component', "import { A } from '../../shared/components/app-card/app-card';"],
+    ])('reports core importing %s', async (_name, code) => {
+      expect(await lintRuleIds(`${code}\n`, 'src/app/core/services/sample.ts')).toContain(
+        restricted,
+      );
+    });
+
+    it('accepts core importing core', async () => {
+      expect(
+        await lintRuleIds(
+          "import { A } from '../models/dashboard.models';\n",
+          'src/app/core/services/sample.ts',
+        ),
+      ).not.toContain(restricted);
+    });
+
+    it.each([
+      ['a view', "import { A } from '../../../views/dashboard/dashboard.component';"],
+      ['a feature', "import { A } from '../../../features/configurator/configurator.store';"],
+    ])('reports a shared component importing %s', async (_name, code) => {
+      expect(
+        await lintRuleIds(`${code}\n`, 'src/app/shared/components/sample/sample.component.ts'),
+      ).toContain(restricted);
+    });
+
+    it('accepts a shared component importing core and its siblings', async () => {
+      expect(
+        await lintRuleIds(
+          "import { A } from '../../../core/services/app.service';\nimport { B } from '../app-card/app-card';\n",
+          'src/app/shared/components/sample/sample.component.ts',
+        ),
+      ).not.toContain(restricted);
+    });
+
+    it('reports a feature importing a view', async () => {
+      expect(
+        await lintRuleIds(
+          "import { A } from '../../views/dashboard/dashboard.component';\n",
+          'src/app/features/configurator/sample.ts',
+        ),
+      ).toContain(restricted);
+    });
+
+    it('reports the sidecar importing an app file other than the shared schema', async () => {
+      expect(
+        await lintRuleIds(
+          "import { A } from '../../src/app/core/services/app.service';\n",
+          'server/src/sample.ts',
+        ),
+      ).toContain(restricted);
+    });
+
+    it('accepts the sidecar importing the shared schema', async () => {
+      expect(
+        await lintRuleIds(
+          "import { A } from '../../src/app/core/models/dashboard.models';\n",
+          'server/src/sample.ts',
+        ),
+      ).not.toContain(restricted);
+    });
+
+    it('reports the shared schema importing Angular, rxjs or another app file', async () => {
+      const schemaPath = 'src/app/core/models/dashboard.models.ts';
+
+      for (const code of [
+        "import { signal } from '@angular/core';",
+        "import { of } from 'rxjs';",
+        "import { A } from '../services/app.service';",
+      ]) {
+        expect(await lintRuleIds(`${code}\n`, schemaPath)).toContain(restricted);
+      }
+    });
+
+    it('accepts the shared schema importing zod and the theme registry', async () => {
+      expect(
+        await lintRuleIds(
+          "import { z } from 'zod';\nimport { DEFAULT_THEME } from '../themes/theme.registry';\n",
+          'src/app/core/models/dashboard.models.ts',
+        ),
+      ).not.toContain(restricted);
+    });
+  });
 });

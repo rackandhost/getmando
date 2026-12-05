@@ -104,11 +104,92 @@ module.exports = tseslint.config(
         'error',
         { argsIgnorePattern: '^_', ignoreRestSiblings: true },
       ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^\\.\\.(/\\.\\.)+(?!/src/app/core/models/dashboard\\.models$)',
+              message:
+                'The sidecar imports exactly one app file: src/app/core/models/dashboard.models.',
+            },
+          ],
+        },
+      ],
     },
   },
   {
     files: ['scripts/**/*.mjs'],
     extends: [eslint.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  // Architecture boundaries (AGENTS.md "Architecture Boundaries" 2, 3, 4 and 7). Each block sets the
+  // whole `no-restricted-imports` rule for its files, so a file matched by two blocks gets the last one.
+  {
+    files: ['src/app/core/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)(views|features)/|(^|/)shared/components/',
+              message: 'core/ must not depend on views/, features/ or shared/components/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/shared/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)(views|features)/',
+              message: 'shared/ must not depend on views/ or features/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/app/features/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '(^|/)views/',
+              message: 'Nothing depends back into a view; features/ must not import views/.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The sidecar bundles this one file to share the schema; it must stay free of Angular, rxjs and
+    // the rest of the app. The theme registry is the only app file it may import besides zod.
+    files: ['src/app/core/models/dashboard.models.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!zod$|\\.\\./themes/theme\\.registry$)',
+              message:
+                'dashboard.models.ts is bundled by the sidecar: import only zod and the theme registry.',
+            },
+          ],
+        },
+      ],
+    },
   },
 );
