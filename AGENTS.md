@@ -213,7 +213,13 @@ When reviewing code, writing security documentation, or doing security research,
 - Send diagnostics through `LoggerService`; show concise, user-safe copy through `NotificationService`.
 - Retry only transient operations. The final fallback owns one notification, and producers must not duplicate it.
 - Treat the global error handler as a last resort for uncaught errors, not a replacement for local recovery.
-- Do not use raw `console` calls except for the documented last-resort fallback in the global error handler.
+- Do not use raw `console` calls except for the documented last-resort fallback in the global error
+  handler. ESLint enforces this in `src/` (`no-console`); `LoggerService`, the global error handler
+  and the bootstrap failure in `main.ts` are the only exceptions. The sidecar in `server/` is not
+  covered: it has no `LoggerService` and logs with `console`.
+- ESLint also rejects `NgClass`/`NgStyle` and `BehaviorSubject` imports, `.mutate()` calls and the
+  `@HostBinding`/`@HostListener` decorators in `src/`. `ngClass` reached through `CommonModule` is not
+  caught.
 - In `server/`, return the documented status for each failure (`401` bad token, `400` schema
   rejection in the browser's `ParseError` shape, `413` oversized body) and never leak stack traces,
   file paths or the token in a response.

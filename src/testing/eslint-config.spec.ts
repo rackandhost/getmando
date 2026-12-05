@@ -192,4 +192,65 @@ describe('eslint configuration', () => {
       ).not.toContain(restricted);
     });
   });
+
+  describe('coding bans', () => {
+    const folders = [
+      'src/app/core/services',
+      'src/app/shared/components/sample',
+      'src/app/features/configurator',
+      'src/app/views/dashboard',
+      'src/testing',
+    ];
+
+    it.each(folders)('reports NgClass and NgStyle imports in %s', async (folder) => {
+      for (const name of ['NgClass', 'NgStyle']) {
+        expect(
+          await lintRuleIds(`import { ${name} } from '@angular/common';\n`, `${folder}/sample.ts`),
+        ).toContain('no-restricted-imports');
+      }
+    });
+
+    it.each(folders)('reports a BehaviorSubject import in %s', async (folder) => {
+      expect(
+        await lintRuleIds("import { BehaviorSubject } from 'rxjs';\n", `${folder}/sample.ts`),
+      ).toContain('no-restricted-imports');
+    });
+
+    it('accepts other rxjs and common imports', async () => {
+      expect(
+        await lintRuleIds(
+          "import { Subject } from 'rxjs';\nimport { NgOptimizedImage } from '@angular/common';\n",
+          'src/app/core/services/sample.ts',
+        ),
+      ).not.toContain('no-restricted-imports');
+    });
+
+    it('reports mutate() on a signal', async () => {
+      expect(
+        await lintRuleIds('const s = signal([1]);\ns.mutate((v) => v.push(2));\n', 'src/app/a.ts'),
+      ).toContain('no-restricted-syntax');
+    });
+
+    it.each(['HostBinding', 'HostListener'])('reports @%s', async (decorator) => {
+      const code = `class A {\n  @${decorator}('x') handler() {}\n}\n`;
+
+      expect(await lintRuleIds(code, 'src/app/shared/directives/sample.directive.ts')).toContain(
+        'no-restricted-syntax',
+      );
+    });
+
+    it('reports a raw console call in the app', async () => {
+      expect(await lintRuleIds('console.log(1);\n', 'src/app/core/services/sample.ts')).toContain(
+        'no-console',
+      );
+    });
+
+    it.each([
+      'src/app/core/services/logger.service.ts',
+      'src/app/core/errors/global-error-handler.ts',
+      'src/main.ts',
+    ])('accepts a console call in %s', async (filePath) => {
+      expect(await lintRuleIds('console.error(1);\n', filePath)).not.toContain('no-console');
+    });
+  });
 });
