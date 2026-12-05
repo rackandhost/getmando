@@ -42,8 +42,9 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the 70% threshold)
 - **Run one spec file:** `npm test -- --watch=false --coverage=false --include src/app/path/to/file.spec.ts`
 - **Coverage:** `npm run test:coverage`
-- **Lint:** `npm run lint` (TypeScript, external and inline Angular templates, including the
-  `angular-eslint` template accessibility rules)
+- **Lint:** `npm run lint` (TypeScript, external and inline Angular templates with the
+  `angular-eslint` accessibility rules, the sidecar in `server/src/` and `scripts/*.mjs`; the root
+  toolchain lints all of it, `server/` has no ESLint of its own)
 - **Check formatting:** `npm run format:check` (fix with `npm run format`)
 - **Committed `.only`/`fit`/`fdescribe` guard:** `npm run check:focused-tests` (also runs as `pretest`)
 - **Production build:** `npm run build -- --configuration production`

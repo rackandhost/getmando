@@ -77,4 +77,30 @@ describe('eslint configuration', () => {
       ).not.toContain('@angular-eslint/template/label-has-associated-control');
     });
   });
+
+  describe('sidecar and scripts', () => {
+    it('reports an explicit any in the sidecar', async () => {
+      expect(await lintRuleIds('export const value: any = 1;\n', 'server/src/sample.ts')).toContain(
+        '@typescript-eslint/no-explicit-any',
+      );
+    });
+
+    it('knows the Node globals in the sidecar', async () => {
+      expect(
+        await lintRuleIds('export const port = process.env["PORT"];\n', 'server/src/sample.ts'),
+      ).not.toContain('no-undef');
+    });
+
+    it('reports an unused variable in a script', async () => {
+      expect(await lintRuleIds('const unused = 1;\n', 'scripts/sample.mjs')).toContain(
+        'no-unused-vars',
+      );
+    });
+
+    it('knows the Node globals in a script', async () => {
+      expect(await lintRuleIds('console.log(process.argv);\n', 'scripts/sample.mjs')).not.toContain(
+        'no-undef',
+      );
+    });
+  });
 });

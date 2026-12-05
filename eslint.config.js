@@ -2,10 +2,11 @@
 const eslint = require('@eslint/js');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const globals = require('globals');
 
 module.exports = tseslint.config(
   {
-    ignores: ['dist/**'],
+    ignores: ['dist/**', 'server/dist/**'],
   },
   {
     files: ['src/**/*.ts', 'test-setup.ts'],
@@ -93,5 +94,21 @@ module.exports = tseslint.config(
     rules: {
       '@angular-eslint/template/interactive-supports-focus': 'off',
     },
+  },
+  {
+    files: ['server/src/**/*.ts'],
+    extends: [eslint.configs.recommended, ...tseslint.configs.recommended],
+    languageOptions: { globals: globals.node },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        { argsIgnorePattern: '^_', ignoreRestSiblings: true },
+      ],
+    },
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    extends: [eslint.configs.recommended],
+    languageOptions: { globals: globals.node },
   },
 );
