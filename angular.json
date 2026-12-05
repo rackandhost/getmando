@@ -81,14 +81,14 @@
           "options": {
             "setupFiles": ["test-setup.ts"],
             "coverage": true,
-            "coverageInclude": [
-              "src/app/core/services/**/*.ts",
-              "src/app/core/initializers/**/*.ts"
-            ],
+            "coverageInclude": ["src/app/**/*.ts"],
             "coverageExclude": ["**/*.spec.ts"],
             "coverageReporters": ["text", "lcov", "html"],
             "coverageThresholds": {
-              "statements": 70
+              "statements": 90,
+              "branches": 85,
+              "functions": 90,
+              "lines": 90
             }
           }
         },

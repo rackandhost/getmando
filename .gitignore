@@ -36,6 +36,7 @@ yarn-error.log
 .sass-cache/
 /connect.lock
 /coverage
+/server/coverage
 /libpeerconnection.log
 testem.log
 /typings

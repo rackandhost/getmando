@@ -553,10 +553,12 @@ mount, and requires `/health` and then `/api/capabilities` through nginx to answ
 within 30 seconds each, which proves the sidecar bundle exists and starts. It prints the container logs
 on failure.
 
-Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
-spec files. The statement threshold is 70%. The latest stable measurement is recorded in the
-[v2.0.0 changelog](CHANGELOG.md#v200); treat CI output as authoritative if code has changed. CI
-always uploads `coverage/` as the `coverage-report` artifact.
+Coverage includes every non-spec file under `src/app` and enforces statements 90, branches 85,
+functions 90 and lines 90 (the measured values when they were set: 95.4, 92.5, 93.9 and 96.4 %);
+treat CI output as authoritative if code has changed. CI always uploads `coverage/` as the
+`coverage-report` artifact. The sidecar has its own coverage (`@vitest/coverage-v8`, thresholds in
+`server/vitest.config.ts`, excluding `index.ts`, the process entry point), run by CI through
+`npm run test:coverage` in `server/` and uploaded as `server-coverage-report`.
 
 The shared [axe helper](src/testing/a11y.ts) checks covered rendered states. It disables
 `color-contrast` because jsdom cannot evaluate that rule reliably, so browser/manual contrast

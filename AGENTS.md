@@ -40,7 +40,7 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Dev server + sidecar:** `npm run dev` (needed only to exercise the configurator's Save, status
   badges or `/api/*`; `proxy.conf.json` forwards `/api` to the sidecar on :3000 with token
   `dev-token`)
-- **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the 70% threshold)
+- **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the thresholds)
 - **Run one spec file:** `npm test -- --watch=false --coverage=false --include src/app/path/to/file.spec.ts`
 - **Coverage:** `npm run test:coverage`
 - **Lint:** `npm run lint` (TypeScript, external and inline Angular templates with the
@@ -50,7 +50,8 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Committed `.only`/`fit`/`fdescribe` guard:** `npm run check:focused-tests` (also runs as `pretest`)
 - **Production build:** `npm run build -- --configuration production`
 - **Sidecar typecheck:** `npm --prefix server run typecheck`
-- **Sidecar tests:** `npm --prefix server test`
+- **Sidecar tests:** `npm --prefix server test` (with coverage and its thresholds:
+  `npm --prefix server run test:coverage`, what CI runs)
 - **Validate Kubernetes manifests:** `npm run verify:k8s` (after touching `deploy/kubernetes/`)
 - **Secret and private-address scan:** CI runs `gitleaks` on the pull request's commits with
   `.gitleaks.toml`; `npm run verify:gitleaks` checks the rules (needs the `gitleaks` binary). Install
@@ -274,8 +275,9 @@ When reviewing code, writing security documentation, or doing security research,
   polling). Never rely on real waits.
 - Specs sit beside their source as `*.spec.ts`; the sidecar's live in `server/src/*.spec.ts`.
 - Never commit `.only`, `fit`, `fdescribe` or skipped tests to get green; `check:focused-tests` fails CI on them.
-- Never weaken a test, a coverage threshold (70% statements over `core/services` and
-  `core/initializers`), or an assertion to pass a check.
+- Never weaken a test, a coverage threshold (statements 90, branches 85, functions 90 and lines 90
+  over all of `src/app`; the sidecar's are in `server/vitest.config.ts`), or an assertion to pass a
+  check. A file with nothing to cover is excluded with a reason, not by lowering a threshold.
 - Sidecar changes need tests for token auth, schema rejection and the atomic write path.
 
 ## Verification by change

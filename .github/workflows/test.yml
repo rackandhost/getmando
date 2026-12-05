@@ -93,9 +93,17 @@ jobs:
         run: npm run typecheck
         working-directory: server
 
-      - name: Run server tests
-        run: npm test
+      - name: Run server tests with coverage
+        run: npm run test:coverage
         working-directory: server
+
+      - name: Upload server coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: server-coverage-report
+          path: server/coverage/
+          if-no-files-found: error
 
   # Secrets and private network addresses in the commits of the pull request. A separate job: it needs
   # the full history (the diff of every commit, so a secret added and removed inside the PR is still
