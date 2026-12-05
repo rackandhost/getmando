@@ -42,7 +42,9 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the 70% threshold)
 - **Run one spec file:** `npm test -- --watch=false --coverage=false --include src/app/path/to/file.spec.ts`
 - **Coverage:** `npm run test:coverage`
-- **Lint:** `npm run lint`
+- **Lint:** `npm run lint` (TypeScript, external and inline Angular templates with the
+  `angular-eslint` accessibility rules, the sidecar in `server/src/` and `scripts/*.mjs`; the root
+  toolchain lints all of it, `server/` has no ESLint of its own)
 - **Check formatting:** `npm run format:check` (fix with `npm run format`)
 - **Committed `.only`/`fit`/`fdescribe` guard:** `npm run check:focused-tests` (also runs as `pretest`)
 - **Production build:** `npm run build -- --configuration production`
@@ -88,6 +90,9 @@ behaviour, `openspec/changes/` = active proposals), normally opened as `specs/` 
 capability spec first. Spec updates go to that repository, never into this one.
 
 ## Architecture Boundaries
+
+Rules 2, 3, 4 and 7 are enforced by `no-restricted-imports` in `eslint.config.js` (static imports;
+the lazy route entry in `app.routes.ts` is outside the checked folders).
 
 1. Startup is owned by one initializer: `provideAppInitializer(initializeDashboard)` loads
    `/config/dashboard.yaml` once, validates it with `DashboardConfigSchema` and calls
@@ -212,7 +217,13 @@ When reviewing code, writing security documentation, or doing security research,
 - Send diagnostics through `LoggerService`; show concise, user-safe copy through `NotificationService`.
 - Retry only transient operations. The final fallback owns one notification, and producers must not duplicate it.
 - Treat the global error handler as a last resort for uncaught errors, not a replacement for local recovery.
-- Do not use raw `console` calls except for the documented last-resort fallback in the global error handler.
+- Do not use raw `console` calls except for the documented last-resort fallback in the global error
+  handler. ESLint enforces this in `src/` (`no-console`); `LoggerService`, the global error handler
+  and the bootstrap failure in `main.ts` are the only exceptions. The sidecar in `server/` is not
+  covered: it has no `LoggerService` and logs with `console`.
+- ESLint also rejects `NgClass`/`NgStyle` and `BehaviorSubject` imports, `.mutate()` calls and the
+  `@HostBinding`/`@HostListener` decorators in `src/`. `ngClass` reached through `CommonModule` is not
+  caught.
 - In `server/`, return the documented status for each failure (`401` bad token, `400` schema
   rejection in the browser's `ParseError` shape, `413` oversized body) and never leak stack traces,
   file paths or the token in a response.

@@ -51,7 +51,9 @@ Versions below are the ranges declared in [package.json](package.json) and
 
 Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (sidecar bundling),
 and npm 11. CI uses Node 22; the Docker build stages use `node:20-alpine`, and the production image
-adds the Node runtime so the sidecar can run beside nginx.
+adds the Node runtime so the sidecar can run beside nginx. ESLint also lints every Angular template
+(`.html` and inline) with the `angular-eslint` recommended and accessibility rule sets;
+`eslint.config.js` scopes the few documented exceptions per file.
 
 ## Repository Shape
 
@@ -113,7 +115,9 @@ through the `getmando.code-workspace` multi-root workspace.
   in `CONFIGURATOR_ROUTES` and lives only while the `configure` route is active.
 - `server/` is a separate npm package. It imports exactly one file from the app,
   [dashboard.models.ts](src/app/core/models/dashboard.models.ts), to share the Zod schema, and
-  nothing else. Keep that file free of Angular and browser-only imports.
+  nothing else. Keep that file free of Angular and browser-only imports. `eslint.config.js` enforces
+  these boundaries with `no-restricted-imports` per folder, and `dashboard.models.ts` may import only
+  `zod` and the theme registry.
 - `app.ts` is composition only. It places `AppShellComponent` and the routed outlet beside the
   global `AppToastComponent`; it does not own feature state.
 - Tests remain beside the code they protect. Cross-cutting helpers belong in `src/testing/`.

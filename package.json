@@ -36,7 +36,13 @@
       "eslint --fix",
       "prettier --write"
     ],
-    "src/**/*.{html,scss}": "prettier --write",
+    "src/**/*.html": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "src/**/*.scss": "prettier --write",
+    "server/src/**/*.ts": "eslint --fix",
+    "scripts/**/*.mjs": "eslint --fix",
     "test-setup.ts": "eslint --fix"
   },
   "private": true,
@@ -75,6 +81,7 @@
     "angular-eslint": "^21.4.0",
     "axe-core": "^4.11.0",
     "eslint": "^9.39.1",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^27.1.0",
     "lint-staged": "^16.2.6",
