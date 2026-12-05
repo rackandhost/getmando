@@ -67,7 +67,8 @@ describe('repository tooling setup', () => {
 
     expect(packageJson['lint-staged']).toEqual({
       'src/**/*.ts': ['eslint --fix', 'prettier --write'],
-      'src/**/*.{html,scss}': 'prettier --write',
+      'src/**/*.html': ['eslint --fix', 'prettier --write'],
+      'src/**/*.scss': 'prettier --write',
       'test-setup.ts': 'eslint --fix',
     });
   });
@@ -80,7 +81,7 @@ describe('repository tooling setup', () => {
       builder: '@angular-eslint/builder:lint',
       options: {
         eslintConfig: 'eslint.config.js',
-        lintFilePatterns: ['src/**/*.ts', 'test-setup.ts'],
+        lintFilePatterns: ['src/**/*.ts', 'src/**/*.html', 'test-setup.ts'],
       },
     });
   });
@@ -115,7 +116,7 @@ describe('repository tooling setup', () => {
     const eslintConfig = await readRepositoryFile('eslint.config.js');
 
     expect(eslintConfig).toContain("const angular = require('angular-eslint');");
-    expect(eslintConfig).not.toContain('angular.processInlineTemplates');
-    expect(eslintConfig).not.toContain("files: ['src/**/*.html']");
+    expect(eslintConfig).toContain('angular.processInlineTemplates');
+    expect(eslintConfig).toContain("files: ['src/**/*.html']");
   });
 });

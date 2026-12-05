@@ -35,7 +35,11 @@
       "eslint --fix",
       "prettier --write"
     ],
-    "src/**/*.{html,scss}": "prettier --write",
+    "src/**/*.html": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "src/**/*.scss": "prettier --write",
     "test-setup.ts": "eslint --fix"
   },
   "private": true,

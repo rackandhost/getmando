@@ -51,7 +51,9 @@ Versions below are the ranges declared in [package.json](package.json) and
 
 Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (sidecar bundling),
 and npm 11. CI uses Node 22; the Docker build stages use `node:20-alpine`, and the production image
-adds the Node runtime so the sidecar can run beside nginx.
+adds the Node runtime so the sidecar can run beside nginx. ESLint also lints every Angular template
+(`.html` and inline) with the `angular-eslint` recommended and accessibility rule sets;
+`eslint.config.js` scopes the few documented exceptions per file.
 
 ## Repository Shape
 
