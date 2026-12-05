@@ -332,10 +332,10 @@ flowchart LR
 
 Examples:
 
-- `AppFinderComponent` keeps input and selected search engine UI state locally. Application search
-  calls `AppService.setSearchQuery`, which delegates to `SearchService`.
+- `SearchModalComponent` keeps the query and the highlighted row locally. It matches applications and
+  bookmarks through `SearchService` and does not filter the dashboard grid.
 - `AppCategoriesComponent` delegates selection through `AppService.setSelectedCategory`.
-- `AppService.filteredApps` combines configuration, bookmarks, search, and category signals.
+- `AppService.filteredApps` combines configuration, bookmarks, and category signals.
 - `NotificationService` owns a bounded signal list and timer-backed dismissal.
 - `ThemeService` owns the device's stored theme choice, the committed theme, the transient preview and
   `<html data-theme>` (see Theme Resolution).
@@ -403,7 +403,7 @@ sticky model, so each is its own component rather than one template restyled by 
   search and categories in a sticky dock) and `DashboardVerticalComponent` (rail beside the app
   grid). Both read the same services; only structure and presentation differ.
 - **Rail.** [rail/](src/app/shared/components/rail) holds `AppRailComponent` (the frame) and its brand,
-  actions, clock and categories blocks; `AppFinderComponent` has a `rail` variant. From 1024 px the
+  actions, clock and categories blocks; `SearchTriggerComponent` has a `rail` variant. From 1024 px the
   rail is a sticky 300 px column; below it, a bar at the top of the page. The DOM order is the visual
   order at every width: the actions appear twice and the one that is not drawn is `display: none`.
 - **Compact rail.** [RailStickDirective](src/app/shared/directives/rail-stick.directive.ts) applies
