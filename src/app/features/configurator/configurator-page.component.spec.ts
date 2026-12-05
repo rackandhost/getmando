@@ -61,6 +61,17 @@ const SECTION_IDS = [
   'export',
 ];
 
+/**
+ * A real `URL` with the blob helpers replaced: the header's `NgOptimizedImage` builds a `new URL(...)`
+ * while it renders, so a bare `{ createObjectURL }` object in its place breaks the page.
+ */
+function stubUrlStatics(createObjectURL: () => string, revokeObjectURL: (url: string) => void) {
+  return class StubUrl extends URL {
+    static override createObjectURL = createObjectURL;
+    static override revokeObjectURL = revokeObjectURL;
+  };
+}
+
 describe('ConfiguratorPageComponent', () => {
   const originalFetchDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'fetch');
   const originalUrlDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'URL');
@@ -303,7 +314,7 @@ describe('ConfiguratorPageComponent', () => {
     store.toDashboardConfig.mockReturnValue(draft());
     Object.defineProperty(globalThis, 'URL', {
       configurable: true,
-      value: { createObjectURL, revokeObjectURL },
+      value: stubUrlStatics(createObjectURL, revokeObjectURL),
     });
     Object.defineProperty(globalThis, 'fetch', { configurable: true, value: fetch });
     await render(ConfiguratorPageComponent, {
@@ -2033,7 +2044,7 @@ describe('ConfiguratorPageComponent', () => {
       vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
       Object.defineProperty(globalThis, 'URL', {
         configurable: true,
-        value: { createObjectURL, revokeObjectURL: vi.fn() },
+        value: stubUrlStatics(createObjectURL, vi.fn()),
       });
       const { user, clearPreference } = await setup({
         stored: 'dark',

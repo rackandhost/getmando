@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { heroArrowLeft, heroCog6Tooth } from '@ng-icons/heroicons/outline';
@@ -10,7 +10,7 @@ import { ThemePickerComponent } from '../theme-picker/theme-picker.component';
 
 @Component({
   selector: 'app-header',
-  imports: [CommonModule, NgIcon, RouterLink, ThemePickerComponent],
+  imports: [CommonModule, NgIcon, NgOptimizedImage, RouterLink, ThemePickerComponent],
   templateUrl: 'app-header.component.html',
   viewProviders: [provideIcons({ heroArrowLeft, heroCog6Tooth })],
   changeDetection: ChangeDetectionStrategy.OnPush,
