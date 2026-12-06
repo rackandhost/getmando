@@ -2,6 +2,9 @@ version: 2
 
 # One grouped pull request per ecosystem group and week, at most five open per ecosystem. Dependabot
 # puts a dependency in the first group that matches, so the specific groups come first.
+# `target-branch` sends version-update pull requests to `develop`, where pull requests are merged.
+# Security updates always go to the default branch (`main`) and ignore the options of an entry that
+# sets it, so they are raised without these groups and limits.
 updates:
   # The Angular app (root package.json).
   - package-ecosystem: npm
@@ -9,6 +12,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    target-branch: develop
     commit-message:
       prefix: chore(deps)
     groups:
@@ -48,6 +52,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    target-branch: develop
     commit-message:
       prefix: chore(deps)
     groups:
@@ -62,6 +67,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    target-branch: develop
     commit-message:
       prefix: ci(deps)
     groups:
@@ -75,5 +81,6 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    target-branch: develop
     commit-message:
       prefix: chore(deps)

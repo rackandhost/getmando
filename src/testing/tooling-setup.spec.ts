@@ -167,6 +167,15 @@ describe('repository tooling setup', () => {
     expect(agents.trimEnd().split('\n').length).toBeLessThanOrEqual(330);
   });
 
+  it('sends every Dependabot version update to develop', async () => {
+    const config = await readRepositoryFile('.github/dependabot.yml');
+    const ecosystems = config.match(/^ {2}- package-ecosystem:/gm) ?? [];
+    const targets = config.match(/^ {4}target-branch: develop$/gm) ?? [];
+
+    expect(ecosystems.length).toBeGreaterThan(0);
+    expect(targets).toHaveLength(ecosystems.length);
+  });
+
   it('creates a husky pre-commit hook that runs lint-staged', async () => {
     const preCommitHook = await readRepositoryFile('.husky/pre-commit');
 
