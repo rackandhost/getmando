@@ -1,0 +1,44 @@
+/*
+ * Shared tokens. The colour, glass, radius and shadow values live in one complete set per theme in
+ * themes/<id>.css (selected by data-theme on <html>); this file keeps what no theme changes: the
+ * non-colour constant below and the `@theme inline` mapping that makes the utilities follow the active theme.
+ * Components MUST consume the tokens.
+ */
+
+:root {
+  /* Measured height of the desktop dock once compact, 228 px at 1440 px wide with no search bar (Top is 324 px):
+     the Top height minus this is the probe's Δ, which must equal what the dock really loses (D14).
+     Re-measure if the dock layout changes. */
+  --dock-compact-height: 228px;
+}
+
+/* Colour utilities (bg-accent, text-muted, border-line, …) that follow the active theme. */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-up: var(--up);
+  --color-up-bg: var(--up-bg);
+  --color-down: var(--down);
+  --color-down-bg: var(--down-bg);
+  --color-clock-ink: var(--clock-ink);
+  --color-minute-fill: var(--minute-fill);
+  --color-pill-line: var(--pill-line);
+  --color-pill-bg: var(--pill-bg);
+  --color-card: var(--card);
+  --color-card-line: var(--card-line);
+  --color-card-hover: var(--card-hover);
+  --color-card-line-hover: var(--card-line-hover);
+  --color-chrome-line: var(--chrome-line);
+  --color-menu: var(--menu);
+  --color-field: var(--field);
+  --color-field-border: var(--field-border);
+  --color-focus: var(--focus);
+  --color-focus-halo: var(--focus-halo);
+}

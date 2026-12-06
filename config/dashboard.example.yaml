@@ -32,6 +32,8 @@ applications:
     tags:
       - media
       - streaming
+    # Also listed in the Favorites category.
+    favorite: true
 
   - id: 'jellyfin'
     name: 'Jellyfin'
@@ -71,6 +73,10 @@ applications:
     tags:
       - cloud
       - files
+    # Show a live UP / DOWN badge. The sidecar probes `url`, or `healthCheckUrl` when the app sits
+    # behind a reverse proxy that answers even if the app is down.
+    healthCheck: true
+    healthCheckUrl: 'http://nextcloud.internal.example.com:8080'
 
   - id: 'paperless-ngx'
     name: 'Paperless-ngx'
@@ -163,6 +169,12 @@ bookmarks:
       - web
 
 settings:
+  # 'dark' (default), 'light', 'catppuccin-mocha', or 'auto' to follow the system. A browser that has
+  # picked its own theme keeps it.
+  theme: 'auto'
+  # 'horizontal' (default): clock, search and categories in a bar on top.
+  # 'vertical': a sticky sidebar with clock, search and categories; the apps use the full width.
+  layout: 'horizontal'
   dateFormat: 'd MMMM yyyy'
   datePosition: 'bottom'
   showSeconds: false
@@ -172,7 +184,9 @@ settings:
   showAllCategory: true
   showDescriptions: true
   showLabels: true
-#  backgroundImage: 'my-custom-image.jpg'
+  # Default background images (files served next to the app); a blank value uses the built-in image.
+  lightBackgroundImage: 'background-light.jpg'
+  darkBackgroundImage: 'background.jpg'
   searchEngines:
     - 'google'
     - 'duckduckgo'

@@ -16,16 +16,19 @@ For a first contribution:
 
 1. Read [README.md](README.md) for setup and user-facing configuration.
 2. Read [AGENTS.md](AGENTS.md) for project coding, state, accessibility, and error conventions.
-3. Start the app with `npm install` and `npm start`. Use `npm run dev` to also run the write
+3. For any non-trivial change, read the applicable capability spec in the separate
+   [getmando-specs](https://github.com/rackandhost/getmando-specs) repository (see Repository
+   Shape below).
+4. Start the app with `npm install` and `npm start`. Use `npm run dev` to also run the write
    sidecar (needed only for the configurator's Save action).
-4. Follow startup from [src/main.ts](src/main.ts) to
+5. Follow startup from [src/main.ts](src/main.ts) to
    [src/app/app.config.ts](src/app/app.config.ts), then to
    [dashboard.initializer.ts](src/app/core/initializers/dashboard.initializer.ts).
-5. For UI work, begin at
+6. For UI work, begin at
    [dashboard.component.ts](src/app/views/dashboard/dashboard.component.ts) or
    [configurator-page.component.ts](src/app/features/configurator/configurator-page.component.ts)
    and move into the relevant shared component.
-6. Run `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` before review. For
+7. Run `npm test`, `npm run lint`, `npm run format:check`, and `npm run build` before review. For
    sidecar changes also run `npm --prefix server run typecheck` and `npm --prefix server test`.
 
 ## Stack
@@ -40,7 +43,7 @@ Versions below are the ranges declared in [package.json](package.json) and
 | RxJS                    | 7.8             | HTTP startup flow and other genuine asynchronous boundaries          |
 | Vitest                  | 4.0             | Unit and component tests, in the app and the sidecar                 |
 | Angular Testing Library | 19.1            | User-oriented component rendering and interaction tests              |
-| Tailwind CSS            | 4.1             | Utility-first styling, including class-based dark mode               |
+| Tailwind CSS            | 4.1             | Utility-first styling over the per-theme CSS tokens                  |
 | Zod                     | 4.3             | Runtime dashboard schema and inferred types, shared with the sidecar |
 | js-yaml                 | 4.3             | YAML text parsing and serialization, shared with the sidecar         |
 | Fastify                 | 5.2             | `server/` config-write sidecar HTTP server                           |
@@ -48,7 +51,13 @@ Versions below are the ranges declared in [package.json](package.json) and
 
 Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (sidecar bundling),
 and npm 11. CI uses Node 22; the Docker build stages use `node:20-alpine`, and the production image
-adds the Node runtime so the sidecar can run beside nginx.
+adds the Node runtime so the sidecar can run beside nginx. ESLint also lints every Angular template
+(`.html` and inline) with the `angular-eslint` recommended and accessibility rule sets;
+`eslint.config.js` scopes the few documented exceptions per file. It also enforces, in `src/`,
+`no-console` (except `LoggerService`, the global error handler and `main.ts`) and bans `NgClass`,
+`NgStyle`, `BehaviorSubject`, `.mutate()` and the host decorators. Limits: `ngClass` reached through
+`CommonModule` is not caught, the sidecar is exempt from `no-console` (it has no `LoggerService`),
+and the import-boundary rules see static imports only, not the lazy `import()` in `app.routes.ts`.
 
 ## Repository Shape
 
@@ -63,11 +72,16 @@ src/
       errors/             last-resort global error handling
       initializers/       startup orchestration
       models/             Zod schemas, inferred types, defaults, shared validation
+      scroll/             ScrollStateService, its pure core and the browser metrics token
       services/           configuration, state, domain operations, and diagnostics
+      themes/             the theme registry: the only list of themes
     features/
-      configurator/       browser-based YAML editor, loaded as a lazy route
-    shared/components/    reusable or feature-level presentation components
-    views/dashboard/      dashboard page composition
+      configurator/       browser-based YAML editor, loaded as a lazy route; chrome/ holds one page arrangement per layout
+    shared/
+      components/         reusable or feature-level presentation components; rail/ is the vertical layout's sidebar, theme-picker/ the theme dialog
+      directives/         sticky dock, rail stick, chip autocenter and horizontal-nav directives
+    views/dashboard/      route component that switches between horizontal/ and vertical/ page compositions
+  styles/                 design tokens, one stylesheet per theme (themes/), glass surface recipes, base layer, self-hosted fonts
   testing/                shared test helpers and tooling regression tests
 public/
   config/                 runtime YAML and user-facing example
@@ -75,7 +89,7 @@ public/
 server/                   config-write-api sidecar (own package.json and tests)
   src/
     index.ts              environment parsing, status poller start, listen
-    app.ts                Fastify instance: authenticated POST /api/config, public GET /api/status
+    app.ts                Fastify instance: authenticated POST /api/config, public GET /api/status and GET /api/capabilities
     write-config.ts       atomic file write with .bak rotation
     status-poller.ts      periodic checks of healthCheck apps, in-memory status cache
     status-checker.ts     one reachability check (any HTTP response is up)
@@ -84,7 +98,13 @@ server/                   config-write-api sidecar (own package.json and tests)
 Root build and delivery files are [angular.json](angular.json), [proxy.conf.json](proxy.conf.json),
 [Dockerfile](Dockerfile), [entrypoint.sh](entrypoint.sh), and [nginx.conf](nginx.conf). Kubernetes
 deployment manifests (the Kustomize base) live in [deploy/kubernetes](deploy/kubernetes). CI
-workflows live in [.github/workflows](.github/workflows).
+workflows live in [.github/workflows](.github/workflows); the Forgejo-only beta workflow lives in
+[.forgejo/workflows](.forgejo/workflows).
+
+The project's specifications live in a separate repository,
+[getmando-specs](https://github.com/rackandhost/getmando-specs) (`openspec/` layout: `specs/` for
+shipped capabilities, `changes/` for active proposals), normally opened beside this repository
+through the `getmando.code-workspace` multi-root workspace.
 
 ### Dependency Rules
 
@@ -99,7 +119,9 @@ workflows live in [.github/workflows](.github/workflows).
   in `CONFIGURATOR_ROUTES` and lives only while the `configure` route is active.
 - `server/` is a separate npm package. It imports exactly one file from the app,
   [dashboard.models.ts](src/app/core/models/dashboard.models.ts), to share the Zod schema, and
-  nothing else. Keep that file free of Angular and browser-only imports.
+  nothing else. Keep that file free of Angular and browser-only imports. `eslint.config.js` enforces
+  these boundaries with `no-restricted-imports` per folder, and `dashboard.models.ts` may import only
+  `zod` and the theme registry.
 - `app.ts` is composition only. It places `AppShellComponent` and the routed outlet beside the
   global `AppToastComponent`; it does not own feature state.
 - Tests remain beside the code they protect. Cross-cutting helpers belong in `src/testing/`.
@@ -107,12 +129,16 @@ workflows live in [.github/workflows](.github/workflows).
 
 ### Routing
 
-[app.routes.ts](src/app/app.routes.ts) declares two routes. `''` renders `DashboardComponent`
-directly. `configure` lazy-loads `CONFIGURATOR_ROUTES`, which provides `ConfiguratorStore` and
-renders `ConfiguratorPageComponent`. [AppShellComponent](src/app/shared/components/app-shell/app-shell.component.ts)
-— a fixed header, a scrollable `<router-outlet>`, and a fixed footer — wraps both routes.
-`AppHeaderComponent` derives one navigation control from the active URL that toggles between the
-dashboard and the configurator.
+[app.routes.ts](src/app/app.routes.ts) declares two routes. `''` renders `DashboardComponent`,
+which draws the dashboard of the active layout (see Layouts). `configure` lazy-loads
+`CONFIGURATOR_ROUTES`, which provides `ConfiguratorStore` and renders `ConfiguratorPageComponent`.
+[AppShellComponent](src/app/shared/components/app-shell/app-shell.component.ts) is the page
+container shared by both routes and follows the layout: a centred column (max 1360 px) followed by
+the footer bar for `horizontal`, full width with no footer bar for `vertical` (the rail carries the
+version and credit). The window scrolls; the routed page renders its own header or rail and sticky
+chrome. The link between the dashboard and the configurator comes from `ConfiguratorNavService`,
+which derives it from the active URL and is shared by every header and rail; each page decides how
+its chrome compacts (see Scroll State and Sticky Chrome).
 
 ## Startup and Configuration
 
@@ -184,8 +210,9 @@ in user configuration. The schema and defaults are in
 [dashboard.models.ts](src/app/core/models/dashboard.models.ts), which also holds the
 cross-collection rules (IDs unique across categories, applications, and bookmarks; every
 application `category` must match a declared category ID). Use
-[dashboard.example.yaml](public/config/dashboard.example.yaml) as the user-facing configuration
-example; keep it aligned when changing the schema.
+[dashboard.example.yaml](config/dashboard.example.yaml) as the user-facing configuration
+example; `dashboard.example.spec.ts` fails when it misses a schema field or does not survive a
+parse, serialize and parse round trip, and the sidecar's `app.spec.ts` posts it to `POST /api/config`.
 
 ## Configuration Editing
 
@@ -226,12 +253,23 @@ Output paths:
   missing token opens an inline prompt; the token is kept in `localStorage` under
   `config-write-token` and cleared on a `401`. On success the store is marked clean and
   `YamlLoaderService.refreshMountedConfig()` re-fetches the YAML and installs it into live
-  `AppService` state, so the dashboard reflects the save without a reload.
+  `AppService` state, so the dashboard reflects the save without a reload. The editor asks
+  `ConfigWriteService.isWriteEnabled()` (`GET /api/capabilities`) and disables Save, with the reason
+  next to it, only when the sidecar answers `{write: false}`; an unreachable sidecar or an
+  unexpected answer leaves Save available, and Save then reports the real error.
+
+The editor's arrangement follows the *active* configuration's `settings.layout`, never the draft's:
+choosing a layout in the Layout control only edits the draft. After a successful Save that changes
+the layout, the page redraws inside the other chrome and `restorePlace` puts the user back at the
+same section and offset (or at the end of the page) and refocuses Save. Because the Items per row
+field is disabled with the vertical layout, `ConfiguratorStore.updateSettings` replaces an invalid
+value with the default when `vertical` is chosen and raises an `info` notification, so the draft
+can still validate.
 
 ## Config Write Sidecar
 
 `server/` is a standalone Fastify service, bundled into the production image and started beside
-nginx. It exposes two routes; `POST /api/config` writes the configuration:
+nginx. It exposes three routes; `POST /api/config` writes the configuration:
 
 1. An `onRequest` hook compares the `x-config-token` header to `CONFIG_WRITE_TOKEN` before Fastify
    parses the body; a mismatch returns `401` and the payload is never read.
@@ -252,8 +290,10 @@ starts the sidecar in the background then execs nginx, with `tini` as PID 1. Loc
 ([scripts/dev.sh](scripts/dev.sh)) runs both processes and [proxy.conf.json](proxy.conf.json)
 forwards `/api` from the dev server to the sidecar.
 
-Without `CONFIG_WRITE_TOKEN`, or with the config mounted read-only, the dashboard still serves
-normally — only Save fails, Copy/Download remain available, and status checks keep working.
+Without `CONFIG_WRITE_TOKEN` the editor disables Save (the sidecar's `GET /api/capabilities` reports
+`{write: false}`, a boolean that never carries the token) while the dashboard still serves normally,
+Copy/Download remain available, and status checks keep working. With the config mounted read-only
+Save stays enabled and fails when used.
 
 ## App Status Checks
 
@@ -301,40 +341,154 @@ flowchart LR
 
 Examples:
 
-- `AppFinderComponent` keeps input and selected search engine UI state locally. Application search
-  calls `AppService.setSearchQuery`, which delegates to `SearchService`.
+- `SearchModalComponent` keeps the query and the highlighted row locally. It matches applications and
+  bookmarks through `SearchService` and does not filter the dashboard grid.
 - `AppCategoriesComponent` delegates selection through `AppService.setSelectedCategory`.
-- `AppService.filteredApps` combines configuration, bookmarks, search, and category signals.
+- `AppService.filteredApps` combines configuration, bookmarks, and category signals.
 - `NotificationService` owns a bounded signal list and timer-backed dismissal.
-- `ThemeService` owns theme mode and resolved light/dark signals.
+- `ThemeService` owns the device's stored theme choice, the committed theme, the transient preview and
+  `<html data-theme>` (see Theme Resolution).
 - `ConfiguratorStore` owns the editor draft, dirty flag, and validation errors for the lifetime of
   the `configure` route.
 - `AppStatusService` owns the statuses signal keyed by application id and its polling lifecycle (see
   App Status Checks).
+- `ScrollStateService` owns one scroll state (`static`, `top` or `scrolled`) per sticky chrome (see
+  Scroll State and Sticky Chrome).
 
 Use RxJS for HTTP, browser event streams, debounce, or multi-source asynchronous orchestration. Do
 not introduce `BehaviorSubject` as a general store or wrap synchronous signal state in observables.
 
 ## Theme Resolution
 
-`ThemeService` resolves mode in this order:
+[theme.registry.ts](src/app/core/themes/theme.registry.ts) is the only list of themes (`THEMES`): id,
+name, description, the background slot the theme uses (`light` or `dark`) and the swatch the picker
+draws. `ThemeId`, the `settings.theme` schema (`THEME_SETTINGS`, which adds `auto`: a value of the
+setting, not a theme), the picker, the editor's Default theme control and the contrast audit are all
+derived from it. A theme is the stylesheet `styles/themes/<id>.css`, selected by
+`<html data-theme="<id>">`; the default theme (`dark`) also answers to a bare `:root`.
 
-1. A non-empty persisted value under `dashboard-theme` is treated as the user's preference and
-   wins over configuration. The storage value is type-cast rather than runtime-validated.
-2. Without a persisted value, the YAML `settings.theme` value controls the mode and may update when
-   configuration arrives.
-3. An explicit user selection calls `setThemeMode`, takes precedence for the session, and attempts
-   to persist.
-4. Mode `auto`, whether configured, persisted, or selected, resolves through the system
-   `prefers-color-scheme: dark` media query.
+`ThemeService` has three layers, each a computed over the one before:
 
-The resolved theme updates the root `dark` class and `data-theme` attribute. System changes update
-the rendered theme only while mode is `auto`. Dashboard background selection reacts to both
-settings and resolved theme.
+1. `preference`: a persisted value under `dashboard-theme` wins over configuration. It is a
+   registered id, or `auto` as earlier versions wrote it; any other stored value is ignored as if
+   absent. Without one, the YAML `settings.theme` governs and may change when configuration arrives.
+2. `committed`: the preference resolved to a theme. `auto` resolves through the system
+   `prefers-color-scheme: light` media query and follows system changes live.
+3. `theme`: what is shown, the transient preview if there is one, else `committed`. `info()` is its
+   registry entry.
+
+`select(id)` stores a choice (which ends `auto` on that device) and drops the preview. `preview` and
+`cancelPreview` change only what is shown and never touch storage. `clearPreference()` removes the
+stored choice so the configured theme governs again: the configurator's Save calls it when the saved
+`settings.theme` differs from the one in force, before refreshing the live configuration, so the
+saved theme shows at once; saving anything else keeps the device's choice. One effect writes
+`data-theme` on `<html>`, the only DOM write (there is no `dark` class). The dashboard picks
+`lightBackgroundImage` or `darkBackgroundImage` from `info().background`.
+
+First paint: an inline script in `index.html` copies the stored value to `data-theme` before the
+stylesheet paints, interpreting only `auto`. An unknown value matches no theme selector, so the
+default theme paints until `ThemeService` rewrites the attribute.
+
+The picker is [ThemePickerComponent](src/app/shared/components/theme-picker/theme-picker.component.ts):
+a native `<dialog>` opened with `showModal()`, so the browser supplies the focus trap and the inert page
+and the top layer lifts it above the glass chrome that would clip a fixed overlay. Highlighting a row
+other than the committed theme previews it; Enter or a click commits (`select`); `Esc`, Close and the
+backdrop restore the committed theme. It closes if its button is hidden (a layout change). The swatch
+it draws, `ThemePreviewComponent`, lives in `shared/` and is also used by the editor's Default theme
+control, because `shared/` must not import from `features/`.
 
 Storage failures are non-fatal. A read failure logs and warns, then falls back to configured theme.
-A write failure logs and warns, while preserving the user's selection for the current session. The
-YAML setting itself is not written to browser storage.
+A write or clear failure logs and warns, while the selection still applies for the current session.
+The YAML setting itself is not written to browser storage.
+
+## Layouts
+
+`settings.layout` (`horizontal`, the default, or `vertical`) arranges both routes.
+`SettingsService.layout` is the only read point: a computed over the active configuration, so a
+file without the key renders `horizontal`. The two layouts differ in DOM order, landmarks and
+sticky model, so each is its own component rather than one template restyled by CSS.
+
+- **Dashboard.** `DashboardComponent` is a switch over `DashboardHorizontalComponent` (header, clock,
+  search and categories in a sticky dock) and `DashboardVerticalComponent` (rail beside the app
+  grid). Both read the same services; only structure and presentation differ.
+- **Rail.** [rail/](src/app/shared/components/rail) holds `AppRailComponent` (the frame) and its brand,
+  actions, clock and categories blocks; `SearchTriggerComponent` has a `rail` variant. From 1024 px the
+  rail is a sticky 300 px column; below it, a bar at the top of the page. The DOM order is the visual
+  order at every width: the actions appear twice and the one that is not drawn is `display: none`.
+- **Compact rail.** [RailStickDirective](src/app/shared/directives/rail-stick.directive.ts) applies
+  below 1024 px on a viewport at least 500 px tall. It measures how far the bar may scroll before it
+  sticks (`--rail-stick`), so only the block marked `data-rail-anchor` (the search) and what follows
+  stay on screen, and sets the document's `scroll-padding-top` to what remains visible so a focused
+  control is not left underneath. The arithmetic is in the pure [rail-stick.ts](src/app/shared/directives/rail-stick.ts).
+- **Configurator.** The page keeps the store, the scroll-spy and every handler, and the form body is
+  shared. Only the arrangement around it changes: `ConfiguratorHorizontalChromeComponent` (sticky
+  header, side navigation, chip bar up to 900 px) or `ConfiguratorVerticalChromeComponent` (the rail
+  with the section navigation, a chip bar when compact). Each provides itself under the abstract
+  `ConfiguratorChrome` (`narrow()`, `stackHeight()`, `sectionMargin()`), which the page finds with
+  `viewChild`, so section scrolling and the spy do not know which layout is drawn.
+- **Layout control.** `LayoutPickerComponent` is a disclosure holding a radio group whose options
+  carry a `LayoutThumbnailComponent` schematic.
+
+Only the horizontal layout registers chromes with `ScrollStateService`; the vertical layout has no
+compacting dock.
+
+## Design Tokens and Glass Surfaces
+
+The look comes from the CSS under [src/styles](src/styles), imported by `styles.css`:
+
+- [tokens.css](src/styles/tokens.css) keeps what no theme changes (a non-colour constant) and the
+  `@theme inline` mapping that makes the Tailwind utilities (`bg-accent`, `text-muted`, …) follow the
+  active theme. Each theme declares every colour, radius, shadow, glass blur and legibility floor in
+  its own [themes/](src/styles/themes) stylesheet under `:root[data-theme='<id>']`. A token exists in
+  every theme or in none.
+- [surfaces.css](src/styles/surfaces.css) holds the recipes `glass-chrome`, `glass-clock`,
+  `glass-card` and `glass-field`. A component takes a recipe class and adds only its own radius and
+  layout. Each glass surface paints an opaque `--surface` floor of token-defined opacity under a
+  translucent glass layer, so text keeps its contrast over any user-configured background photo;
+  without `backdrop-filter` support the opaque fallback is painted instead.
+- [base.css](src/styles/base.css) holds the page background and scrim, the two-tone focus ring,
+  the reduced-motion rules, `scrollbar-gutter: stable` and the smooth scrolling that applies only
+  while the configurator is mounted. [fonts.css](src/styles/fonts.css) declares the self-hosted
+  Nunito and IBM Plex Mono Latin subsets.
+
+[design-tokens.spec.ts](src/styles/design-tokens.spec.ts) iterates the theme registry: it checks that
+each theme's stylesheet is imported and declares the same tokens as the others, and measures every
+text / surface pair of every theme, with and without `backdrop-filter`, through
+`src/testing/token-audit.ts`. The audit includes the `menu` surface, the translucent panel of the
+theme picker, which axe cannot measure. Adding a theme or changing a token or a recipe is verified
+there before any browser check.
+
+## Scroll State and Sticky Chrome
+
+The dashboard dock (clock, search and categories), the mobile dock and the configurator header are
+sticky chromes that compact once the page scrolls. They share one decision-maker,
+[ScrollStateService](src/app/core/scroll/scroll-state.service.ts), instead of each listening to
+scroll on its own.
+
+- A chrome registers a `ChromeProbe` (`id`, `compactDelta`: the height it loses when compact, and
+  `minViewportHeight`) through
+  [StickyDockDirective](src/app/shared/directives/sticky-dock.directive.ts) and receives a signal
+  `static | top | scrolled`. The directive exposes it as `data-dock` and exposes the live height as
+  `--dock-height`; templates and styles key off those.
+- [scroll-state.ts](src/app/core/scroll/scroll-state.ts) is the pure core, with no Angular and no
+  DOM. `Top → Scrolled` above 40 px of scroll, back at 4 px. A chrome is *eligible* to compact only
+  if the scroll left after compaction reaches 80 px (off again below 56 px), measured against the
+  document height *as it would be in the Top layout*; flipping modes therefore cannot change the
+  condition that triggered it. A viewport shorter than the probe's `minViewportHeight` keeps the
+  chrome `static`.
+- The browser only notifies. [metrics-source.ts](src/app/core/scroll/metrics-source.ts) wraps
+  scroll, resize, size observers, frames and the clock behind the `METRICS_SOURCE` token; every
+  decision is taken in an animation frame from fresh measurements. Tests replace the token with a
+  fake document and clock.
+- A change leaves the chrome 400 ms to finish animating (none under reduced motion), and more than
+  four changes in two seconds latch it `static` until the layout changes. That breaker is the last
+  defence against a feedback loop, not the normal path.
+- [HorizontalNavDirective](src/app/shared/directives/horizontal-nav.directive.ts) maps the wheel to
+  sideways scrolling and reports which edge of a tab bar still hides content so a fade is drawn
+  there; the configurator's `ChipAutocenterDirective` keeps the active chip centred.
+- [RailStickDirective](src/app/shared/directives/rail-stick.directive.ts) is the compact vertical
+  rail's counterpart (see Layouts). It reads the same `METRICS_SOURCE` but takes no part in the
+  scroll state: the rail is plain CSS `position: sticky` plus a measured offset.
 
 ## Error and Notification Flow
 
@@ -370,10 +524,15 @@ place host behavior in the decorator `host` object.
 
 Templates use native control flow and simple expressions. Prefer semantic HTML and preserve visible
 focus, keyboard operation, accessible names, ARIA relationships, and WCAG AA contrast. Static image
-work should use `NgOptimizedImage` where applicable. The search engine selector is a useful local
-reference for parent-child output, keyboard navigation, and focus restoration;
-`CollectionEditorComponent` is the reference for editing a list of items with add, remove, and
-reorder, per-row field errors, and focus management after add and remove.
+work should use `NgOptimizedImage` where applicable. Surfaces take a recipe class from
+`surfaces.css` and colours from tokens; do not hard-code either in a template. The search engine
+selector is a useful local reference for parent-child output, keyboard navigation, and focus
+restoration; `CollectionEditorComponent` is the reference for editing a list of items with add,
+remove, and reorder, per-row field errors, and focus management after add and remove.
+
+The form controls of the configurator are shared components: `AppSegmentedComponent` (radio group),
+`AppSwitchComponent` (switch) and `AppSelectComponent` (listbox select). `AppClockComponent` renders
+the clock in its full and compact forms.
 
 ## Testing and CI
 
@@ -386,15 +545,75 @@ source; Angular Testing Library drives component behavior; `server/src/*.spec.ts
 integration. CI ([.github/workflows/test.yml](.github/workflows/test.yml), on pull requests to
 `develop` and `main`) runs `npm run check:focused-tests`, lint, source formatting, coverage, a
 production build, and then the sidecar's `npm ci`, `npm run typecheck`, and `npm test` in `server/`.
+The workflow runs with a read-only token, cancels a run when a newer push supersedes it, and gives
+every job a `timeout-minutes`.
+Third-party actions in `.github/workflows` are pinned by commit SHA (version in a comment), and
+[.github/dependabot.yml](.github/dependabot.yml) updates the app and sidecar npm dependencies, the
+actions and the Docker base images weekly, in grouped pull requests. After each `npm ci` the
+workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for the sidecar.
+The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
+build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
+mount, and requires `/health` and then `/api/capabilities` through nginx to answer `{"write":false}`
+within 30 seconds each, which proves the sidecar bundle exists and starts. It prints the container logs
+on failure.
+The `browser` job runs in the `mcr.microsoft.com/playwright` image of the installed Playwright version
+(25 minutes): it builds the production application, runs every Playwright test including the six
+`@visual` screenshots, then both Lighthouse configurations, and uploads `playwright-report/` with
+`test-results/` (the expected, actual and diff images of a failed screenshot) and `.lighthouseci/`
+even when a step fails.
+The `report` job (same-repository pull requests only, so Dependabot's included) posts one comment with the
+results of every job, the unit test counts, the app and sidecar coverage against their thresholds, the
+browser tests, the Lighthouse medians and the six screenshots (the current render and the diff of any
+failed comparison first). It never runs pull request code: no install, and of the checkout only
+`scripts/ci-report.mjs`, plain Node that turns the artifacts into text. The artifacts come from jobs that
+ran the pull request's dependencies, so the script keeps only validated numbers and known file names, and
+reports a missing input as "not run". Images need a personal access token, the secret
+`PR_ATTACHMENT_TOKEN` (Actions and Dependabot secrets): GitHub's upload endpoint rejects the Actions
+token. Without it, or if the upload fails, the same report is posted as text with the Actions token. The
+previous report comment is deleted after the new one is posted.
 
-Coverage includes `src/app/core/services/**/*.ts` and `src/app/core/initializers/**/*.ts`, excluding
-spec files. The statement threshold is 70%. The latest stable measurement is recorded in the
-[v2.0.0 changelog](CHANGELOG.md#v200); treat CI output as authoritative if code has changed. CI
-always uploads `coverage/` as the `coverage-report` artifact.
+Coverage includes every non-spec file under `src/app` and enforces statements 90, branches 85,
+functions 90 and lines 90 (the measured values when they were set: 95.4, 92.5, 93.9 and 96.4 %);
+treat CI output as authoritative if code has changed. CI always uploads `coverage/` as the
+`coverage-report` artifact. The sidecar has its own coverage (`@vitest/coverage-v8`, thresholds in
+`server/vitest.config.ts`, excluding `index.ts`, the process entry point), run by CI through
+`npm run test:coverage` in `server/` and uploaded as `server-coverage-report`.
 
-The shared [axe helper](src/testing/a11y.ts) checks covered rendered states. It disables
-`color-contrast` because jsdom cannot evaluate that rule reliably, so browser/manual contrast
-verification remains required. Automated AXE success is not proof of complete WCAG compliance.
+The production build fails when the initial bundle exceeds 1050 kB and warns above 1000 kB
+(`angular.json` budgets; 967.66 kB when they were set), so growth is a reviewed decision: raising a
+budget goes in a pull request with the reason, and the CHANGELOG records the new figure.
+
+`npm run format:check` (Prettier) covers the app sources and styles, `server/src`, `scripts/`, the
+TypeScript, build and proxy configuration, `config/` and `deploy/` YAML and the workflow files; not
+Markdown, lockfiles or `package.json` (npm rewrites it). `lint-staged` formats the same files on
+commit. The commit that brought the pre-existing files into line is listed in
+[.git-blame-ignore-revs](.git-blame-ignore-revs).
+
+The shared [axe helper](src/testing/a11y.ts) checks covered rendered states in jsdom. It disables
+`color-contrast` because jsdom cannot evaluate that rule. `e2e/a11y.spec.ts` runs axe in Chromium on
+the dashboard and the configurator in both layouts, every registered theme (read from the theme
+registry) and the widths 1440, 834 and 390 px, plus the search modal and the theme picker open, and
+fails on any violation. Colour contrast runs as a second pass with background images and gradients
+removed, because axe cannot compute it over them; texts it still cannot judge fail the case, except
+emoji and the chips of the scrolling bars. Automated AXE success is not proof of complete WCAG
+compliance.
+
+`e2e/keyboard.spec.ts` and `e2e/dock.spec.ts` check behaviour no unit test can see in a real browser:
+the `/` shortcut and every case where it must stay out of the way (the configurator, a field, an open
+dialog, Ctrl, Meta or Alt), Escape and focus return, arrow keys and Enter on the search results, the
+theme picker (preview, apply, restore, persistence across a reload), the configurator's starting
+point and Default theme control, and the sticky dock settling in one state instead of flipping.
+
+`e2e/visual.spec.ts` compares six screenshots (dashboard and configurator, both layouts, three themes,
+1440 and 390 px) with the baselines in `e2e/__screenshots__`, at a 0.2 % pixel tolerance. The
+baselines are generated by `scripts/visual-baselines.sh` inside the `mcr.microsoft.com/playwright`
+image of the installed Playwright version, the image the CI `browser` job runs in, because fonts and
+edges differ between machines.
+
+`lighthouserc.desktop.json` and `lighthouserc.mobile.json` drive `npm run lighthouse` (`@lhci/cli`): three
+runs each against the production build served by `e2e/serve.mjs --stub-api`, asserting the median
+run: accessibility and best practices at 1, performance at 0.7 (desktop) and 0.5 (mobile), the
+measured scores minus a margin. Results are written to `.lighthouseci/` only.
 
 Useful commands:
 
@@ -406,6 +625,7 @@ npm run lint
 npm run format:check
 npm test
 npm run test:coverage
+npm run test:e2e
 npm run build -- --configuration production
 npm --prefix server run typecheck
 npm --prefix server test
@@ -440,6 +660,18 @@ On pushes to `main`, the Docker workflow builds `linux/amd64` and `linux/arm64` 
 Kustomize base with `kubectl kustomize` and kubeconform. A separate workflow reads the version from
 `package.json`, tags `v<version>`, and creates the matching GitHub release.
 
+Forgejo has its own, separate pipeline. Forgejo reads `.forgejo/workflows` and ignores
+`.github/workflows` when the former exists, and GitHub never reads `.forgejo`, so neither platform
+runs the other's workflows. [.forgejo/workflows/beta-publish.yml](.forgejo/workflows/beta-publish.yml)
+is manually dispatched and only acts on `develop`: it runs the lint, format, unit-test, build, and
+sidecar checks (no Kubernetes manifest validation), then builds `linux/amd64` and `linux/arm64`
+images and pushes them to the container registry of the Forgejo instance as `beta`,
+`v<version>-beta.<run number>`, and `sha-<commit>`. It never publishes `latest`, never creates
+releases or tags, and never commits back to the repository. Registry host and image name come from
+the instance and repository the run belongs to; the push uses a personal access token stored in the
+`REGISTRY_USER` and `REGISTRY_TOKEN` secrets, because the automatic job token only reaches the
+repository itself.
+
 ## Change Map
 
 | Change                         | Start here                                                                 | Verify                                                                 |
@@ -449,7 +681,10 @@ Kustomize base with `kubectl kustomize` and kubeconform. A separate workflow rea
 | Configurator editing or export | `ConfiguratorStore`, `configurator-page.component`, `YamlCodecService`     | Draft validation, per-field errors, canonical YAML, empty-draft guard  |
 | Config write / Save            | `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, atomic write + `.bak`, proxy path |
 | App status badges              | `AppStatusService`, `app-card`, `status-poller.ts`, `status-checker.ts`    | Opt-in default, any response is up, polls only while monitored         |
-| Theme or backgrounds           | `ThemeService`, `SettingsService`, dashboard view                          | Precedence, storage failures, auto media changes, both backgrounds     |
+| Sticky dock or header behavior | `ScrollStateService`, `StickyDockDirective`, the page's dock markup        | Pure-core specs, loop-free eligibility, breaker, reduced motion, short viewports |
+| Layout, rail or page chrome   | `SettingsService.layout`, `DashboardComponent`, `AppShellComponent`, `rail/`, `ConfiguratorChrome` | Both layouts at 1920, 834 and 390 px, layout swap keeps place, axe, keyboard walk, horizontal pixel diff |
+| Colours, surfaces, blur        | `tokens.css`, `themes/*.css`, `surfaces.css`, `design-tokens.spec.ts`      | Contrast audit in every registered theme, with and without `backdrop-filter` |
+| Theme or backgrounds           | `theme.registry.ts`, `ThemeService`, `ThemePickerComponent`, `SettingsService`, dashboard view | Registry-derived lists, precedence and unknown stored values, preview vs commit, storage failures, auto media changes, Save clearing the device choice, background slots, first paint |
 | Search or categories           | `SearchService`, `CategoryService`, `AppService`                           | Local UI state, computed filtering, keyboard behavior                  |
 | Notifications or errors        | Producer, `NotificationService`, `GlobalErrorHandler`                      | One notification owner, safe copy, diagnostics, root toast             |
 | Deployment or config mount     | `angular.json`, Dockerfile, nginx config, `entrypoint.sh`                  | Output path, cache rules, mount path, `/api` proxy, health, multi-arch |

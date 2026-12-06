@@ -1,4 +1,4 @@
-import { mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -12,6 +12,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
     ...actual,
     open: vi.fn(actual.open),
     rename: vi.fn(actual.rename),
+    copyFile: vi.fn(actual.copyFile),
   };
 });
 
@@ -70,5 +71,21 @@ describe('writeConfigAtomically', () => {
     await expect(readFile(`${targetPath}.tmp`, 'utf8')).rejects.toThrow(/ENOENT/);
     // The backup step already ran before rename, so it should still reflect the pre-write contents.
     await expect(readFile(`${targetPath}.bak`, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
+  });
+
+  it('leaves the original file untouched and cleans up the tmp file when the backup fails', async () => {
+    await writeFile(targetPath, 'metadata:\n  title: Old\n', 'utf8');
+
+    vi.mocked(copyFile).mockRejectedValueOnce(
+      Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }),
+    );
+
+    await expect(writeConfigAtomically(targetPath, 'metadata:\n  title: New\n')).rejects.toThrow(
+      /EACCES/,
+    );
+
+    await expect(readFile(targetPath, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
+    await expect(readFile(`${targetPath}.tmp`, 'utf8')).rejects.toThrow(/ENOENT/);
+    await expect(readFile(`${targetPath}.bak`, 'utf8')).rejects.toThrow(/ENOENT/);
   });
 });

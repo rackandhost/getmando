@@ -34,14 +34,38 @@ type AngularWorkspace = {
   };
 };
 
+/**
+ * What Prettier owns: the app sources and styles, the sidecar, the scripts, the TypeScript and build
+ * configuration, the example config and deployment YAML, and the workflow files. Markdown, lockfiles
+ * and `package.json` (npm rewrites it) are left out.
+ */
+const FORMATTED_FILES = [
+  '"src/**/*.{ts,html,scss,css}"',
+  '"server/src/**/*.ts"',
+  'server/vitest.config.ts',
+  'server/tsconfig.json',
+  '"scripts/**/*.mjs"',
+  '"e2e/**/*.{ts,mjs}"',
+  'playwright.config.ts',
+  'e2e/tsconfig.json',
+  'angular.json',
+  '"tsconfig*.json"',
+  'proxy.conf.json',
+  '.postcssrc.json',
+  '"config/*.yaml"',
+  '"deploy/**/*.yaml"',
+  '".github/**/*.yml"',
+  '".forgejo/**/*.yml"',
+].join(' ');
+
 describe('repository tooling setup', () => {
   it('defines eslint, scoped prettier, and husky tooling', async () => {
     const packageJson = await readRepositoryJson<PackageJson>('package.json');
 
     expect(packageJson.scripts).toMatchObject({
       lint: 'ng lint',
-      format: 'prettier --write "src/**/*.{ts,html,scss}"',
-      'format:check': 'prettier --check "src/**/*.{ts,html,scss}"',
+      format: `prettier --write ${FORMATTED_FILES}`,
+      'format:check': `prettier --check ${FORMATTED_FILES}`,
       prepare: 'husky',
     });
     expect(packageJson.devDependencies).toMatchObject({
@@ -67,8 +91,16 @@ describe('repository tooling setup', () => {
 
     expect(packageJson['lint-staged']).toEqual({
       'src/**/*.ts': ['eslint --fix', 'prettier --write'],
-      'src/**/*.{html,scss}': 'prettier --write',
+      'src/**/*.html': ['eslint --fix', 'prettier --write'],
+      'src/**/*.{scss,css}': 'prettier --write',
+      'server/src/**/*.ts': ['eslint --fix', 'prettier --write'],
+      'scripts/**/*.mjs': ['eslint --fix', 'prettier --write'],
+      '{e2e/**/*.{ts,mjs},playwright.config.ts}': ['eslint --fix', 'prettier --write'],
       'test-setup.ts': 'eslint --fix',
+      '{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts,e2e/tsconfig.json}':
+        'prettier --write',
+      '{config,deploy}/**/*.yaml': 'prettier --write',
+      '{.github,.forgejo}/**/*.yml': 'prettier --write',
     });
   });
 
@@ -80,7 +112,15 @@ describe('repository tooling setup', () => {
       builder: '@angular-eslint/builder:lint',
       options: {
         eslintConfig: 'eslint.config.js',
-        lintFilePatterns: ['src/**/*.ts', 'test-setup.ts'],
+        lintFilePatterns: [
+          'src/**/*.ts',
+          'src/**/*.html',
+          'test-setup.ts',
+          'server/src/**/*.ts',
+          'scripts/**/*.mjs',
+          'e2e/**/*.{ts,mjs}',
+          'playwright.config.ts',
+        ],
       },
     });
   });
@@ -105,6 +145,37 @@ describe('repository tooling setup', () => {
     );
   });
 
+  it('runs the browser job in the Playwright image of the installed @playwright/test version', async () => {
+    const workflow = await readRepositoryFile('.github/workflows/test.yml');
+    const packageJson = JSON.parse(await readRepositoryFile('package.json')) as {
+      devDependencies: Record<string, string>;
+    };
+
+    expect(workflow).toContain('npx playwright test');
+    expect(workflow).toContain('npx lhci autorun --config=lighthouserc.desktop.json');
+    expect(workflow).toContain('npx lhci autorun --config=lighthouserc.mobile.json');
+    expect(workflow).toContain(
+      `image: mcr.microsoft.com/playwright:v${packageJson.devDependencies['@playwright/test']}-noble`,
+    );
+  });
+
+  // AGENTS.md is loaded into every agent session: past this size it crowds out the task. Move detail
+  // to ARCHITECTURE.md and link to it instead of raising the number.
+  it('keeps AGENTS.md within its line budget', async () => {
+    const agents = await readRepositoryFile('AGENTS.md');
+
+    expect(agents.trimEnd().split('\n').length).toBeLessThanOrEqual(330);
+  });
+
+  it('sends every Dependabot version update to develop', async () => {
+    const config = await readRepositoryFile('.github/dependabot.yml');
+    const ecosystems = config.match(/^ {2}- package-ecosystem:/gm) ?? [];
+    const targets = config.match(/^ {4}target-branch: develop$/gm) ?? [];
+
+    expect(ecosystems.length).toBeGreaterThan(0);
+    expect(targets).toHaveLength(ecosystems.length);
+  });
+
   it('creates a husky pre-commit hook that runs lint-staged', async () => {
     const preCommitHook = await readRepositoryFile('.husky/pre-commit');
 
@@ -115,7 +186,7 @@ describe('repository tooling setup', () => {
     const eslintConfig = await readRepositoryFile('eslint.config.js');
 
     expect(eslintConfig).toContain("const angular = require('angular-eslint');");
-    expect(eslintConfig).not.toContain('angular.processInlineTemplates');
-    expect(eslintConfig).not.toContain("files: ['src/**/*.html']");
+    expect(eslintConfig).toContain('angular.processInlineTemplates');
+    expect(eslintConfig).toContain("files: ['src/**/*.html']");
   });
 });

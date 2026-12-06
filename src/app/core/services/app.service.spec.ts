@@ -131,24 +131,60 @@ describe('AppService', () => {
     });
   });
 
-  it('delegates search and category setters', () => {
-    const searchSpy = vi.spyOn(searchService, 'setSearchQuery');
+  it('delegates the category setter', () => {
     const categorySpy = vi.spyOn(categoryService, 'setSelectedCategory');
 
-    service.setSearchQuery('plex');
     service.setSelectedCategory('media');
 
-    expect(searchSpy).toHaveBeenCalledWith('plex');
     expect(categorySpy).toHaveBeenCalledWith('media');
   });
 
-  it('delegates filtering with the current app, query, category, and search state', () => {
-    const filterSpy = vi.spyOn(searchService, 'filterApps').mockReturnValue([]);
-    searchService.setSearchQuery('plex');
-    categoryService.setSelectedCategory('media');
+  describe('filteredApps', () => {
+    const createApp = (id: string, overrides: Record<string, unknown> = {}) => ({
+      id,
+      name: id,
+      description: '',
+      url: `https://${id}.example.com`,
+      icon: { type: 'name' as const, value: id },
+      category: 'media',
+      openNewTab: true,
+      tags: [],
+      favorite: false,
+      healthCheck: false,
+      ...overrides,
+    });
 
-    expect(service.filteredApps()).toEqual([]);
-    expect(filterSpy).toHaveBeenCalledWith(service.apps(), 'plex', 'media', true);
+    it('is undefined until the config is available', () => {
+      configState.set(undefined);
+
+      expect(service.filteredApps()).toBeUndefined();
+    });
+
+    it('shows the selected category', () => {
+      configState.set(
+        createConfig({
+          applications: [
+            createApp('plex'),
+            createApp('radarr'),
+            createApp('other', { category: 'tools' }),
+          ],
+        }),
+      );
+      categoryService.setSelectedCategory('media');
+
+      expect(service.filteredApps()?.map(({ id }) => id)).toEqual(['plex', 'radarr']);
+    });
+
+    it('shows only favourites in the Favorites category', () => {
+      configState.set(
+        createConfig({
+          applications: [createApp('plex', { favorite: true }), createApp('radarr')],
+        }),
+      );
+      categoryService.setSelectedCategory(FAVORITES_CATEGORY.id);
+
+      expect(service.filteredApps()?.map(({ id }) => id)).toEqual(['plex']);
+    });
   });
 
   it('finds configured apps by id and returns undefined for missing ids', () => {

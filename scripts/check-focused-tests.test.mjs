@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  collectFocusedTestViolations,
-  isTestFilePath,
-} from './check-focused-tests.mjs';
+import { collectFocusedTestViolations, isTestFilePath } from './check-focused-tests.mjs';
 
 describe('isTestFilePath', () => {
   it('matches common repository test file names', () => {
@@ -53,7 +50,7 @@ describe('collectFocusedTestViolations', () => {
     const violations = collectFocusedTestViolations([
       {
         path: 'src/app/example.component.spec.ts',
-        content: ["describe", "  .only('component', () => {});"] .join('\n'),
+        content: ['describe', "  .only('component', () => {});"].join('\n'),
       },
     ]);
 
@@ -206,7 +203,7 @@ describe('collectFocusedTestViolations', () => {
       },
       {
         path: 'README.md',
-        content: "Use describe.only locally when debugging.",
+        content: 'Use describe.only locally when debugging.',
       },
     ]);
 

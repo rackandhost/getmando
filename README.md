@@ -15,11 +15,31 @@
 
 ---
 
-<img alt="Dashboard" width="1024" src="screenshots/dashboard.png" />
+<img alt="Dashboard, horizontal layout" width="1024" src="screenshots/dashboard.webp" />
 
-<img alt="Dashboard Light" width="1024" src="screenshots/dashboard_light.png" />
+<img alt="Dashboard, vertical layout" width="1024" src="screenshots/dashboard_vertical.webp" />
 
-<img alt="Visual Configurator" width="1024" src="screenshots/configurator.png" />
+<img alt="Spotlight search window with an application and one web search row per engine" width="1024" src="screenshots/search.webp" />
+
+<img alt="Visual configurator with the layout selector open" width="1024" src="screenshots/configurator_layout.webp" />
+
+<details>
+<summary><strong>More screenshots</strong> (light theme, Catppuccin Mocha, phone, configurator)</summary>
+<br>
+
+<img alt="Dashboard, horizontal layout, light theme" width="1024" src="screenshots/dashboard_light.webp" />
+
+<img alt="Dashboard, vertical layout, light theme" width="1024" src="screenshots/dashboard_vertical_light.webp" />
+
+<img alt="Dashboard, horizontal layout, Catppuccin Mocha theme" width="1024" src="screenshots/dashboard_mocha.webp" />
+
+<img alt="Dashboard, vertical layout, Catppuccin Mocha theme" width="1024" src="screenshots/dashboard_vertical_mocha.webp" />
+
+<img alt="Visual configurator, horizontal layout" width="1024" src="screenshots/configurator.webp" />
+
+<img alt="Dashboard, vertical layout, on a phone" width="320" src="screenshots/dashboard_vertical_mobile.webp" />
+
+</details>
 
 ## 📖 Overview
 
@@ -27,11 +47,13 @@
 
 ### ✨ Key Features
 
-- **🎨 Inspiring Design** - Minimalist interface with glassmorphism effects
+- **🎨 Inspiring Design** - Minimalist glass interface: a one-row clock, a dock that compacts as you scroll, and surfaces that stay legible over any background photo
+- **🌗 Themes** - Dark, Light and [Catppuccin Mocha](https://catppuccin.com), chosen from a picker that previews each theme before you apply it; the choice is remembered per browser and `settings.theme` sets the default
+- **🧭 Two Layouts** - Choose a horizontal bar (clock and categories on top) or a vertical bar (sticky sidebar, apps use the full width) with `settings.layout`, from the configurator or the YAML
 - **⚡ Fast & Lightweight** - Built with Angular 21 and TailwindCSS 4 for optimal performance
-- **🔍 Real-time Search** - Instant search through your applications
+- **🔍 Spotlight Search** - Press `/` or use the Search button to open a search window over your applications and bookmarks; `↑ ↓` move, `↵` opens the result, `Esc` closes
 - **🏷️ Categories** - Organize your apps into customizable categories
-- **🔗 Web Search Integration** - Built-in support for Google, DuckDuckGo, Startpage, and YouTube
+- **🔗 Web Search Integration** - The same window offers one "Search the web" row per search engine you turn on: Google, DuckDuckGo, Startpage and YouTube
 - **📱 Fully Responsive** - Optimized for mobile, tablet, and desktop
 - **♿ Accessible** - WCAG AA compliant with keyboard navigation
 - **🐳 Docker Ready** - Easy deployment with pre-built containers
@@ -216,13 +238,13 @@ controller's own defaults) — the shipped Ingress is HTTP-only.
 ### Image pinning
 
 The base pins the image **by digest**, so an applied manifest runs exactly what was reviewed — a
-tag can be repushed upstream, a digest cannot. The release tag (`v2.1.1` at the time of writing)
+tag can be repushed upstream, a digest cannot. The release tag (`v3.0.0` at the time of writing)
 is recorded as a comment next to the digest; the publish workflow rewrites both automatically on
 every push to `main`.
 
 **Which reference wins?** Under `kubectl apply -k` (and under Flux/Argo CD, which consume the
 same base) the digest replaces the Deployment's `image:` tag outright — the cluster runs
-`ghcr.io/rackandhost/getmando@sha256:…`, never the tag. The `:v2.1.1` visible in
+`ghcr.io/rackandhost/getmando@sha256:…`, never the tag. The `:v3.0.0` visible in
 `deployment.yaml` is a readable fallback for humans, kept in sync by the same release pipeline.
 
 > **Avoid `kubectl apply -f deploy/kubernetes/deployment.yaml`.** It bypasses the digest pin
@@ -235,7 +257,7 @@ To track a different version, override it in your overlay with the standard Kust
 ```yaml
 images:
   - name: ghcr.io/rackandhost/getmando
-    newTag: v2.1.1
+    newTag: v3.0.0
 ```
 
 ### Clusters without a default StorageClass (vanilla Talos)
@@ -285,6 +307,13 @@ applications, and bookmarks through typed forms starting from an empty draft, th
 mounted config, or a local YAML file you import. The editor validates the draft, then lets
 you **copy** it to the clipboard, **download** it as `dashboard.yaml`, or **save** it to the
 server. Copy and download happen entirely in the browser and never touch the mounted file.
+
+The **Layout** control in the Settings section chooses how the dashboard and the editor itself are
+arranged (see `settings.layout` below). Picking one changes the draft only; the page switches
+once you save the configuration.
+
+The **Default theme** control in the same section sets `settings.theme` (see "Themes" below). It also
+changes the draft only: the page keeps the theme you picked until you save.
 
 **Save** writes the validated draft to the mounted `dashboard.yaml` over
 `POST /api/config`, so the running dashboard reflects it immediately without a manual copy. It
@@ -407,6 +436,7 @@ Each application supports:
 | `tags` | `array[string]` | No | `[]` | Searchable tags |
 | `favorite` | `boolean` | No | `false` | Mark as favorite and show in Favorites category |
 | `healthCheck` | `boolean` | No | `false` | Show a live up/down status badge (see [App Status Indicator](#-app-status-indicator)) |
+| `healthCheckUrl` | `string` (URL) | No | *(uses `url`)* | Only with `healthCheck: true`. Probe this URL instead of `url` — e.g. the app's internal address (`https://192.0.2.10:8006`) when `url` goes through a reverse proxy that answers even if the app is down |
 
 Application IDs must be unique across the whole configuration, and every `category` value must
 match a declared category ID.
@@ -501,21 +531,60 @@ bookmarks:
 
 #### `settings` - Dashboard Settings
 
-| Field                  | Type            | Default          | Options                 | Description                                   |
-|------------------------|-----------------|------------------|-------------------------|-----------------------------------------------|
-| `theme`                | `string`        | `auto`           | `auto`, `light`, `dark` | Set dark and light mode                       |
-| `dateFormat`           | `string`        | `dd-MM-yyyy`     | Any format              | Date format for clock display                 |
-| `datePosition`         | `string`        | `top`            | `top`, `bottom`         | Clock date position                           |
-| `showSeconds`          | `boolean`       | `false`          | -                       | Show seconds in clock                         |
-| `showDate`             | `boolean`       | `false`          | -                       | Show date in clock                            |
-| `itemsPerRow`          | `number`        | `4`              | `1-12`                  | Number of apps per row on desktop             |
-| `allowBookmarks`       | `boolean`       | `false`          | -                       | Enable bookmarks section                      |
-| `showAllCategory`      | `boolean`       | `true`           | -                       | Show "All" category filter                    |
-| `showDescriptions`     | `boolean`       | `true`           | -                       | Show app descriptions in cards                |
-| `showLabels`           | `boolean`       | `true`           | -                       | Show app tags as labels                       |
-| `searchEngines`        | `array[string]` | `[]`             | See below               | Available search engines                      |
-| `lightBackgroundImage` | `string`        | `background.jpg` | -                       | Custom image or url as light theme background |
-| `darkBackgroundImage`  | `string`        | `background.jpg` | -                       | Custom image or url as dark theme background  |
+| Field                  | Type            | Default          | Options                      | Description                                   |
+|------------------------|-----------------|------------------|------------------------------|-----------------------------------------------|
+| `theme`                | `string`        | `dark`           | `auto`, `dark`, `light`, `catppuccin-mocha` | Default theme; `auto` follows the system's light or dark setting (see Themes below) |
+| `layout`               | `string`        | `horizontal`     | `horizontal`, `vertical`     | Page layout of the dashboard and the editor   |
+| `dateFormat`           | `string`        | `dd-MM-yyyy`     | Any format                   | Date format for clock display                 |
+| `datePosition`         | `string`        | `top`            | `top`, `bottom`              | Clock date position                           |
+| `showSeconds`          | `boolean`       | `false`          | -                            | Show seconds in clock                         |
+| `showDate`             | `boolean`       | `false`          | -                            | Show date in clock                            |
+| `itemsPerRow`          | `number`        | `4`              | `1-10`                       | Apps per row on desktop (horizontal layout only) |
+| `allowBookmarks`       | `boolean`       | `false`          | -                            | Enable bookmarks section                      |
+| `showAllCategory`      | `boolean`       | `true`           | -                            | Show "All" category filter                    |
+| `showDescriptions`     | `boolean`       | `true`           | -                            | Show app descriptions in cards                |
+| `showLabels`           | `boolean`       | `true`           | -                            | Show app tags as labels                       |
+| `searchEngines`        | `array[string]` | `[]`             | See below                    | Available search engines                      |
+| `lightBackgroundImage` | `string`        | `background.jpg` | -                            | Custom image or url as the background of the `light` theme |
+| `darkBackgroundImage`  | `string`        | `background.jpg` | -                            | Custom image or url as the background of the dark themes (`dark`, `catppuccin-mocha`) |
+
+**Layouts:** `horizontal` is the original page: header, clock and categories on top, in a
+centred column, with the Search button next to the categories. `vertical` puts them in a sticky sidebar next to an app grid that uses the full
+width, so `itemsPerRow` does not apply to it (the editor disables that field). Below 1024 px the
+sidebar becomes a bar at the top of the page. A file without `layout` renders the horizontal layout,
+so upgrading changes nothing until you choose the other one. The configurator follows the same
+setting.
+
+**Themes:** Mando ships `dark` (the default), `light` and `catppuccin-mocha`. The **Change theme** button
+(next to the gear in the header; at the bottom of the sidebar in the vertical layout) opens the theme
+picker: `↑ ↓` or the mouse preview a theme on the page, `↵` or a click applies it, `Esc` goes back to
+the one you had. The choice is kept in this browser's `localStorage` (`dashboard-theme`) and wins over
+the file on that device. `settings.theme` is the default for every browser that has not picked one;
+`auto` follows the system's light or dark setting and is only a default, the picker never lists it.
+Saving a configuration whose `theme` differs from the one in force clears that browser's own choice, so
+what you just saved shows at once; saving anything else leaves it alone. A stored value that is not a
+theme is ignored.
+
+**Backgrounds and legibility:** every card, bar and panel keeps an opaque floor under its glass, so
+text keeps its contrast over any image you set in `lightBackgroundImage` / `darkBackgroundImage`,
+bright or dark.
+
+**Search:** the Search button (the magnifier before the categories; a full-width button in the vertical
+layout's sidebar) opens a window over the dashboard. Press `/` anywhere on the dashboard to open it too
+(on keyboards where `/` needs Shift it works as well; `Ctrl`, `Cmd` and `Alt` combinations are left to
+the browser, and it does nothing while you type in a field or another dialog is open). It lists the
+applications and bookmarks whose name, description or tags contain what you typed, whatever the selected
+category, and then one "Search the web" row for each engine in `searchEngines`. `↵` or a click opens the
+highlighted result like its card does (a new tab only if `openNewTab` is on; web searches always open in a
+new tab), and `Ctrl`, `Cmd` or `Shift` work as on any link. With no match, only the web rows show; with no
+engine turned on you get a hint to turn one on in Settings. Applications with `healthCheck: true` show
+their `UP` / `DOWN` pill. Typing does not filter the dashboard.
+
+**Scrolling (horizontal layout):** the dock (clock and categories) compacts into a band while you scroll, but only when the page has enough rows to
+keep scrolling afterwards (roughly four rows of apps on a 1440 × 900 window). With fewer apps, or
+on a window shorter than 720 px (500 px on the phone layout and the configurator), they stay where
+they are. In the vertical layout the sidebar does not compact; below 1024 px, on a window at least
+500 px tall, the bar scrolls away until only the categories and the Search button remain stuck at the top.
 
 **Search Engine Options:**
 - `google` - Google Search
@@ -527,6 +596,7 @@ bookmarks:
 ```yaml
 settings:
   theme: 'auto'
+  layout: 'vertical' # or 'horizontal' (default)
   dateFormat: 'd MMMM yyyy'
   datePosition: 'bottom'
   showSeconds: false
@@ -548,9 +618,10 @@ settings:
 
 ### 🟢 App Status Indicator
 
-Applications with `healthCheck: true` show a small badge on their card — a green ✓ when the app is
-reachable, a red ✕ when it is not (a glyph as well as colour, so the state does not rely on colour
-vision). The state is also part of the card's accessible name for screen readers. Checks run
+Applications with `healthCheck: true` show a small pill on their card — a green dot and `UP` when the
+app is reachable, a red dot and `DOWN` when it is not (the text label carries the state, so it does
+not rely on colour vision). The state is also part of the card's accessible name for screen readers
+(for example "Plex, online"). Checks run
 server-side, from the same container as the dashboard (not from each viewer's browser), so the badge
 reflects reachability from the dashboard host's network.
 
@@ -573,6 +644,10 @@ Semantics and guarantees:
 - The cached results are served by the unauthenticated, read-only `GET /api/status` endpoint,
   which exposes only the status and last-checked timestamp per app id — no URLs or other config
   data.
+- **Reverse proxies can hide a dead app.** A proxy such as Pangolin answers every request itself,
+  so a check against `url` reports `up` even when the app behind it is down. Set `healthCheckUrl`
+  to the app's internal address and the check goes straight to it. The dashboard host must be able
+  to reach that address, and the URL is never exposed by `GET /api/status`.
 
 ### Environment Variables
 
@@ -619,7 +694,7 @@ npm run format:check
 npm test
 ```
 
-`npm test` includes axe-core accessibility assertions for the rendered `app-finder`, `app-card`, `app-categories`, and `dashboard` states covered by the component specs, so the existing CI test job fails on violations found in those checks. The shared jsdom helper currently disables axe's `color-contrast` rule because that rule needs browser APIs that are not reliably available in this test environment.
+`npm test` includes axe-core accessibility assertions for the rendered `search-modal`, `app-card`, `app-categories`, and `dashboard` states covered by the component specs, so the existing CI test job fails on violations found in those checks. The shared jsdom helper currently disables axe's `color-contrast` rule because that rule needs browser APIs that are not reliably available in this test environment.
 
 `npm install` runs the Husky `prepare` script automatically. The pre-commit hook uses `lint-staged` to lint staged TypeScript and format staged TypeScript, HTML, and SCSS files under `src/`. The formatting scripts and CI check use that same source-only scope.
 
@@ -674,14 +749,14 @@ Build artifacts are created in the `dist/` directory.
 | Initial Load | <2s |
 | Search Latency | <50ms |
 | Bundle Size (gzipped) | <500KB |
-| Lighthouse Score | >85 |
+| Lighthouse (enforced by `npm run lighthouse`) | Accessibility 100, Best Practices 100, Performance ≥70 desktop / ≥50 mobile |
 | WCAG Compliance | AA |
 
 ---
 
 ## 🗺️ Roadmap
 
-### Current Release (v2.1.1)
+### Current Release (v3.0.0)
 - ✅ Core dashboard functionality
 - ✅ YAML configuration
 - ✅ Search and filtering
@@ -711,6 +786,9 @@ Contributions are welcome! Please feel free to submit issues or pull requests.
 
 - Read [ARCHITECTURE.md](ARCHITECTURE.md) for the current system flows, ownership boundaries, and
   change map.
+- Non-trivial changes follow the spec-driven workflow in the separate
+  [getmando-specs](https://github.com/rackandhost/getmando-specs) repository: `openspec/specs/`
+  holds the shipped capabilities and `openspec/changes/` the active proposals.
 - Follow Angular best practices
 - Use TypeScript strict mode
 - Write tests for new features

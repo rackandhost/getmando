@@ -1,3 +1,5 @@
+import { THEME_SETTINGS } from '../themes/theme.registry';
+
 import {
   DashboardConfig,
   DashboardConfigSchema,
@@ -178,6 +180,21 @@ describe('DashboardConfigSchema semantic validation', () => {
     expect(result.success).toBe(false);
   });
 
+  it('keeps healthCheckUrl optional and rejects non-http schemes', () => {
+    const config = validConfig();
+    expect(DashboardConfigSchema.safeParse(config).success).toBe(true);
+
+    config.applications[0].healthCheckUrl = 'https://192.0.2.10:8006';
+    const accepted = DashboardConfigSchema.safeParse(config);
+    expect(accepted.success).toBe(true);
+    if (accepted.success) {
+      expect(accepted.data.applications[0].healthCheckUrl).toBe('https://192.0.2.10:8006');
+    }
+
+    config.applications[0].healthCheckUrl = 'javascript:alert(1)';
+    expect(DashboardConfigSchema.safeParse(config).success).toBe(false);
+  });
+
   it('accepts http/https URLs for applications, bookmarks, and URL icons', () => {
     const config = validConfig();
     config.applications[0].icon = { type: 'url', value: 'https://example.test/icon.png' };
@@ -194,5 +211,78 @@ describe('DashboardConfigSchema semantic validation', () => {
     ];
 
     expect(DashboardConfigSchema.safeParse(config).success).toBe(true);
+  });
+});
+
+describe('DashboardSettingsSchema layout', () => {
+  const withSettings = (settings: Record<string, unknown>) => ({
+    ...validConfig(),
+    settings,
+  });
+
+  it('defaults to the horizontal layout when the key is absent', () => {
+    const result = DashboardConfigSchema.safeParse(withSettings({}));
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.settings.layout).toBe('horizontal');
+  });
+
+  it.each(['horizontal', 'vertical'] as const)('accepts the %s layout', (layout) => {
+    const result = DashboardConfigSchema.safeParse(withSettings({ layout }));
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.settings.layout).toBe(layout);
+  });
+
+  it('rejects an unknown layout and reports the setting path', () => {
+    const result = DashboardConfigSchema.safeParse(withSettings({ layout: 'sideways' }));
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path.join('.'))).toContain('settings.layout');
+    }
+  });
+
+  it('keeps horizontal as the layout of the built-in default configuration', () => {
+    expect(DEFAULT_DASHBOARD_CONFIG.settings.layout).toBe('horizontal');
+  });
+});
+
+describe('DashboardSettingsSchema theme', () => {
+  const withSettings = (settings: Record<string, unknown>) => ({
+    ...validConfig(),
+    settings,
+  });
+
+  it('defaults to dark when the key is absent', () => {
+    const result = DashboardConfigSchema.safeParse(withSettings({}));
+
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.settings.theme).toBe('dark');
+  });
+
+  it.each(['auto', 'dark', 'light', 'catppuccin-mocha'] as const)(
+    'accepts %s and keeps it as written',
+    (theme) => {
+      const result = DashboardConfigSchema.safeParse(withSettings({ theme }));
+
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.settings.theme).toBe(theme);
+    },
+  );
+
+  it('rejects an unknown theme and reports the setting path', () => {
+    const result = DashboardConfigSchema.safeParse(withSettings({ theme: 'neon' }));
+
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.map((issue) => issue.path)).toContainEqual(['settings', 'theme']);
+    }
+  });
+
+  it('accepts exactly the registry settings', () => {
+    for (const theme of THEME_SETTINGS) {
+      expect(DashboardConfigSchema.safeParse(withSettings({ theme })).success).toBe(true);
+    }
   });
 });

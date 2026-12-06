@@ -1,0 +1,127 @@
+<dialog
+  #dialog
+  aria-label="Search"
+  class="glass-chrome m-0 mx-auto mt-[12vh] max-h-[calc(100dvh-12vh-16px)] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-[20px] p-0 text-text shadow-[var(--glass-shadow),0_30px_80px_rgba(0,0,0,0.45)] open:flex backdrop:bg-black/32 backdrop:backdrop-blur-[6px]"
+  (click)="onDialogClick($event)"
+  (close)="onClosed()"
+  (keydown)="onDialogKeydown($event)"
+  (mousedown)="onDialogMouseDown($event)"
+>
+  <!-- The focus ring marks the whole row, drawn inside it because the dialog clips what falls outside. -->
+  <div
+    class="flex h-[60px] shrink-0 items-center gap-3 rounded-t-[19px] border-b border-line px-[18px] has-[input:focus-visible]:shadow-[inset_0_0_0_4px_var(--focus-halo)] has-[input:focus-visible]:outline-2 has-[input:focus-visible]:-outline-offset-2 has-[input:focus-visible]:outline-focus"
+  >
+    <ng-icon aria-hidden="true" class="shrink-0 text-xl text-muted" name="heroMagnifyingGlass" />
+    <label class="sr-only" [for]="queryId">Search</label>
+    <input
+      #queryField
+      aria-autocomplete="list"
+      autocomplete="off"
+      autofocus
+      class="h-11 min-w-0 flex-1 bg-transparent text-lg text-text placeholder:text-muted focus-visible:[box-shadow:none]! focus-visible:outline-none!"
+      placeholder="Search applications, bookmarks and the web…"
+      role="combobox"
+      type="text"
+      [attr.aria-activedescendant]="highlighted() >= 0 ? optionId(highlighted()) : null"
+      [attr.aria-controls]="listId"
+      [attr.aria-expanded]="groups().length > 0"
+      [id]="queryId"
+      [value]="query()"
+      (input)="setQuery($event)"
+      (keydown)="onQueryKeydown($event)"
+    />
+    <button
+      #closeButton
+      aria-keyshortcuts="Escape"
+      aria-label="Close ESC"
+      class="h-[26px] shrink-0 rounded-md border border-field-border bg-field px-2 font-mono text-[11px] font-medium tracking-[0.06em] text-muted"
+      type="button"
+      (click)="close()"
+    >
+      ESC
+    </button>
+  </div>
+
+  <!-- Keyboard operation lives on the query field (aria-activedescendant); options are not focusable. -->
+  <div
+    aria-label="Search results"
+    class="max-h-[min(56vh,520px)] min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
+    role="listbox"
+    [hidden]="groups().length === 0"
+    [id]="listId"
+  >
+    @for (group of groups(); track group.id) {
+      <div role="group" [attr.aria-labelledby]="groupId(group.id)">
+        <p
+          class="px-2.5 pt-2.5 pb-1.5 font-mono text-[11px] font-medium tracking-[0.14em] text-muted uppercase"
+          [id]="groupId(group.id)"
+        >
+          {{ group.label }}
+        </p>
+        @for (row of group.rows; track row.index) {
+          <!-- eslint-disable-next-line @angular-eslint/template/click-events-have-key-events, @angular-eslint/template/interactive-supports-focus -->
+          <div
+            class="grid min-h-[56px] grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-3 rounded-xl border border-transparent px-2.5 py-1.5 transition-colors duration-150 motion-reduce:transition-none aria-selected:border-chrome-line aria-selected:bg-surface-2"
+            role="option"
+            [attr.aria-selected]="row.index === highlighted()"
+            [id]="optionId(row.index)"
+            (click)="activate(row, $event)"
+            (mousemove)="setHighlight(row.index)"
+          >
+            <span
+              class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[image:var(--icon-tile)] shadow-[var(--icon-shadow)]"
+            >
+              @if (row.iconUrl) {
+                <img alt="" class="size-7 object-contain" loading="lazy" [src]="row.iconUrl" />
+              } @else {
+                <ng-icon aria-hidden="true" class="text-xl text-muted" name="heroGlobeAlt" />
+              }
+            </span>
+            <!-- The option is named from its content (title, then subtitle), so its name contains all its visible text
+                 (WCAG 2.5.3). The health state follows the title in a visually hidden span, flush against it, and `&ngsp;`
+                 puts a real space before the subtitle: without CSS (and for any engine) block children are not separated. -->
+            <!-- prettier-ignore -->
+            <span class="flex min-w-0 flex-col gap-0.5">
+              <span class="truncate text-[15px] font-semibold">{{ row.title }}@if (row.status; as status) {<span class="sr-only">, {{ statusName(status) }}</span>}</span>
+              @if (row.subtitle) {&ngsp;<span class="truncate text-[13px] text-muted [[aria-selected=true]_&]:text-text">{{ row.subtitle }}</span>}
+            </span>
+            @if (row.status; as status) {
+              <!-- Decorative: the state is carried by the option's name; the text is the non-colour cue (WCAG 1.4.1). -->
+              <span
+                aria-hidden="true"
+                class="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-md bg-surface px-2 data-[status=down]:bg-[linear-gradient(var(--down-bg),var(--down-bg))] data-[status=up]:bg-[linear-gradient(var(--up-bg),var(--up-bg))] font-mono text-[11px] font-medium tracking-[0.08em]"
+                [attr.data-status]="status"
+                [class.text-down]="status === 'down'"
+                [class.text-up]="status === 'up'"
+              >
+                <span class="size-1.5 rounded-full bg-current"></span>
+                {{ status === 'up' ? 'UP' : 'DOWN' }}
+              </span>
+            }
+            @if (row.index === highlighted()) {
+              <span
+                aria-hidden="true"
+                class="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-md border border-line bg-surface px-1.5 font-mono text-[11px] text-muted"
+                data-keycap
+                >↵</span
+              >
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+
+  <p class="m-0 px-5 py-[18px] text-sm text-muted" role="status" [hidden]="!noResults()">
+    @if (noResults()) {
+      No results. Turn on a search engine in Settings to search the web.
+    }
+  </p>
+
+  <div
+    class="flex shrink-0 flex-wrap gap-x-4 gap-y-1.5 border-t border-line px-5 py-3 font-mono text-xs text-muted"
+    data-testid="search-hints"
+  >
+    <span>↑ ↓ navigate</span><span>↵ open</span><span>esc close</span>
+  </div>
+</dialog>

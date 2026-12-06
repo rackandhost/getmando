@@ -25,7 +25,7 @@ changelog:
         - bug
     - title: Other Changes
       labels:
-        - "*"
+        - '*'
   exclude:
     authors:
       - dependabot

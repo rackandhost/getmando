@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { DEFAULT_THEME, THEME_SETTINGS } from '../themes/theme.registry';
+
 /**
  * Rejects dangerous URL schemes (`javascript:`, `data:`, `vbscript:`, ...) that `z.string().url()`
  * alone accepts. `window.open()` and other imperative navigation calls bypass Angular's template
@@ -45,6 +47,7 @@ export const SelfhostedAppSchema = z.object({
   tags: z.array(z.string()).default([]),
   favorite: z.boolean().default(false),
   healthCheck: z.boolean().default(false),
+  healthCheckUrl: HttpUrlSchema.optional(),
 });
 
 /**
@@ -90,7 +93,8 @@ export const DashboardMetadataSchema = z.object({
  * Settings schema
  */
 export const DashboardSettingsSchema = z.object({
-  theme: z.enum(['light', 'dark', 'auto']).default('dark'),
+  theme: z.enum(THEME_SETTINGS).default(DEFAULT_THEME),
+  layout: z.enum(['horizontal', 'vertical']).default('horizontal'),
   dateFormat: z.string().default('dd-MM-yyyy'),
   datePosition: z.enum(['top', 'bottom']).default('top'),
   showSeconds: z.boolean().default(false),
@@ -202,6 +206,7 @@ export type Category = z.infer<typeof CategorySchema>;
 export type SearchEngine = z.infer<typeof SearchEngineSchema>;
 export type DashboardMetadata = z.infer<typeof DashboardMetadataSchema>;
 export type DashboardSettings = z.infer<typeof DashboardSettingsSchema>;
+export type DashboardLayout = DashboardSettings['layout'];
 export type DashboardConfig = z.infer<typeof DashboardConfigSchema>;
 
 /**
@@ -232,6 +237,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
   bookmarks: [],
   settings: {
     theme: 'dark',
+    layout: 'horizontal',
     dateFormat: 'dd-MM-yyyy',
     datePosition: 'top',
     showSeconds: false,

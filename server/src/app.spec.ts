@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { load } from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,7 +66,9 @@ describe('GET /api/status', () => {
     const app = buildApp({
       configWriteToken: token,
       targetPath,
-      statusPoller: pollerWith(60_000, { app1: { status: 'down', checkedAt: '2026-01-01T00:00:00.000Z' } }),
+      statusPoller: pollerWith(60_000, {
+        app1: { status: 'down', checkedAt: '2026-01-01T00:00:00.000Z' },
+      }),
     });
 
     const response = await app.inject({ method: 'GET', url: '/api/status' });
@@ -161,6 +164,29 @@ describe('POST /api/config — token auth', () => {
   });
 });
 
+describe('GET /api/capabilities', () => {
+  const targetPath = '/unused/dashboard.yaml';
+
+  it('reports that writing is enabled when a token is configured, without exposing the token', async () => {
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({ method: 'GET', url: '/api/capabilities' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ write: true });
+    expect(response.body).not.toContain(token);
+  });
+
+  it('reports that writing is disabled when the token is unset, so the editor can disable Save', async () => {
+    const app = buildApp({ configWriteToken: '', targetPath });
+
+    const response = await app.inject({ method: 'GET', url: '/api/capabilities' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ write: false });
+  });
+});
+
 describe('POST /api/config — schema validation and write', () => {
   let dir: string;
   let targetPath: string;
@@ -192,6 +218,25 @@ describe('POST /api/config — schema validation and write', () => {
       metadata: validConfig.metadata,
       applications: [expect.objectContaining({ id: 'app1', category: 'homelab' })],
     });
+  });
+
+  it('accepts the committed example configuration and writes every field of it', async () => {
+    const exampleText = await readFile(
+      fileURLToPath(new URL('../../config/dashboard.example.yaml', import.meta.url)),
+      'utf8',
+    );
+    const example = load(exampleText) as object;
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: example,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(load(await readFile(targetPath, 'utf8'))).toMatchObject(example);
   });
 
   it('omits a blank background image override instead of writing it verbatim', async () => {
@@ -232,6 +277,83 @@ describe('POST /api/config — schema validation and write', () => {
       settings: { lightBackgroundImage: string };
     };
     expect(written.settings.lightBackgroundImage).toBe('custom-light.jpg');
+  });
+
+  it('writes a vertical layout verbatim', async () => {
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: { ...validConfig, settings: { layout: 'vertical' } },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const written = load(await readFile(targetPath, 'utf8')) as { settings: { layout: string } };
+    expect(written.settings.layout).toBe('vertical');
+  });
+
+  it('writes the horizontal layout when the payload does not name one', async () => {
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: { ...validConfig, settings: {} },
+    });
+
+    const written = load(await readFile(targetPath, 'utf8')) as { settings: { layout: string } };
+    expect(written.settings.layout).toBe('horizontal');
+  });
+
+  it('rejects an unknown layout with its path and writes nothing', async () => {
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: { ...validConfig, settings: { layout: 'sideways' } },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ['settings', 'layout'] })]),
+    );
+    await expect(readFile(targetPath, 'utf8')).rejects.toThrow(/ENOENT/);
+  });
+
+  it.each(['auto', 'light', 'catppuccin-mocha'])('writes the %s theme verbatim', async (theme) => {
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: { ...validConfig, settings: { theme } },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(await readFile(targetPath, 'utf8')).toContain(`theme: ${theme}\n`);
+  });
+
+  it('rejects an unknown theme with its path and writes nothing', async () => {
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: { ...validConfig, settings: { theme: 'neon' } },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ['settings', 'theme'] })]),
+    );
+    await expect(readFile(targetPath, 'utf8')).rejects.toThrow(/ENOENT/);
   });
 
   it('rejects a semantically invalid config (dangling category reference) and writes nothing', async () => {

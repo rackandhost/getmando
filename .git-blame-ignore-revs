@@ -1,0 +1,6 @@
+# Formatting-only commits, skipped by GitHub's blame view and by `git blame` once
+# `git config blame.ignoreRevsFile .git-blame-ignore-revs` is set. Merge the pull request with a merge
+# commit, not a squash or a rebase, or these SHAs stop existing.
+
+# style: format the files outside src that Prettier would change
+d2f0f50be8be9da7ba66a0ae4f095c371123bdc2

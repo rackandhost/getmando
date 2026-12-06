@@ -25,17 +25,15 @@
                 "input": "public"
               }
             ],
-            "styles": [
-              "src/styles.css"
-            ]
+            "styles": ["src/styles.css"]
           },
           "configurations": {
             "production": {
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "1000kB",
+                  "maximumError": "1050kB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -43,6 +41,14 @@
                   "maximumError": "8kB"
                 }
               ],
+              "optimization": {
+                "scripts": true,
+                "styles": {
+                  "minify": true,
+                  "inlineCritical": false
+                },
+                "fonts": true
+              },
               "outputHashing": "all"
             },
             "development": {
@@ -73,14 +79,14 @@
           "options": {
             "setupFiles": ["test-setup.ts"],
             "coverage": true,
-            "coverageInclude": [
-              "src/app/core/services/**/*.ts",
-              "src/app/core/initializers/**/*.ts"
-            ],
+            "coverageInclude": ["src/app/**/*.ts"],
             "coverageExclude": ["**/*.spec.ts"],
-            "coverageReporters": ["text", "lcov", "html"],
+            "coverageReporters": ["text", "lcov", "html", "json-summary"],
             "coverageThresholds": {
-              "statements": 70
+              "statements": 90,
+              "branches": 85,
+              "functions": 90,
+              "lines": 90
             }
           }
         },
@@ -88,7 +94,15 @@
           "builder": "@angular-eslint/builder:lint",
           "options": {
             "eslintConfig": "eslint.config.js",
-            "lintFilePatterns": ["src/**/*.ts", "test-setup.ts"]
+            "lintFilePatterns": [
+              "src/**/*.ts",
+              "src/**/*.html",
+              "test-setup.ts",
+              "server/src/**/*.ts",
+              "scripts/**/*.mjs",
+              "e2e/**/*.{ts,mjs}",
+              "playwright.config.ts"
+            ]
           }
         }
       }

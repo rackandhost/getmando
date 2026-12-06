@@ -186,13 +186,23 @@ process.on('SIGTERM', handleTerminationSignal);
 // same-named cluster behind even with the handler above. Delete it before creating a new one so a
 // stale leftover never blocks a fresh run.
 function deleteStaleClusterIfPresent(runtimeEnv) {
-  const existing = spawnSync(KIND, ['get', 'clusters'], spawnOptions({ env: runtimeEnv, stdio: 'pipe' }));
+  const existing = spawnSync(
+    KIND,
+    ['get', 'clusters'],
+    spawnOptions({ env: runtimeEnv, stdio: 'pipe' }),
+  );
   const names = (existing.stdout ?? '').split('\n').map((name) => name.trim());
   if (!names.includes(CLUSTER_NAME)) {
     return;
   }
-  console.log(`  found a stale "${CLUSTER_NAME}" cluster from a prior interrupted run, deleting it first...`);
-  spawnSync(KIND, ['delete', 'cluster', '--name', CLUSTER_NAME], spawnOptions({ env: runtimeEnv, stdio: 'inherit' }));
+  console.log(
+    `  found a stale "${CLUSTER_NAME}" cluster from a prior interrupted run, deleting it first...`,
+  );
+  spawnSync(
+    KIND,
+    ['delete', 'cluster', '--name', CLUSTER_NAME],
+    spawnOptions({ env: runtimeEnv, stdio: 'inherit' }),
+  );
 }
 
 function assert(condition, message) {
@@ -279,7 +289,14 @@ async function runStageB() {
     console.log('  waiting for rollout...');
     mustRun(
       KUBECTL,
-      ['rollout', 'status', `deployment/${DEPLOYMENT}`, '-n', NAMESPACE, `--timeout=${ROLLOUT_TIMEOUT}`],
+      [
+        'rollout',
+        'status',
+        `deployment/${DEPLOYMENT}`,
+        '-n',
+        NAMESPACE,
+        `--timeout=${ROLLOUT_TIMEOUT}`,
+      ],
       { env: runtimeEnv, stdio: 'inherit' },
     );
 
@@ -327,7 +344,14 @@ async function runStageB() {
     });
     mustRun(
       KUBECTL,
-      ['rollout', 'status', `deployment/${DEPLOYMENT}`, '-n', NAMESPACE, `--timeout=${ROLLOUT_TIMEOUT}`],
+      [
+        'rollout',
+        'status',
+        `deployment/${DEPLOYMENT}`,
+        '-n',
+        NAMESPACE,
+        `--timeout=${ROLLOUT_TIMEOUT}`,
+      ],
       { env: runtimeEnv, stdio: 'inherit' },
     );
     await startPortForward(runtimeEnv);
@@ -337,25 +361,37 @@ async function runStageB() {
     assert(write.status === 200, `POST /api/config returned ${write.status}, expected 200`);
 
     const configAfterSave = await getJsonOrText('/config/dashboard.yaml');
-    assert(configAfterSave.status === 200, `GET /config/dashboard.yaml returned ${configAfterSave.status}, expected 200`);
+    assert(
+      configAfterSave.status === 200,
+      `GET /config/dashboard.yaml returned ${configAfterSave.status}, expected 200`,
+    );
     assert(configAfterSave.body.includes('Smoke Test'), 'saved configuration was not served back');
 
     console.log('  deleting the pod to verify PVC persistence...');
+    mustRun(KUBECTL, ['delete', 'pod', '-n', NAMESPACE, '-l', POD_LABEL_SELECTOR, '--wait=true'], {
+      env: runtimeEnv,
+      stdio: 'inherit',
+    });
     mustRun(
       KUBECTL,
-      ['delete', 'pod', '-n', NAMESPACE, '-l', POD_LABEL_SELECTOR, '--wait=true'],
-      { env: runtimeEnv, stdio: 'inherit' },
-    );
-    mustRun(
-      KUBECTL,
-      ['rollout', 'status', `deployment/${DEPLOYMENT}`, '-n', NAMESPACE, `--timeout=${ROLLOUT_TIMEOUT}`],
+      [
+        'rollout',
+        'status',
+        `deployment/${DEPLOYMENT}`,
+        '-n',
+        NAMESPACE,
+        `--timeout=${ROLLOUT_TIMEOUT}`,
+      ],
       { env: runtimeEnv, stdio: 'inherit' },
     );
     await startPortForward(runtimeEnv);
     await waitForHttp('/health');
 
     const configAfterReschedule = await getJsonOrText('/config/dashboard.yaml');
-    assert(configAfterReschedule.status === 200, `GET /config/dashboard.yaml after reschedule returned ${configAfterReschedule.status}`);
+    assert(
+      configAfterReschedule.status === 200,
+      `GET /config/dashboard.yaml after reschedule returned ${configAfterReschedule.status}`,
+    );
     assert(
       configAfterReschedule.body.includes('Smoke Test'),
       'saved configuration did not survive pod rescheduling (PVC persistence)',

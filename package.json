@@ -1,6 +1,6 @@
 {
   "name": "getmando",
-  "version": "2.1.1",
+  "version": "3.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -8,15 +8,22 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint",
-    "format": "prettier --write \"src/**/*.{ts,html,scss}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss}\"",
+    "format": "prettier --write \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" \"e2e/**/*.{ts,mjs}\" playwright.config.ts e2e/tsconfig.json angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" \"e2e/**/*.{ts,mjs}\" playwright.config.ts e2e/tsconfig.json angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
     "prepare": "husky",
     "pretest": "npm run test:focused-tests",
     "test": "ng test",
     "test:coverage": "ng test --coverage --watch=false",
     "check:focused-tests": "node scripts/check-focused-tests.mjs",
-    "test:focused-tests": "vitest run scripts/check-focused-tests.test.mjs",
-    "verify:k8s": "node scripts/verify-k8s.mjs"
+    "test:focused-tests": "vitest run scripts/check-focused-tests.test.mjs scripts/ci-report.test.mjs",
+    "screenshots": "node scripts/capture-readme-screenshots.mjs",
+    "verify:k8s": "node scripts/verify-k8s.mjs",
+    "verify:gitleaks": "node scripts/verify-gitleaks.mjs",
+    "test:e2e": "npm run build -- --configuration production && playwright test --grep-invert @visual",
+    "test:e2e:visual": "npm run build -- --configuration production && playwright test --grep @visual",
+    "test:e2e:update:docker": "scripts/visual-baselines.sh",
+    "test:e2e:update": "npm run build -- --configuration production && playwright test --grep @visual --update-snapshots",
+    "lighthouse": "npm run build -- --configuration production && lhci autorun --config=lighthouserc.desktop.json && lhci autorun --config=lighthouserc.mobile.json"
   },
   "prettier": {
     "printWidth": 100,
@@ -35,8 +42,27 @@
       "eslint --fix",
       "prettier --write"
     ],
-    "src/**/*.{html,scss}": "prettier --write",
-    "test-setup.ts": "eslint --fix"
+    "src/**/*.html": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "src/**/*.{scss,css}": "prettier --write",
+    "server/src/**/*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "scripts/**/*.mjs": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "{e2e/**/*.{ts,mjs},playwright.config.ts}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "test-setup.ts": "eslint --fix",
+    "{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts,e2e/tsconfig.json}": "prettier --write",
+    "{config,deploy}/**/*.yaml": "prettier --write",
+    "{.github,.forgejo}/**/*.yml": "prettier --write"
   },
   "private": true,
   "packageManager": "npm@11.6.2",
@@ -47,20 +73,25 @@
     "@angular/forms": "^21.2.25",
     "@angular/platform-browser": "^21.2.25",
     "@angular/router": "^21.2.25",
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource/ibm-plex-mono": "^5.3.0",
     "@ng-icons/core": "^33.1.0",
     "@ng-icons/heroicons": "^33.1.0",
     "@ng-icons/simple-icons": "^33.1.0",
     "js-yaml": "^4.3.2",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@angular-eslint/builder": "^21.4.0",
     "@angular/build": "^21.2.23",
     "@angular/cli": "^21.2.23",
     "@angular/compiler-cli": "^21.2.25",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^9.39.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "^4.1.12",
     "@testing-library/angular": "^19.1.0",
     "@testing-library/dom": "^10.4.1",
@@ -72,6 +103,7 @@
     "angular-eslint": "^21.4.0",
     "axe-core": "^4.11.0",
     "eslint": "^9.39.1",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^27.1.0",
     "lint-staged": "^16.2.6",

@@ -5,6 +5,7 @@ import {
   Category,
   DashboardConfig,
   DashboardConfigSchema,
+  DashboardSettingsSchema,
   DEFAULT_DASHBOARD_CONFIG,
   DashboardMetadata,
   DashboardSettings,
@@ -26,6 +27,7 @@ export interface ConfiguratorDraft {
 const COMBINING_MARKS_PATTERN = /[\u0300-\u036f]/g;
 const UNSUPPORTED_ID_CHARACTERS_PATTERN = /[^a-z0-9\s-]/g;
 const ID_SEPARATORS_PATTERN = /[\s-]+/g;
+const ITEMS_PER_ROW_SCHEMA = DashboardSettingsSchema.shape.itemsPerRow;
 
 export function normalizeNameToId(name: string): string {
   return name
@@ -99,6 +101,9 @@ function toParseErrors(
   }));
 }
 
+/** Where the current draft came from, once the user has chosen. */
+export type StartingPoint = 'empty' | 'mounted' | 'import';
+
 /** Holds the browser-only configuration draft until it passes the shared schema boundary. */
 @Injectable()
 export class ConfiguratorStore {
@@ -107,30 +112,46 @@ export class ConfiguratorStore {
   private readonly notifications = inject(NotificationService);
   private readonly draftState = signal<ConfiguratorDraft>(createEmptyDraft());
   private readonly dirtyState = signal(false);
+  private readonly sourceState = signal<StartingPoint | null>(null);
   private readonly validationErrorState = signal<readonly ParseError[]>([]);
 
   readonly draft = this.draftState.asReadonly();
   readonly isDirty = this.dirtyState.asReadonly();
+  readonly source = this.sourceState.asReadonly();
   readonly validationErrors = this.validationErrorState.asReadonly();
   readonly canLoadMountedConfig = computed(
     () => this.yamlLoader.mountedConfigResult()?.status === 'valid',
   );
 
+  constructor() {
+    // Entering the configurator starts from the mounted YAML when there is a valid one; otherwise
+    // the draft stays unchosen and the user picks a starting point, as before.
+    this.applyMountedConfig();
+  }
+
   startEmpty(): void {
     this.draftState.set(createEmptyDraft());
     this.validationErrorState.set([]);
     this.dirtyState.set(false);
+    this.sourceState.set('empty');
     this.notifications.success('Started a new empty configuration draft.');
   }
 
   loadMountedConfig(): void {
+    if (this.applyMountedConfig()) {
+      this.notifications.success('Loaded the mounted dashboard YAML.');
+    }
+  }
+
+  private applyMountedConfig(): boolean {
     const mountedConfig = this.yamlLoader.mountedConfigResult();
-    if (mountedConfig?.status !== 'valid') return;
+    if (mountedConfig?.status !== 'valid') return false;
 
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(mountedConfig.config)));
     this.validationErrorState.set([]);
     this.dirtyState.set(false);
-    this.notifications.success('Loaded the mounted dashboard YAML.');
+    this.sourceState.set('mounted');
+    return true;
   }
 
   importLocalYaml(content: string): void {
@@ -144,6 +165,7 @@ export class ConfiguratorStore {
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(result.config)));
     this.validationErrorState.set([]);
     this.dirtyState.set(true);
+    this.sourceState.set('import');
     this.notifications.success('Imported the local YAML file into the draft.');
   }
 
@@ -157,8 +179,31 @@ export class ConfiguratorStore {
     this.updateDraft((draft) => ({ ...draft, metadata: { ...draft.metadata, ...metadata } }));
   }
 
+  /**
+   * Items per row is only used by the horizontal layout, and its field is disabled with the vertical one,
+   * so a value that is not valid cannot be corrected there: choosing the vertical layout replaces it with
+   * the default, which the draft then keeps and exports.
+   */
   updateSettings(settings: Partial<DashboardSettings>): void {
-    this.updateDraft((draft) => ({ ...draft, settings: { ...draft.settings, ...settings } }));
+    const next = { ...this.draftState().settings, ...settings };
+    const useDefault =
+      next.layout === 'vertical' && !ITEMS_PER_ROW_SCHEMA.safeParse(next.itemsPerRow).success;
+    const defaultItemsPerRow = DEFAULT_DASHBOARD_CONFIG.settings.itemsPerRow;
+
+    this.updateDraft((draft) => ({
+      ...draft,
+      settings: {
+        ...draft.settings,
+        ...settings,
+        ...(useDefault ? { itemsPerRow: defaultItemsPerRow } : {}),
+      },
+    }));
+
+    if (useDefault) {
+      this.notifications.info(
+        `Items per row was not valid, so ${defaultItemsPerRow} is used with the vertical layout.`,
+      );
+    }
   }
 
   addCategory(): void {

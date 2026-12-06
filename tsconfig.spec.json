@@ -4,15 +4,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "./out-tsc/spec",
-    "types": [
-      "node",
-      "vitest/globals",
-      "@testing-library/jest-dom"
-    ]
+    "types": ["node", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": [
-    "test-setup.ts",
-    "src/**/*.d.ts",
-    "src/**/*.spec.ts"
-  ]
+  "include": ["test-setup.ts", "src/**/*.d.ts", "src/**/*.spec.ts"]
 }
