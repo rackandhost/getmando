@@ -159,6 +159,14 @@ describe('repository tooling setup', () => {
     );
   });
 
+  // AGENTS.md is loaded into every agent session: past this size it crowds out the task. Move detail
+  // to ARCHITECTURE.md and link to it instead of raising the number.
+  it('keeps AGENTS.md within its line budget', async () => {
+    const agents = await readRepositoryFile('AGENTS.md');
+
+    expect(agents.trimEnd().split('\n').length).toBeLessThanOrEqual(330);
+  });
+
   it('creates a husky pre-commit hook that runs lint-staged', async () => {
     const preCommitHook = await readRepositoryFile('.husky/pre-commit');
 
