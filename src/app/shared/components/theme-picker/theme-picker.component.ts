@@ -92,11 +92,6 @@ export class ThemePickerComponent {
     return `theme-picker-${this.id}-${id}${part ? `-${part}` : ''}`;
   }
 
-  protected describedBy(id: ThemeId): string {
-    const description = this.optionId(id, 'description');
-    return id === this.committed() ? `${description} ${this.optionId(id, 'active')}` : description;
-  }
-
   protected show(): void {
     this.query.set('');
     this.highlight.set(this.committed());

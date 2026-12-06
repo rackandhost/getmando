@@ -8,16 +8,21 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint",
-    "format": "prettier --write \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
+    "format": "prettier --write \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" \"e2e/**/*.{ts,mjs}\" playwright.config.ts e2e/tsconfig.json angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss,css}\" \"server/src/**/*.ts\" server/vitest.config.ts server/tsconfig.json \"scripts/**/*.mjs\" \"e2e/**/*.{ts,mjs}\" playwright.config.ts e2e/tsconfig.json angular.json \"tsconfig*.json\" proxy.conf.json .postcssrc.json \"config/*.yaml\" \"deploy/**/*.yaml\" \".github/**/*.yml\" \".forgejo/**/*.yml\"",
     "prepare": "husky",
     "pretest": "npm run test:focused-tests",
     "test": "ng test",
     "test:coverage": "ng test --coverage --watch=false",
     "check:focused-tests": "node scripts/check-focused-tests.mjs",
-    "test:focused-tests": "vitest run scripts/check-focused-tests.test.mjs",
+    "test:focused-tests": "vitest run scripts/check-focused-tests.test.mjs scripts/ci-report.test.mjs",
     "verify:k8s": "node scripts/verify-k8s.mjs",
-    "verify:gitleaks": "node scripts/verify-gitleaks.mjs"
+    "verify:gitleaks": "node scripts/verify-gitleaks.mjs",
+    "test:e2e": "npm run build -- --configuration production && playwright test --grep-invert @visual",
+    "test:e2e:visual": "npm run build -- --configuration production && playwright test --grep @visual",
+    "test:e2e:update:docker": "scripts/visual-baselines.sh",
+    "test:e2e:update": "npm run build -- --configuration production && playwright test --grep @visual --update-snapshots",
+    "lighthouse": "npm run build -- --configuration production && lhci autorun --config=lighthouserc.desktop.json && lhci autorun --config=lighthouserc.mobile.json"
   },
   "prettier": {
     "printWidth": 100,
@@ -49,8 +54,12 @@
       "eslint --fix",
       "prettier --write"
     ],
+    "{e2e/**/*.{ts,mjs},playwright.config.ts}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
     "test-setup.ts": "eslint --fix",
-    "{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts}": "prettier --write",
+    "{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts,e2e/tsconfig.json}": "prettier --write",
     "{config,deploy}/**/*.yaml": "prettier --write",
     "{.github,.forgejo}/**/*.yml": "prettier --write"
   },
@@ -78,7 +87,10 @@
     "@angular/build": "^21.2.23",
     "@angular/cli": "^21.2.23",
     "@angular/compiler-cli": "^21.2.25",
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "^9.39.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.65.2",
     "@tailwindcss/postcss": "^4.1.12",
     "@testing-library/angular": "^19.1.0",
     "@testing-library/dom": "^10.4.1",

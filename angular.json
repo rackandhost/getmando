@@ -81,7 +81,7 @@
             "coverage": true,
             "coverageInclude": ["src/app/**/*.ts"],
             "coverageExclude": ["**/*.spec.ts"],
-            "coverageReporters": ["text", "lcov", "html"],
+            "coverageReporters": ["text", "lcov", "html", "json-summary"],
             "coverageThresholds": {
               "statements": 90,
               "branches": 85,
@@ -99,7 +99,9 @@
               "src/**/*.html",
               "test-setup.ts",
               "server/src/**/*.ts",
-              "scripts/**/*.mjs"
+              "scripts/**/*.mjs",
+              "e2e/**/*.{ts,mjs}",
+              "playwright.config.ts"
             ]
           }
         }

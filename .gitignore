@@ -40,7 +40,6 @@ yarn-error.log
 /libpeerconnection.log
 testem.log
 /typings
-__screenshots__/
 
 # System files
 .DS_Store
@@ -59,3 +58,6 @@ public/config
 documentation
 .vscode
 .serena
+/playwright-report
+/test-results
+/.lighthouseci

@@ -42,6 +42,11 @@ All commands run from the repository root (the folder holding `package.json`).
   `dev-token`)
 - **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the thresholds)
 - **Run one spec file:** `npm test -- --watch=false --coverage=false --include src/app/path/to/file.spec.ts`
+- **Browser tests:** `npm run test:e2e` (builds, then Playwright; set `PLAYWRIGHT_CHROMIUM_PATH` to a
+  local Chromium). The `@visual` screenshots match only CI's image, so compare and regenerate them
+  with `npm run test:e2e:update:docker` (`-- --check` compares), never with a local browser.
+- **Lighthouse:** `npm run lighthouse` (set `CHROME_PATH`); thresholds in `lighthouserc.*.json`:
+  raise them when scores rise, never lower them to pass.
 - **Coverage:** `npm run test:coverage`
 - **Lint:** `npm run lint` (TypeScript, Angular templates, the sidecar and `scripts/`)
 - **Check formatting:** `npm run format:check` (fix with `npm run format`); Markdown is not covered
@@ -50,42 +55,39 @@ All commands run from the repository root (the folder holding `package.json`).
 - **Sidecar typecheck:** `npm --prefix server run typecheck`
 - **Sidecar tests:** `npm --prefix server test` (CI runs `npm --prefix server run test:coverage`)
 - **Validate Kubernetes manifests:** `npm run verify:k8s` (after touching `deploy/kubernetes/`)
-- **Secret and private-address scan:** CI runs `gitleaks`; `npm run verify:gitleaks` checks
-  `.gitleaks.toml`. Install gitleaks to get the scan in the pre-commit hook. Use the RFC 5737 range
-  (`192.0.2.x`) for example addresses.
+- **Secrets:** CI runs `gitleaks` (`npm run verify:gitleaks` checks `.gitleaks.toml`; install gitleaks
+  to get the scan in the pre-commit hook). Use the RFC 5737 range (`192.0.2.x`) for example addresses.
 
 Pick the narrowest check that covers the change. Before a pull request, the CI bar is:
 `check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, the gitleaks
-scan, the container build and start, and — for sidecar changes — `typecheck` and `test` in `server/`.
+scan, the container build and start, the `browser` job (accessibility matrix, keyboard and dock
+behaviour, the six screenshots, Lighthouse), and — for sidecar changes — `typecheck` and `test` in `server/`.
 
 ## Repository Structure
 
 Single-repo, two npm packages (app at the root, sidecar in `server/`). Key paths:
 
-- `src/app/` — the Angular application
-  - `core/` — Zod schemas and defaults (`models/`), startup (`initializers/`), config, state and
-    domain services (`services/`), `errors/`, `scroll/`, `search/`, `themes/` (the only theme list)
-  - `features/configurator/` — browser YAML editor, a lazy route
-  - `shared/components/`, `shared/directives/` — reusable presentation components and directives
-  - `views/dashboard/` — route component; `horizontal/` and `vertical/` page compositions
+- `src/app/` — the Angular application: `core/` (Zod schemas in `models/`, startup, services;
+  `themes/` is the only theme list), `features/configurator/` (lazy route), `shared/` (components,
+  directives), `views/dashboard/` (route; `horizontal/` and `vertical/` compositions)
 - `src/styles/` — design tokens, one stylesheet per theme, glass surface recipes, self-hosted fonts
 - `src/testing/` — shared test helpers (axe, contrast, scroll simulation) and tooling tests
+- `e2e/` — Playwright browser tests and the `@visual` baselines (`__screenshots__/`)
 - `public/` — static output copied as-is (`config/`, `img/`); never import runtime config from it
 - `server/` — Fastify sidecar: authenticated `POST /api/config`, public `GET /api/status` and
   `GET /api/capabilities`
 - `deploy/kubernetes/` — Kustomize base; the image digest is pinned by CI, not by hand
 - `Dockerfile`, `nginx.conf`, `entrypoint.sh`, `.github/workflows/`, `.forgejo/workflows/` — build and delivery
-- `scripts/` — dev and tooling scripts (`dev.sh`, `check-focused-tests.mjs`, `verify-k8s.mjs`)
+- `scripts/` — dev and CI tooling (`dev.sh`, `check-focused-tests.mjs`, `verify-k8s.mjs`, `ci-report.mjs`, `visual-baselines.sh`)
 
 [ARCHITECTURE.md](ARCHITECTURE.md) is the source of truth for ownership, flows and the **Change Map**
 (which files to start from and what to verify for each kind of change). Read the relevant section
 before a non-trivial change and update it in the same work unit when ownership or a flow changes.
 
-Specifications live in a **separate repository**,
-[getmando-specs](https://github.com/rackandhost/getmando-specs) (`openspec/specs/` = shipped
-behaviour, `openspec/changes/` = active proposals), normally opened as `specs/` in the
-`getmando.code-workspace` multi-root workspace. For any non-trivial change, read the applicable
-capability spec first. Spec updates go to that repository, never into this one.
+Specifications live in the **separate** [getmando-specs](https://github.com/rackandhost/getmando-specs)
+repository (`openspec/specs/` = shipped behaviour, `openspec/changes/` = active proposals; usually
+`specs/` in `getmando.code-workspace`). Read the applicable spec before a non-trivial change; spec
+updates go there, never into this one.
 
 ## Architecture Boundaries
 
@@ -156,7 +158,9 @@ When reviewing code, writing security documentation, or doing security research,
 - Must NOT set `standalone: true` inside Angular decorators. It's the default in Angular v20+.
 - Use signals for state management
 - Implement lazy loading for feature routes
-- Do NOT use the `@HostBinding` and `@HostListener` decorators. Put host bindings inside the `host` object of the `@Component` or `@Directive` decorator instead
+- ESLint fails on `NgClass`/`NgStyle` (use `class`/`style` bindings), `@HostBinding`/`@HostListener`
+  (use the `host` object of the decorator), `*ngIf`/`*ngFor`/`*ngSwitch` (use `@if`/`@for`/`@switch`),
+  `BehaviorSubject`, signal `.mutate()` (use `update`/`set`) and raw `console` in `src/`.
 - Use `NgOptimizedImage` for all static images.
   - `NgOptimizedImage` does not work for inline base64 images.
 - Component selectors use the `app` prefix (`app-` kebab-case elements, `app` camelCase attributes); ESLint enforces it.
@@ -166,9 +170,10 @@ When reviewing code, writing security documentation, or doing security research,
 - It MUST pass all AXE checks.
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 - Use semantic HTML first; preserve visible focus, keyboard operation and accessible names.
-- jsdom cannot evaluate `color-contrast`, so the shared axe helper disables it. A passing axe test is
-  not proof of WCAG compliance: verify contrast in a real browser in every registered theme when you
-  touch colours, surfaces or tokens.
+- jsdom cannot evaluate `color-contrast`; `e2e/a11y.spec.ts` checks it in Chromium for every layout,
+  theme and width over a solid backdrop (text over a real image is not covered). A passing axe test is
+  not proof of WCAG compliance: look in a real browser when you change colours, surfaces or tokens,
+  and name controls from their visible text.
 
 ### Components
 
@@ -178,8 +183,6 @@ When reviewing code, writing security documentation, or doing security research,
 - Set `changeDetection: ChangeDetectionStrategy.OnPush` in `@Component` decorator
 - Prefer inline templates for small components
 - Prefer Reactive forms instead of Template-driven ones
-- Do NOT use `ngClass`, use `class` bindings instead
-- Do NOT use `ngStyle`, use `style` bindings instead
 - When using external templates/styles, use paths relative to the component TS file.
 - Take surfaces from a recipe class in `surfaces.css` and colours from design tokens; do not
   hard-code either in a template.
@@ -191,16 +194,13 @@ When reviewing code, writing security documentation, or doing security research,
 - Use signals for component-local state, derived state, and synchronous application or UI state
 - Use `computed()` for derived state
 - Keep state transformations pure and predictable
-- Do NOT use `mutate` on signals, use `update` or `set` instead
 - Use RxJS for genuinely asynchronous streams such as HTTP, browser events, debouncing, or multi-source async orchestration
-- Do not use `BehaviorSubject` as a general-purpose state container; expose readonly signals and update state through service methods
 - Use `toSignal()` only at a component or service boundary that consumes a genuine RxJS stream
 - Expose state as readonly public signals over writable private signals.
 
 ## Templates
 
 - Keep templates simple and avoid complex logic
-- Use native control flow (`@if`, `@for`, `@switch`) instead of `*ngIf`, `*ngFor`, `*ngSwitch`
 - Use the async pipe to handle observables
 - Do not assume globals like (`new Date()`) are available.
 - Do not write arrow functions in templates (they are not supported).
@@ -217,10 +217,8 @@ When reviewing code, writing security documentation, or doing security research,
 - Send diagnostics through `LoggerService`; show concise, user-safe copy through `NotificationService`.
 - Retry only transient operations. The final fallback owns one notification, and producers must not duplicate it.
 - Treat the global error handler as a last resort for uncaught errors, not a replacement for local recovery.
-- Do not use raw `console` calls except for the documented last-resort fallback in the global error handler.
-  ESLint enforces this in `src/` (`LoggerService` and `main.ts` are the other exceptions) and also
-  rejects `NgClass`/`NgStyle`, `BehaviorSubject`, `.mutate()` and the host decorators; the limits of
-  those rules are in [ARCHITECTURE.md](ARCHITECTURE.md).
+- Do not use raw `console` calls except for the documented last-resort fallback in the global error
+  handler (`LoggerService` and `main.ts` are the other exceptions ESLint allows in `src/`).
 - In `server/`, return the documented status for each failure (`401` bad token, `400` schema
   rejection in the browser's `ParseError` shape, `413` oversized body) and never leak stack traces,
   file paths or the token in a response.
@@ -228,11 +226,9 @@ When reviewing code, writing security documentation, or doing security research,
 ## Coding Standards
 
 - **Format and lint what you touch.** Run `npx prettier --write <file>` and `npx eslint --fix <file>`
-  on each file you create or modify. Prettier is `printWidth: 100`, single quotes; `.editorconfig`
-  sets 2-space indent and a final newline. The pre-commit hook (`lint-staged`) enforces the same.
-  Formatting-only commits go in `.git-blame-ignore-revs` (`git config blame.ignoreRevsFile
-  .git-blame-ignore-revs` makes `git blame` skip them); merge pull requests with a merge commit,
-  not a squash, so those SHAs survive.
+  on each file you create or modify (Prettier: `printWidth: 100`, single quotes; `.editorconfig`;
+  `lint-staged` enforces the same). Formatting-only commits go in `.git-blame-ignore-revs`; merge
+  pull requests with a merge commit, not a squash, so those SHAs survive.
 - **Comment only when context is not readily apparent from the code.**
   Generic explanations do not qualify: `// Log for debugging` above a log call,
   `// Validate for safety`, `// Retry for reliability`. Useful comments record a specific constraint,
@@ -250,6 +246,10 @@ When reviewing code, writing security documentation, or doing security research,
   `coverage/`, and the image digest in `deploy/kubernetes/` (pinned by CI).
 - Third-party GitHub Actions are pinned by commit SHA with the version in a trailing comment;
   Dependabot (`.github/dependabot.yml`) raises the updates.
+  A Playwright bump must update the `image:` tag of the `browser` job in `test.yml` and the
+  screenshot baselines in the same PR (a unit spec fails until the tag matches).
+- `scripts/ci-report.mjs` builds the pull request comment from artifacts that code of the pull
+  request wrote: keep it validating everything it reads. See ARCHITECTURE.md.
 - No new dependencies without need: the app is intentionally small (the initial bundle has a warning
   and an error budget in `angular.json`). Ask first (see Boundaries).
 
@@ -263,6 +263,9 @@ When reviewing code, writing security documentation, or doing security research,
 - Use Vitest (`describe`/`it`/`vi`) and `@testing-library/angular` with `@testing-library/user-event`;
   query by role and accessible name, not by CSS class or component internals.
 - Component specs of a covered state run the shared axe helper in `src/testing/a11y.ts`.
+- Browser tests live in `e2e/` (Playwright, Chromium, production build). They use the `dashboard`
+  fixture, a fixed clock and reduced motion, fail on requests to another origin, and never use fixed
+  waits.
 - Use fake timers or an injectable clock for time-dependent tests (retry delays, toast dismissal,
   polling). Never rely on real waits.
 - Specs sit beside their source as `*.spec.ts`; the sidecar's live in `server/src/*.spec.ts`.
@@ -279,7 +282,7 @@ Use the Change Map in [ARCHITECTURE.md](ARCHITECTURE.md#change-map) for the full
 | Change                       | Run                                                                                 |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | App logic, services          | the affected specs, then `npm run lint` and `npm run format:check`                  |
-| Templates, styles, tokens    | affected specs, `npm run build -- --configuration production`, a real-browser check |
+| Templates, styles, tokens    | affected specs, the production build, `npm run test:e2e`; look in a real browser for a new design |
 | Config schema                | parser, loader and sidecar specs; keep the example YAML and README aligned          |
 | `server/`                    | `npm --prefix server run typecheck` and `npm --prefix server test`                  |
 | Dockerfile, nginx, `deploy/` | `npm run verify:k8s` for manifests; CI builds and starts the image on every PR     |

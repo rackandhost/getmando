@@ -27,8 +27,6 @@
     >
       <div class="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-3">
         <button
-          aria-describedby="start-empty-caption"
-          aria-labelledby="start-empty-title"
           class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-line-strong bg-surface-2 p-[18px] text-left text-text transition-colors duration-200 aria-[pressed=true]:border-accent aria-[pressed=true]:bg-accent/10"
           type="button"
           [attr.aria-pressed]="startingPoint() === 'empty'"
@@ -41,8 +39,6 @@
 
         @if (canLoadMountedConfig()) {
           <button
-            aria-describedby="start-mounted-caption"
-            aria-labelledby="start-mounted-title"
             class="flex min-h-28 flex-col items-start gap-2 rounded-xl border border-line-strong bg-surface-2 p-[18px] text-left text-text transition-colors duration-200 aria-[pressed=true]:border-accent aria-[pressed=true]:bg-accent/10"
             type="button"
             [attr.aria-pressed]="startingPoint() === 'mounted'"

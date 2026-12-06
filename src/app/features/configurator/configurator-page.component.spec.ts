@@ -216,8 +216,8 @@ describe('ConfiguratorPageComponent', () => {
       providers: defaultProviders(),
     });
 
-    expect(screen.queryByRole('button', { name: 'Load mounted YAML' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Start empty' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Load mounted YAML/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Start empty/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Import local YAML')).toBeInTheDocument();
   });
 
@@ -228,8 +228,8 @@ describe('ConfiguratorPageComponent', () => {
       providers: defaultProviders(),
     });
 
-    await user.click(screen.getByRole('button', { name: 'Start empty' }));
-    await user.click(screen.getByRole('button', { name: 'Load mounted YAML' }));
+    await user.click(screen.getByRole('button', { name: /^Start empty/ }));
+    await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
     await user.upload(
       screen.getByLabelText('Import local YAML'),
       new File(['metadata:\n  title: Imported\n'], 'dashboard.yaml', { type: 'text/yaml' }),
@@ -747,7 +747,7 @@ describe('ConfiguratorPageComponent', () => {
       expect(screen.getByRole('link', { name })).toHaveFocus();
     }
     await user.tab();
-    expect(screen.getByRole('button', { name: 'Start empty' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: /^Start empty/ })).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('Import local YAML')).toHaveFocus();
 
@@ -1425,28 +1425,28 @@ describe('ConfiguratorPageComponent', () => {
     const startSection = () => document.getElementById('section-start') as HTMLElement;
     const renderPage = () => render(ConfiguratorPageComponent, { providers: defaultProviders() });
 
-    it('offers the mounted YAML with its path as the caption, only when it is valid', async () => {
+    it('offers the mounted YAML named after its title and its path caption, only when it is valid', async () => {
       store.canLoadMountedConfig.mockReturnValue(true);
       await renderPage();
 
-      const card = screen.getByRole('button', { name: 'Load mounted YAML' });
+      const card = screen.getByRole('button', { name: /^Load mounted YAML/ });
 
-      expect(card).toHaveAccessibleDescription('/config/dashboard.yaml');
+      expect(card).toHaveAccessibleName(/^Load mounted YAML\s*\/config\/dashboard\.yaml$/);
     });
 
     it('keeps Start empty and Import local YAML when there is no valid mounted YAML', async () => {
       await renderPage();
 
-      expect(screen.queryByRole('button', { name: 'Load mounted YAML' })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Start empty' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Load mounted YAML/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Start empty/ })).toBeInTheDocument();
       expect(screen.getByLabelText('Import local YAML')).toBeInTheDocument();
     });
 
     it('exposes the chosen starting point with aria-pressed', async () => {
       store.canLoadMountedConfig.mockReturnValue(true);
       await renderPage();
-      const empty = screen.getByRole('button', { name: 'Start empty' });
-      const mounted = screen.getByRole('button', { name: 'Load mounted YAML' });
+      const empty = screen.getByRole('button', { name: /^Start empty/ });
+      const mounted = screen.getByRole('button', { name: /^Load mounted YAML/ });
 
       expect(empty).toHaveAttribute('aria-pressed', 'false');
       expect(mounted).toHaveAttribute('aria-pressed', 'false');
@@ -1478,7 +1478,7 @@ describe('ConfiguratorPageComponent', () => {
       await renderPage();
 
       const panel = within(startSection()).getByRole('alert');
-      const cards = within(startSection()).getByRole('button', { name: 'Start empty' });
+      const cards = within(startSection()).getByRole('button', { name: /^Start empty/ });
 
       expect(
         within(panel).getByRole('heading', { name: 'Fix the following errors' }),
@@ -1634,7 +1634,7 @@ describe('ConfiguratorPageComponent', () => {
         ],
       });
 
-      await user.click(screen.getByRole('button', { name: 'Load mounted YAML' }));
+      await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
       expect(screen.getByRole('switch', { name: 'Show seconds' })).toHaveAttribute(
         'aria-checked',
         'false',
@@ -1762,7 +1762,7 @@ describe('ConfiguratorPageComponent', () => {
         ],
       });
 
-      await user.click(screen.getByRole('button', { name: 'Load mounted YAML' }));
+      await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
       await openLayoutPanel(user);
       expect(screen.getByRole('radio', { name: 'Horizontal bar' })).toBeChecked();
       await user.click(screen.getByRole('radio', { name: 'Vertical bar' }));
@@ -1816,7 +1816,7 @@ describe('ConfiguratorPageComponent', () => {
           ConfigExportService,
         ],
       });
-      await user.click(screen.getByRole('button', { name: 'Load mounted YAML' }));
+      await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
       return { user, writeText, themeService };
     };
 
@@ -2119,7 +2119,7 @@ describe('ConfiguratorPageComponent', () => {
       expect(root).toHaveAttribute('data-theme', 'dark');
 
       await user.click(screen.getByRole('button', { name: 'Change theme, current: Dark' }));
-      await user.click(screen.getByRole('option', { name: 'Catppuccin Mocha' }));
+      await user.click(screen.getByRole('option', { name: /^Catppuccin Mocha/ }));
 
       expect(root).toHaveAttribute('data-theme', 'catppuccin-mocha');
       expect(localStorage.getItem('dashboard-theme')).toBe('catppuccin-mocha');

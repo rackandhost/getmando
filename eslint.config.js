@@ -19,7 +19,7 @@ const bannedImports = [
 
 module.exports = tseslint.config(
   {
-    ignores: ['dist/**', 'server/dist/**'],
+    ignores: ['dist/**', 'server/dist/**', 'playwright-report/**', 'test-results/**'],
   },
   {
     files: ['src/**/*.ts', 'test-setup.ts'],
@@ -132,9 +132,16 @@ module.exports = tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs'],
+    files: ['scripts/**/*.mjs', 'e2e/**/*.mjs'],
     extends: [eslint.configs.recommended],
     languageOptions: { globals: globals.node },
+  },
+  {
+    // Browser tests run in Node (Playwright); they never import the app, so the app's boundaries,
+    // Angular rules and bans do not apply. `no-console` is not enabled outside `src/`.
+    files: ['e2e/**/*.ts', 'playwright.config.ts'],
+    extends: [eslint.configs.recommended, ...tseslint.configs.recommended],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   // AGENTS.md bans for the whole app. `no-restricted-imports` is one rule per file, so the boundary
   // blocks below repeat `bannedImports` in their own options.

@@ -749,7 +749,7 @@ Build artifacts are created in the `dist/` directory.
 | Initial Load | <2s |
 | Search Latency | <50ms |
 | Bundle Size (gzipped) | <500KB |
-| Lighthouse Score | >85 |
+| Lighthouse (enforced by `npm run lighthouse`) | Accessibility 100, Best Practices 100, Performance ≥70 desktop / ≥50 mobile |
 | WCAG Compliance | AA |
 
 ---
