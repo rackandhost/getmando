@@ -9,7 +9,7 @@ export default defineConfig({
       include: ['src/**/*.ts'],
       // index.ts only reads the environment and starts the listener and the poller.
       exclude: ['src/**/*.spec.ts', 'src/index.ts'],
-      reporters: ['text', 'lcov'],
+      reporter: ['text', 'lcov', 'json-summary'],
       thresholds: { statements: 88, branches: 80, functions: 78, lines: 88 },
     },
   },

@@ -44,7 +44,7 @@
     />
     <button
       #closeButton
-      aria-label="Close"
+      aria-label="Close ESC"
       class="h-[26px] shrink-0 rounded-md border border-line bg-surface-2 px-2 font-mono text-[11px] font-medium tracking-[0.06em] text-muted"
       type="button"
       (click)="close()"
@@ -73,8 +73,6 @@
         <li
           class="grid min-h-[60px] cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3.5 rounded-xl border border-transparent px-3 transition-colors duration-150 max-[480px]:grid-cols-[auto_minmax(0,1fr)] max-[480px]:py-1.5 motion-reduce:transition-none aria-selected:border-chrome-line aria-selected:bg-surface-2"
           role="option"
-          [attr.aria-describedby]="describedBy(row.id)"
-          [attr.aria-labelledby]="optionId(row.id, 'name')"
           [attr.aria-selected]="row.id === highlighted()"
           [id]="optionId(row.id)"
           (click)="choose(row.id)"

@@ -1,0 +1,226 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './fixtures';
+import { LAYOUTS } from './states';
+
+/** Lets what a key press set in motion (signals, effects, the dialog opening) run before a negative check. */
+const flush = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 50))),
+      ),
+  );
+
+const WIDE = { theme: 'dark', width: 1440 } as const;
+
+test.describe('search shortcut', () => {
+  for (const layout of LAYOUTS) {
+    test(`/ opens the search modal on the ${layout} dashboard`, async ({ dashboard }) => {
+      await dashboard.open({ layout, ...WIDE });
+
+      await dashboard.page.keyboard.press('/');
+
+      await expect(dashboard.page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+      await expect(dashboard.page.getByRole('combobox', { name: 'Search' })).toBeFocused();
+    });
+  }
+
+  test('Shift+7 on a layout where / needs Shift opens it', async ({ dashboard }) => {
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+
+    // Playwright types the US character for a key; a Spanish layout produces `/` with Shift+7.
+    await dashboard.page.evaluate(() =>
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '/', code: 'Digit7', shiftKey: true, bubbles: true }),
+      ),
+    );
+
+    await expect(dashboard.page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+  });
+
+  test('/ does nothing on the configurator', async ({ dashboard }) => {
+    await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });
+
+    await dashboard.page.keyboard.press('/');
+    await flush(dashboard.page);
+
+    await expect(dashboard.page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  for (const chord of ['Control+/', 'Meta+/', 'Alt+/']) {
+    test(`${chord} is left to the browser`, async ({ dashboard }) => {
+      await dashboard.open({ layout: 'horizontal', ...WIDE });
+
+      await dashboard.page.keyboard.press(chord);
+      await flush(dashboard.page);
+
+      await expect(dashboard.page.getByRole('dialog', { name: 'Search' })).toBeHidden();
+    });
+  }
+
+  test('/ typed into a field is typed, not a shortcut', async ({ dashboard }) => {
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+    // The dashboard has no text field of its own outside its dialogs; add one to stand for any.
+    await dashboard.page.evaluate(() => {
+      const field = document.createElement('input');
+      field.setAttribute('aria-label', 'Scratch field');
+      document.body.append(field);
+      field.focus();
+    });
+
+    await dashboard.page.keyboard.press('/');
+    await flush(dashboard.page);
+
+    await expect(dashboard.page.getByRole('dialog', { name: 'Search' })).toBeHidden();
+    await expect(dashboard.page.getByRole('textbox', { name: 'Scratch field' })).toHaveValue('/');
+  });
+
+  test('/ with the theme picker open does not open the search, from its field or its button', async ({
+    dashboard,
+  }) => {
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+    await dashboard.page
+      .getByRole('button', { name: /^Change theme/ })
+      .locator('visible=true')
+      .first()
+      .click();
+    const picker = dashboard.page.getByRole('dialog', { name: 'Choose a theme' });
+    const search = dashboard.page.getByRole('dialog', { name: 'Search' });
+
+    // From the picker's text field (an editable target) ...
+    await dashboard.page.keyboard.press('/');
+    await flush(dashboard.page);
+    await expect(search).toBeHidden();
+    await expect(picker).toBeVisible();
+
+    // ... and from its Close button, which is not editable: only the open dialog keeps it closed.
+    await dashboard.page.keyboard.press('Tab');
+    await expect(picker.getByRole('button', { name: 'Close ESC' })).toBeFocused();
+    await dashboard.page.keyboard.press('/');
+    await flush(dashboard.page);
+    await expect(search).toBeHidden();
+    await expect(picker).toBeVisible();
+  });
+});
+
+test.describe('search modal', () => {
+  test('Escape closes it and returns focus to the trigger', async ({ dashboard }) => {
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+    const trigger = dashboard.page
+      .getByRole('button', { name: /^Search/ })
+      .locator('visible=true')
+      .first();
+
+    await dashboard.page.keyboard.press('/');
+    await expect(dashboard.page.getByRole('dialog', { name: 'Search' })).toBeVisible();
+    await dashboard.page.keyboard.press('Escape');
+
+    await expect(dashboard.page.getByRole('dialog', { name: 'Search' })).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
+  test('the arrow keys move and wrap the highlight, and Enter opens the result in a new tab', async ({
+    dashboard,
+    context,
+  }) => {
+    await context.route('https://plex.example.com/**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: '<title>Plex</title>' }),
+    );
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+    await dashboard.page.keyboard.press('/');
+    await expect(dashboard.page.getByRole('combobox', { name: 'Search' })).toBeFocused();
+    await dashboard.page.keyboard.type('p');
+    const modal = dashboard.page.getByRole('dialog', { name: 'Search' });
+    const options = modal.getByRole('option');
+    const selected = modal.locator('[role="option"][aria-selected="true"]');
+    const count = await options.count();
+    expect(count).toBeGreaterThan(2);
+
+    const first = await selected.getAttribute('id');
+    await dashboard.page.keyboard.press('ArrowDown');
+    await expect(selected).not.toHaveAttribute('id', first ?? '');
+    await dashboard.page.keyboard.press('ArrowUp');
+    await expect(selected).toHaveAttribute('id', first ?? '');
+    await dashboard.page.keyboard.press('ArrowUp');
+    await expect(selected).toHaveAttribute('id', (await options.last().getAttribute('id')) ?? '');
+
+    await dashboard.page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    // The dialog's `close` event runs after it is hidden; focus returning to the trigger is the
+    // sign that it has run (query cleared), and a key pressed sooner would race it.
+    await expect(
+      dashboard.page
+        .getByRole('button', { name: /^Search/ })
+        .locator('visible=true')
+        .first(),
+    ).toBeFocused();
+    await dashboard.page.keyboard.press('/');
+    await expect(dashboard.page.getByRole('combobox', { name: 'Search' })).toBeFocused();
+    await dashboard.page.keyboard.type('plex');
+    const popup = dashboard.page.waitForEvent('popup');
+    await dashboard.page.keyboard.press('Enter');
+
+    expect((await popup).url()).toBe('https://plex.example.com/');
+  });
+});
+
+test.describe('theme picker', () => {
+  const open = async (page: import('@playwright/test').Page) => {
+    await page
+      .getByRole('button', { name: /^Change theme/ })
+      .locator('visible=true')
+      .first()
+      .click();
+    await expect(page.getByRole('dialog', { name: 'Choose a theme' })).toBeVisible();
+  };
+  const html = (page: import('@playwright/test').Page) => page.locator('html');
+
+  test('the arrow keys preview a theme and Enter applies it, for good', async ({ dashboard }) => {
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+    await open(dashboard.page);
+
+    await dashboard.page.keyboard.press('ArrowDown');
+    await expect(html(dashboard.page)).not.toHaveAttribute('data-theme', 'dark');
+    const previewed = await html(dashboard.page).getAttribute('data-theme');
+    await dashboard.page.keyboard.press('Enter');
+
+    await expect(dashboard.page.getByRole('dialog', { name: 'Choose a theme' })).toBeHidden();
+    await expect(html(dashboard.page)).toHaveAttribute('data-theme', previewed ?? '');
+    await dashboard.page.reload();
+    await expect(html(dashboard.page)).toHaveAttribute('data-theme', previewed ?? '');
+  });
+
+  test('Escape restores the theme that was in force', async ({ dashboard }) => {
+    await dashboard.open({ layout: 'horizontal', ...WIDE });
+    await open(dashboard.page);
+
+    await dashboard.page.keyboard.press('ArrowDown');
+    await expect(html(dashboard.page)).not.toHaveAttribute('data-theme', 'dark');
+    await dashboard.page.keyboard.press('Escape');
+
+    await expect(dashboard.page.getByRole('dialog', { name: 'Choose a theme' })).toBeHidden();
+    await expect(html(dashboard.page)).toHaveAttribute('data-theme', 'dark');
+  });
+});
+
+test.describe('configurator', () => {
+  test('starts from the mounted YAML when there is one', async ({ dashboard }) => {
+    await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });
+
+    await expect(
+      dashboard.page.getByRole('button', { name: /^Load mounted YAML/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('the Default theme control changes the draft, not the page', async ({ dashboard }) => {
+    await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });
+    const page = dashboard.page;
+
+    await page.getByRole('button', { name: /\d+ themes$/ }).click();
+    await page.getByRole('radio', { name: /^Light/ }).check({ force: true });
+
+    await expect(page.getByRole('radio', { name: /^Light/ })).toBeChecked();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  });
+});

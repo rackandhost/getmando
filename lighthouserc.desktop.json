@@ -1,0 +1,23 @@
+{
+  "ci": {
+    "collect": {
+      "url": ["http://localhost:4301/"],
+      "numberOfRuns": 3,
+      "startServerCommand": "node e2e/serve.mjs 4301 --stub-api",
+      "startServerReadyPattern": "serving",
+      "settings": {
+        "blockedUrlPatterns": ["*cdn.jsdelivr.net*"],
+        "chromeFlags": "--no-sandbox --headless=new",
+        "preset": "desktop"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:accessibility": ["error", { "minScore": 1, "aggregationMethod": "median-run" }],
+        "categories:best-practices": ["error", { "minScore": 1, "aggregationMethod": "median-run" }],
+        "categories:performance": ["error", { "minScore": 0.7, "aggregationMethod": "median-run" }]
+      }
+    },
+    "upload": { "target": "filesystem", "outputDir": ".lighthouseci/desktop" }
+  }
+}

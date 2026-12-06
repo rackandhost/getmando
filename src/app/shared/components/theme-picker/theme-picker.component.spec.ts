@@ -39,10 +39,8 @@ describe('ThemePickerComponent', () => {
   const search = () => screen.getByRole('combobox', { name: 'Search themes' });
   const options = () => screen.queryAllByRole('option');
   const optionNames = () =>
-    options().map((candidate) =>
-      document.getElementById(candidate.getAttribute('aria-labelledby') ?? '')?.textContent?.trim(),
-    );
-  const option = (name: string) => screen.getByRole('option', { name });
+    options().map((candidate) => candidate.querySelector('[id$="-name"]')?.textContent?.trim());
+  const option = (name: string) => screen.getByRole('option', { name: new RegExp(`^${name}`) });
   const setupOpen = async (committed: ThemeId = 'dark') => {
     const view = await setup(committed);
     await view.user.click(trigger());
@@ -118,8 +116,11 @@ describe('ThemePickerComponent', () => {
         for (const theme of THEMES) {
           const row = option(theme.name);
           expect(row).toHaveAttribute('aria-selected', String(theme.id === id));
-          expect(row).toHaveAccessibleDescription(
-            theme.id === id ? `${theme.description} Active` : theme.description,
+          // The option is named from its content (jsdom joins the parts without spaces, browsers do not).
+          expect(row).toHaveAccessibleName(
+            new RegExp(
+              `^${theme.name}\\s*${theme.description}${theme.id === id ? '\\s*Active' : ''}$`,
+            ),
           );
         }
         expect(screen.getAllByText('Active')).toHaveLength(1);
@@ -129,7 +130,7 @@ describe('ThemePickerComponent', () => {
     it('has a Close button drawn ESC and the hint line', async () => {
       await setupOpen();
 
-      expect(within(dialog()).getByRole('button', { name: 'Close' })).toHaveTextContent('ESC');
+      expect(within(dialog()).getByRole('button', { name: 'Close ESC' })).toHaveTextContent('ESC');
       expect(dialog()).toHaveTextContent('↑ ↓ preview');
       expect(dialog()).toHaveTextContent('↵ apply');
       expect(dialog()).toHaveTextContent('esc cancel');
@@ -285,7 +286,7 @@ describe('ThemePickerComponent', () => {
     it('closes on the Close button, stores nothing and returns the focus to the button', async () => {
       const { user, theme } = await setupOpen();
 
-      await user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+      await user.click(within(dialog()).getByRole('button', { name: 'Close ESC' }));
 
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(theme.select).not.toHaveBeenCalled();
@@ -296,7 +297,7 @@ describe('ThemePickerComponent', () => {
       ['Escape', () => userEvent.keyboard('{Escape}')],
       [
         'the Close button',
-        () => userEvent.click(within(dialog()).getByRole('button', { name: 'Close' })),
+        () => userEvent.click(within(dialog()).getByRole('button', { name: 'Close ESC' })),
       ],
       ['a choice', () => userEvent.click(option('Light'))],
     ])('returns the focus to the button without scrolling the page on %s', async (_way, close) => {
@@ -499,7 +500,7 @@ describe('ThemePickerComponent', () => {
       const { user, themes } = await setupPreview('dark');
 
       await user.keyboard('{ArrowDown}');
-      await user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+      await user.click(within(dialog()).getByRole('button', { name: 'Close ESC' }));
 
       expect(themes.theme()).toBe('dark');
       expect(storedTheme()).toBeNull();
@@ -650,7 +651,7 @@ describe('ThemePickerComponent', () => {
   describe('accessibility', () => {
     it('keeps Tab inside the dialog: it cycles between the search field and Close', async () => {
       const { user } = await setupOpen();
-      const close = within(dialog()).getByRole('button', { name: 'Close' });
+      const close = within(dialog()).getByRole('button', { name: 'Close ESC' });
       expect(search()).toHaveFocus();
 
       await user.tab();
@@ -663,7 +664,7 @@ describe('ThemePickerComponent', () => {
 
     it('keeps Shift+Tab inside the dialog: it cycles backwards without reaching the button', async () => {
       const { user } = await setupOpen();
-      const close = within(dialog()).getByRole('button', { name: 'Close' });
+      const close = within(dialog()).getByRole('button', { name: 'Close ESC' });
 
       await user.tab({ shift: true });
       expect(close).toHaveFocus();

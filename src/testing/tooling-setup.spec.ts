@@ -45,6 +45,9 @@ const FORMATTED_FILES = [
   'server/vitest.config.ts',
   'server/tsconfig.json',
   '"scripts/**/*.mjs"',
+  '"e2e/**/*.{ts,mjs}"',
+  'playwright.config.ts',
+  'e2e/tsconfig.json',
   'angular.json',
   '"tsconfig*.json"',
   'proxy.conf.json',
@@ -92,8 +95,9 @@ describe('repository tooling setup', () => {
       'src/**/*.{scss,css}': 'prettier --write',
       'server/src/**/*.ts': ['eslint --fix', 'prettier --write'],
       'scripts/**/*.mjs': ['eslint --fix', 'prettier --write'],
+      '{e2e/**/*.{ts,mjs},playwright.config.ts}': ['eslint --fix', 'prettier --write'],
       'test-setup.ts': 'eslint --fix',
-      '{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts}':
+      '{angular.json,proxy.conf.json,.postcssrc.json,tsconfig*.json,server/tsconfig.json,server/vitest.config.ts,e2e/tsconfig.json}':
         'prettier --write',
       '{config,deploy}/**/*.yaml': 'prettier --write',
       '{.github,.forgejo}/**/*.yml': 'prettier --write',
@@ -114,6 +118,8 @@ describe('repository tooling setup', () => {
           'test-setup.ts',
           'server/src/**/*.ts',
           'scripts/**/*.mjs',
+          'e2e/**/*.{ts,mjs}',
+          'playwright.config.ts',
         ],
       },
     });
@@ -136,6 +142,20 @@ describe('repository tooling setup', () => {
     expect(workflow).toContain('run: npm run build -- --configuration production');
     expect(workflow.indexOf('- name: Build production application')).toBeGreaterThan(
       workflow.indexOf('- name: Run tests'),
+    );
+  });
+
+  it('runs the browser job in the Playwright image of the installed @playwright/test version', async () => {
+    const workflow = await readRepositoryFile('.github/workflows/test.yml');
+    const packageJson = JSON.parse(await readRepositoryFile('package.json')) as {
+      devDependencies: Record<string, string>;
+    };
+
+    expect(workflow).toContain('npx playwright test');
+    expect(workflow).toContain('npx lhci autorun --config=lighthouserc.desktop.json');
+    expect(workflow).toContain('npx lhci autorun --config=lighthouserc.mobile.json');
+    expect(workflow).toContain(
+      `image: mcr.microsoft.com/playwright:v${packageJson.devDependencies['@playwright/test']}-noble`,
     );
   });
 

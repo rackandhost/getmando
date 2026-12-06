@@ -42,6 +42,15 @@ All commands run from the repository root (the folder holding `package.json`).
   `dev-token`)
 - **Run all app tests once:** `npm test -- --watch=false` (coverage is on by default and enforces the thresholds)
 - **Run one spec file:** `npm test -- --watch=false --coverage=false --include src/app/path/to/file.spec.ts`
+- **Browser tests:** `npm run test:e2e` (builds, then runs Playwright; `npx playwright install
+  chromium` once, or set `PLAYWRIGHT_CHROMIUM_PATH` to a local Chromium). The six `@visual`
+  screenshots are left out of it: they only match CI's rendering, so compare and regenerate them in
+  the CI image with `npm run test:e2e:update:docker -- --check` and `npm run test:e2e:update:docker`
+  (needs docker or podman), never from a laptop's own browser; review the changed images in the PR.
+- **Lighthouse:** `npm run lighthouse` (builds, then 3 runs each on desktop and mobile against the
+  production build; set `CHROME_PATH` to a local Chromium). Fails below accessibility 1, best
+  practices 1, performance 0.7 desktop / 0.5 mobile (`lighthouserc.*.json`); reports in
+  `.lighthouseci/`. Raise the numbers when the measured scores rise; never lower them to pass.
 - **Coverage:** `npm run test:coverage`
 - **Lint:** `npm run lint` (TypeScript, Angular templates, the sidecar and `scripts/`)
 - **Check formatting:** `npm run format:check` (fix with `npm run format`); Markdown is not covered
@@ -56,7 +65,8 @@ All commands run from the repository root (the folder holding `package.json`).
 
 Pick the narrowest check that covers the change. Before a pull request, the CI bar is:
 `check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, the gitleaks
-scan, the container build and start, and — for sidecar changes — `typecheck` and `test` in `server/`.
+scan, the container build and start, the `browser` job (accessibility matrix, keyboard and dock
+behaviour, the six screenshots, Lighthouse), and — for sidecar changes — `typecheck` and `test` in `server/`.
 
 ## Repository Structure
 
@@ -166,9 +176,11 @@ When reviewing code, writing security documentation, or doing security research,
 - It MUST pass all AXE checks.
 - It MUST follow all WCAG AA minimums, including focus management, color contrast, and ARIA attributes.
 - Use semantic HTML first; preserve visible focus, keyboard operation and accessible names.
-- jsdom cannot evaluate `color-contrast`, so the shared axe helper disables it. A passing axe test is
-  not proof of WCAG compliance: verify contrast in a real browser in every registered theme when you
-  touch colours, surfaces or tokens.
+- jsdom cannot evaluate `color-contrast`, so the shared axe helper disables it. The browser matrix in
+  `e2e/a11y.spec.ts` checks it in Chromium in every layout, registered theme and width, over a solid
+  backdrop (background images and gradients removed, so text over a real image is not covered). A
+  passing axe test is not proof of WCAG compliance: look at the result in a real browser when you
+  change colours, surfaces or tokens, and name controls from their visible text.
 
 ### Components
 
@@ -249,7 +261,15 @@ When reviewing code, writing security documentation, or doing security research,
 - Do not hand-edit generated or pinned output: `package-lock.json` (use `npm install`), `dist/`,
   `coverage/`, and the image digest in `deploy/kubernetes/` (pinned by CI).
 - Third-party GitHub Actions are pinned by commit SHA with the version in a trailing comment;
-  Dependabot (`.github/dependabot.yml`) raises the updates.
+  Dependabot (`.github/dependabot.yml`) raises the updates. `@playwright/test`, `@axe-core/playwright`
+  and `@lhci/cli` arrive in its `dev-tooling` group. A Playwright bump must be paired in the same PR
+  with the `image: mcr.microsoft.com/playwright:v<version>-noble` line of the `browser` job in
+  `test.yml` (a unit spec fails until they match) and with `npm run test:e2e:update:docker`, since a
+  new Chromium can change the screenshots.
+- The pull request report comment is built by `scripts/ci-report.mjs` (tests in
+  `scripts/ci-report.test.mjs`). It must keep validating what it reads from artifacts: they are
+  written by code of the pull request. `PR_ATTACHMENT_TOKEN` expires; when images stop appearing in
+  the comment, renew it (Actions and Dependabot secrets).
 - No new dependencies without need: the app is intentionally small (the initial bundle has a warning
   and an error budget in `angular.json`). Ask first (see Boundaries).
 
@@ -263,6 +283,9 @@ When reviewing code, writing security documentation, or doing security research,
 - Use Vitest (`describe`/`it`/`vi`) and `@testing-library/angular` with `@testing-library/user-event`;
   query by role and accessible name, not by CSS class or component internals.
 - Component specs of a covered state run the shared axe helper in `src/testing/a11y.ts`.
+- Browser tests live in `e2e/` (Playwright, Chromium, run against the production build). They load
+  a controlled configuration, theme, layout and viewport through the `dashboard` fixture, use a fixed
+  clock and reduced motion, and fail on any request to another origin; never add fixed waits.
 - Use fake timers or an injectable clock for time-dependent tests (retry delays, toast dismissal,
   polling). Never rely on real waits.
 - Specs sit beside their source as `*.spec.ts`; the sidecar's live in `server/src/*.spec.ts`.
@@ -279,7 +302,7 @@ Use the Change Map in [ARCHITECTURE.md](ARCHITECTURE.md#change-map) for the full
 | Change                       | Run                                                                                 |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | App logic, services          | the affected specs, then `npm run lint` and `npm run format:check`                  |
-| Templates, styles, tokens    | affected specs, `npm run build -- --configuration production`, a real-browser check |
+| Templates, styles, tokens    | affected specs, `npm run build -- --configuration production`, the browser job (`npm run test:e2e`); look in a real browser for a new design |
 | Config schema                | parser, loader and sidecar specs; keep the example YAML and README aligned          |
 | `server/`                    | `npm --prefix server run typecheck` and `npm --prefix server test`                  |
 | Dockerfile, nginx, `deploy/` | `npm run verify:k8s` for manifests; CI builds and starts the image on every PR     |

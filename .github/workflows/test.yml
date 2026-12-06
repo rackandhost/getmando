@@ -47,8 +47,9 @@ jobs:
       - name: Check source formatting
         run: npm run format:check
 
+      # The json reporter's file rides in the coverage artifact: the pull request comment reads it.
       - name: Run tests with coverage
-        run: npm run test:coverage
+        run: npm run test:coverage -- --reporters=default --reporters=json --output-file=coverage/unit-results.json
 
       - name: Upload coverage report
         if: always()
@@ -196,3 +197,198 @@ jobs:
       - name: Remove the container
         if: always()
         run: docker rm -f getmando-smoke
+
+  # Real-browser gates on the production build: accessibility matrix, keyboard and dock behaviour,
+  # the six screenshots and Lighthouse. It runs in the official Playwright image because the
+  # screenshot baselines are generated in it (`npm run test:e2e:update:docker` reads this `image:`
+  # line); the tag must equal the installed @playwright/test version, which a unit spec checks.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production application
+        run: npm run build -- --configuration production
+
+      # Runs every project test, the @visual screenshots included; `npm run test:e2e` leaves those out
+      # because they only match this image.
+      - name: Run browser tests and screenshots
+        run: npx playwright test
+
+      # Chrome comes from the image's Playwright browsers, so Lighthouse measures what the tests ran.
+      - name: Run Lighthouse
+        run: |
+          export CHROME_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
+          npx lhci autorun --config=lighthouserc.desktop.json
+          npx lhci autorun --config=lighthouserc.mobile.json
+
+      # What the pull request comment shows: the committed baselines (equal to the current render
+      # when a comparison passed) and, for a failed comparison, the current render and the diff.
+      - name: Collect screenshots for the report
+        if: always()
+        run: |
+          mkdir -p pr-screenshots/current pr-screenshots/failed
+          cp e2e/__screenshots__/*.png pr-screenshots/current/
+          find test-results -type f \( -name '*-actual.png' -o -name '*-diff.png' \) -print0 |
+            while IFS= read -r -d '' image; do
+              cp "$image" pr-screenshots/failed/
+            done
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pr-screenshots
+          path: pr-screenshots/
+          if-no-files-found: warn
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: warn
+
+      - name: Upload Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
+          # upload-artifact skips dot-directories unless told otherwise.
+          include-hidden-files: true
+          if-no-files-found: warn
+
+  # Posts the results as one comment on the pull request. Same-repository pull requests only: a fork's
+  # token is read-only. It runs no code of the pull request: no install, and of the checkout only the
+  # one script that turns the artifacts into text (plain Node, no dependencies). The artifacts are
+  # written by the test jobs, so that script validates every number and file name and pastes nothing
+  # else. Images need a personal access token (the Actions token cannot upload them, cli/cli#14309):
+  # PR_ATTACHMENT_TOKEN, stored as an Actions and as a Dependabot secret. Without it, or if the
+  # upload fails, the comment is posted as text with the Actions token.
+  report:
+    needs: [test, browser, gitleaks, docker]
+    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout the report script
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: scripts/ci-report.mjs
+          sparse-checkout-cone-mode: false
+          # No git command runs here, and the write token must not stay in .git/config.
+          persist-credentials: false
+
+      # One step per artifact, by exact name: a catch-all download would extract an artifact
+      # named by the pull request's code to whatever path that name gives. A missing one is reported
+      # as "not run".
+      - name: Download coverage-report
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage-report
+          path: artifacts/coverage-report
+
+      # One step per artifact, by exact name: a catch-all download would extract an artifact
+      # named by the pull request's code to whatever path that name gives. A missing one is reported
+      # as "not run".
+      - name: Download server-coverage-report
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: server-coverage-report
+          path: artifacts/server-coverage-report
+
+      # One step per artifact, by exact name: a catch-all download would extract an artifact
+      # named by the pull request's code to whatever path that name gives. A missing one is reported
+      # as "not run".
+      - name: Download playwright-report
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: playwright-report
+          path: artifacts/playwright-report
+
+      # One step per artifact, by exact name: a catch-all download would extract an artifact
+      # named by the pull request's code to whatever path that name gives. A missing one is reported
+      # as "not run".
+      - name: Download lighthouse-reports
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: lighthouse-reports
+          path: artifacts/lighthouse-reports
+
+      # One step per artifact, by exact name: a catch-all download would extract an artifact
+      # named by the pull request's code to whatever path that name gives. A missing one is reported
+      # as "not run".
+      - name: Download pr-screenshots
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pr-screenshots
+          path: artifacts/pr-screenshots
+
+      - name: Build the report
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-report.mjs artifacts
+
+      - name: Post the report
+        env:
+          PULL_REQUEST: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ github.token }}
+          OWNER: ${{ github.repository_owner }}
+          ATTACH_TOKEN: ${{ secrets.PR_ATTACHMENT_TOKEN }}
+        run: |
+          cd artifacts
+          marker='<!-- ci-report -->'
+          previous=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PULL_REQUEST}/comments" --paginate \
+            --jq ".[] | select((.body | startswith(\"${marker}\")) and (.user.login == \"github-actions[bot]\" or .user.login == \"${OWNER}\")) | .id")
+
+          posted=false
+          if [ -n "${ATTACH_TOKEN}" ]; then
+            attach=()
+            while read -r image; do
+              if [ -n "${image}" ]; then attach+=(--attach "${image}"); fi
+            done < attachments.txt
+            if GH_TOKEN="${ATTACH_TOKEN}" gh pr comment "${PULL_REQUEST}" --repo "${GITHUB_REPOSITORY}" \
+              --body-file report.md "${attach[@]}"; then
+              posted=true
+            else
+              echo "::warning::Posting the images failed; posting the text report instead"
+            fi
+          else
+            echo "::notice::PR_ATTACHMENT_TOKEN is not available; posting the text report"
+          fi
+          # Dependabot's token is read-only whatever `permissions` says, so this can fail there when
+          # the secret is missing: a warning, not a red job.
+          if [ "${posted}" != true ]; then
+            gh pr comment "${PULL_REQUEST}" --repo "${GITHUB_REPOSITORY}" --body-file report-text.md \
+              || { echo "::warning::Could not post the text report"; exit 0; }
+          fi
+
+          # The new comment is posted first, so a failure above never leaves the pull request without
+          # one. Delete with the token that can (the Actions token is read-only on Dependabot runs).
+          for id in ${previous}; do
+            GH_TOKEN="${ATTACH_TOKEN:-${GITHUB_TOKEN}}" \
+              gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" \
+              || echo "::warning::Could not delete the previous report comment ${id}"
+          done
