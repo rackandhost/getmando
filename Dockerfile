@@ -2,7 +2,7 @@
 # Multi-stage build for optimized image size and YAML volume support
 
 # Build stage — Angular app
-FROM node:20-alpine AS builder
+FROM node:25-alpine AS builder
 
 WORKDIR /app
 
@@ -23,7 +23,7 @@ RUN npm run build -- --configuration production
 # import (see server/tsconfig.json) while leaving npm packages (fastify, js-yaml, zod) external, so
 # they're resolved from node_modules at runtime instead of being bundled (avoids esbuild trying to
 # statically analyze fastify's dependency tree, e.g. pino's dynamic transport loading).
-FROM node:20-alpine AS server-builder
+FROM node:25-alpine AS server-builder
 
 WORKDIR /server
 
