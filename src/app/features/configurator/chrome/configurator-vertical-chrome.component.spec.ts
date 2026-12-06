@@ -56,7 +56,7 @@ describe('ConfiguratorVerticalChromeComponent', () => {
     const view = await render(PageHostComponent, {
       providers: [
         provideRouter([{ path: 'configure', children: [] }]),
-        { provide: AppService, useValue: { appVersion: '2.2.0' } },
+        { provide: AppService, useValue: { appVersion: '3.0.0' } },
         { provide: ThemeService, useValue: themeServiceStub() },
         {
           provide: MetadataService,
@@ -144,7 +144,7 @@ describe('ConfiguratorVerticalChromeComponent', () => {
     expect(before(brand, backLinks[0])).toBe(true);
     expect(before(toggles[0], heading)).toBe(true);
     expect(before(heading, nav())).toBe(true);
-    expect(before(nav(), screen.getByRole('link', { name: /Mando v2\.2\.0/ }))).toBe(true);
+    expect(before(nav(), screen.getByRole('link', { name: /Mando v3\.0\.0/ }))).toBe(true);
     expect(before(nav(), toggles[1])).toBe(true);
     expect(before(toggles[1], screen.getByText(/Created with/))).toBe(true);
   });
