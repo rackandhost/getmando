@@ -13,7 +13,7 @@ resources:
   # secret.example.yaml is intentionally omitted: applying the base must never create a Secret.
 
 # Pin the published image by digest, so an applied manifest runs exactly what was reviewed.
-# Release tag: v2.1.1 — docker-publish.yml rewrites the tag and digest on every push to main.
+# Release tag: v3.0.0 — docker-publish.yml rewrites the tag and digest on every push to main.
 images:
   - name: ghcr.io/rackandhost/getmando
-    digest: sha256:a5ce378bed8bbbee329fc0a6aa68e21c771caccc74b39ba82775197ff78e56e0
+    digest: sha256:7a2e9f3009faefa8db6e27547f226b3f600015b162b9993bd605d59b12d59c6c
