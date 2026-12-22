@@ -50,7 +50,7 @@ Versions below are the ranges declared in [package.json](package.json) and
 | Angular CLI / build     | 21.2            | Development server, production bundle, and test integration          |
 
 Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (sidecar bundling),
-and npm 11. CI uses Node 22; the Docker build stages use `node:20-alpine`, and the production image
+and npm 11. CI uses Node 24; the Docker build stages use `node:24-alpine`, and the production image
 adds the Node runtime so the sidecar can run beside nginx. ESLint also lints every Angular template
 (`.html` and inline) with the `angular-eslint` recommended and accessibility rule sets;
 `eslint.config.js` scopes the few documented exceptions per file. It also enforces, in `src/`,
@@ -647,8 +647,8 @@ production browser output consumed by Docker is `dist/getmando/browser`.
 
 The [Dockerfile](Dockerfile) has three build stages:
 
-1. `node:20-alpine` (`builder`) runs `npm ci` and the production Angular build.
-2. `node:20-alpine` (`server-builder`) runs `npm ci` in `server/`, bundles `server/src` into a
+1. `node:24-alpine` (`builder`) runs `npm ci` and the production Angular build.
+2. `node:24-alpine` (`server-builder`) runs `npm ci` in `server/`, bundles `server/src` into a
    single ESM file with esbuild — inlining the shared `dashboard.models.ts` import and leaving npm
    packages external — then prunes dev dependencies.
 3. `nginx:alpine` receives the browser output, the server bundle and its `node_modules`, the nginx

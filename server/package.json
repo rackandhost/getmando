@@ -6,7 +6,7 @@
   "description": "Sidecar service exposing POST /api/config to validate and atomically persist dashboard.yaml.",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node20 --packages=external --outfile=dist/index.mjs",
+    "build": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --packages=external --outfile=dist/index.mjs",
     "start": "tsx src/index.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

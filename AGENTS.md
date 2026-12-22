@@ -19,8 +19,8 @@ Use **configurator** for the `/configure` page and **sidecar** for `server/` (th
 
 ## Environment Setup
 
-- Node 22 is what CI uses; the Docker build stages use `node:20-alpine`. Do not rely on APIs that
-  Node 20 lacks in `server/`.
+- Node 24 is what CI uses; the Docker build stages use `node:24-alpine`. Do not rely on APIs that
+  Node 24 lacks in `server/`.
 - Package manager is `npm` (pinned in `package.json`). Never switch to yarn or pnpm and never commit
   a second lockfile.
 - Install the app with `npm install` (this also installs the Husky pre-commit hook through
