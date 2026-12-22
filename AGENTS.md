@@ -61,7 +61,7 @@ All commands run from the repository root (the folder holding `package.json`).
 Pick the narrowest check that covers the change. Before a pull request, the CI bar is:
 `check:focused-tests`, `lint`, `format:check`, `test:coverage`, the production build, the gitleaks
 scan, the container build and start, the `browser` job (accessibility matrix, keyboard and dock
-behaviour, the six screenshots, Lighthouse), and — for sidecar changes — `typecheck` and `test` in `server/`.
+behaviour, the six screenshots, Lighthouse, `e2e/verify/`), and — for sidecar changes — `typecheck` and `test` in `server/`.
 
 ## Repository Structure
 
@@ -72,7 +72,7 @@ Single-repo, two npm packages (app at the root, sidecar in `server/`). Key paths
   directives), `views/dashboard/` (route; `horizontal/` and `vertical/` compositions)
 - `src/styles/` — design tokens, one stylesheet per theme, glass surface recipes, self-hosted fonts
 - `src/testing/` — shared test helpers (axe, contrast, scroll simulation) and tooling tests
-- `e2e/` — Playwright browser tests and the `@visual` baselines (`__screenshots__/`)
+- `e2e/` — Playwright browser tests, `@visual` baselines (`__screenshots__/`), `verify/` (real sidecar, nothing stubbed)
 - `public/` — static output copied as-is (`config/`, `img/`); never import runtime config from it
 - `server/` — Fastify sidecar: authenticated `POST /api/config`, public `GET /api/status` and
   `GET /api/capabilities`

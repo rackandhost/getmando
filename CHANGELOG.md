@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### CI & Tooling
+
+- **The running app is verified on every pull request**: the `browser` job now drives the production build against the real write sidecar (`e2e/verify/`): dashboard, first run, search, theme, saving from the configurator with a wrong and a right token, the read-only deployment and the status badges. A failing scenario fails the job, which blocks the merge. The pull request report shows each scenario with a screenshot and, when it fails, its error; the full evidence is in the `verify-evidence` artifact. The same checks run locally with `e2e/verify/verify-mando.sh all`.
+
 ## v3.0.0
 
 ### New Features
