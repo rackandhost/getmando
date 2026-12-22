@@ -35,6 +35,9 @@ updates:
           - patch
       dev-tooling:
         dependency-type: development
+        # A Playwright bump also moves the CI image and the screenshot baselines: its own pull request.
+        exclude-patterns:
+          - '@playwright/test'
       production:
         dependency-type: production
     ignore:
@@ -44,6 +47,17 @@ updates:
       - dependency-name: '@angular-devkit/*'
         update-types: ['version-update:semver-major']
       - dependency-name: angular-eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@angular-eslint/*'
+        update-types: ['version-update:semver-major']
+      # These majors follow the Angular major, or must match the sidecar or the runtime's Node.
+      - dependency-name: '@ng-icons/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: js-yaml
         update-types: ['version-update:semver-major']
 
   # The config-write-api sidecar (server/package.json).
@@ -60,6 +74,14 @@ updates:
         dependency-type: development
       production:
         dependency-type: production
+    # Same reasons as the app: the sidecar shares the config schema and the YAML format with it.
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      - dependency-name: js-yaml
+        update-types: ['version-update:semver-major']
 
   # Third-party actions in .github/workflows, pinned by SHA with the version in a comment.
   - package-ecosystem: github-actions

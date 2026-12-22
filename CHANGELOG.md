@@ -4,6 +4,7 @@
 
 ### CI & Tooling
 
+- **Dependency updates**: Angular 21.2.28 and the other minor and patch releases of the app and the sidecar, including `fastify` 5.12.10; `npm audit fix` updates the vulnerable development dependencies. Dependabot no longer proposes major versions of `typescript`, `@types/node`, `js-yaml`, `@ng-icons/*` or `@angular-eslint/*`, and raises Playwright on its own.
 - **The running app is verified on every pull request**: the `browser` job now drives the production build against the real write sidecar (`e2e/verify/`): dashboard, first run, search, theme, saving from the configurator with a wrong and a right token, the read-only deployment and the status badges. A failing scenario fails the job, which blocks the merge. The pull request report shows each scenario with a screenshot and, when it fails, its error; the full evidence is in the `verify-evidence` artifact. The same checks run locally with `e2e/verify/verify-mando.sh all`.
 
 ## v3.0.0
