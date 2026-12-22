@@ -199,9 +199,10 @@ jobs:
         run: docker rm -f getmando-smoke
 
   # Real-browser gates on the production build: accessibility matrix, keyboard and dock behaviour,
-  # the six screenshots and Lighthouse. It runs in the official Playwright image because the
-  # screenshot baselines are generated in it (`npm run test:e2e:update:docker` reads this `image:`
-  # line); the tag must equal the installed @playwright/test version, which a unit spec checks.
+  # the six screenshots, Lighthouse and the verification scenarios of e2e/verify against the real
+  # sidecar. It runs in the official Playwright image because the screenshot baselines are generated
+  # in it (`npm run test:e2e:update:docker` reads this `image:` line); the tag must equal the
+  # installed @playwright/test version, which a unit spec checks.
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -215,7 +216,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The verification runs the real sidecar, which is its own package.
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+
       - name: Build production application
+        id: build
         run: npm run build -- --configuration production
 
       # Runs every project test, the @visual screenshots included; `npm run test:e2e` leaves those out
@@ -229,6 +236,20 @@ jobs:
           export CHROME_PATH="$(node -p "require('@playwright/test').chromium.executablePath()")"
           npx lhci autorun --config=lighthouserc.desktop.json
           npx lhci autorun --config=lighthouserc.mobile.json
+
+      # Nothing is stubbed here: the real sidecar writes a throwaway dashboard.yaml. It runs even when
+      # an earlier gate failed, so one push reports every failure.
+      - name: Verify the running app
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: e2e/verify/verify-mando.sh all --dist dist/getmando verify-evidence
+
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: verify-evidence
+          path: verify-evidence/
+          if-no-files-found: warn
 
       # What the pull request comment shows: the committed baselines (equal to the current render
       # when a comparison passed) and, for a failed comparison, the current render and the diff.
@@ -344,6 +365,16 @@ jobs:
         with:
           name: pr-screenshots
           path: artifacts/pr-screenshots
+
+      # One step per artifact, by exact name: a catch-all download would extract an artifact
+      # named by the pull request's code to whatever path that name gives. A missing one is reported
+      # as "not run".
+      - name: Download verify-evidence
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: verify-evidence
+          path: artifacts/verify-evidence
 
       - name: Build the report
         env:

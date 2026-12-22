@@ -1,0 +1,49 @@
+# Baseline every scenario starts from. __APP__ and __API__ become this run's two local origins.
+metadata:
+  title: 'Mando Verify'
+  description: 'Throwaway verification dashboard'
+categories:
+  - { id: 'media', name: 'Media' }
+  - { id: 'network', name: 'Network' }
+applications:
+  - id: 'alpha'
+    name: 'Alpha Media'
+    description: 'First media app'
+    url: '__APP__/health'
+    icon: { type: 'initials', value: 'AM' }
+    category: 'media'
+    favorite: true
+  - id: 'beta'
+    name: 'Beta Media'
+    description: 'Second media app'
+    url: '__APP__/health'
+    icon: { type: 'initials', value: 'BM' }
+    category: 'media'
+  - id: 'up'
+    name: 'Up Service'
+    description: 'Monitored and reachable'
+    url: '__APP__/health'
+    icon: { type: 'initials', value: 'UP' }
+    category: 'network'
+    healthCheck: true
+    healthCheckUrl: '__API__/api/capabilities'
+  - id: 'down'
+    name: 'Down Service'
+    description: 'Monitored and unreachable'
+    url: '__APP__/health'
+    icon: { type: 'initials', value: 'DN' }
+    category: 'network'
+    healthCheck: true
+    healthCheckUrl: 'http://127.0.0.1:1'
+bookmarks:
+  - id: 'docs'
+    name: 'Docs'
+    description: 'A bookmark'
+    url: '__APP__/health'
+    icon: { type: 'initials', value: 'DO' }
+settings:
+  theme: 'dark'
+  layout: 'horizontal'
+  allowBookmarks: true
+  showAllCategory: true
+  searchEngines: ['duckduckgo']

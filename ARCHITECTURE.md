@@ -561,13 +561,22 @@ The `browser` job runs in the `mcr.microsoft.com/playwright` image of the instal
 `@visual` screenshots, then both Lighthouse configurations, and uploads `playwright-report/` with
 `test-results/` (the expected, actual and diff images of a failed screenshot) and `.lighthouseci/`
 even when a step fails.
+The same job then runs `e2e/verify/verify-mando.sh all` on that build, even when an earlier gate
+failed, and uploads `verify-evidence/` (screenshots, ARIA snapshots, traces, logs, the saved YAML).
+Unlike the rest of `e2e/` nothing is stubbed: each instance is the production build, the real sidecar
+writing a throwaway `dashboard.yaml`, and `serve.mjs` standing in for nginx. Each file of
+`e2e/verify/scenarios/` is a user journey (dashboard, first run, search, theme, configurator Save and
+rejected token, read-only, status badges); its first line `// launch: …` picks the instance it needs.
+`browser` is a required status check on `develop` and `main`, so a failing scenario blocks the merge.
 The `report` job (same-repository pull requests only, so Dependabot's included) posts one comment with the
 results of every job, the unit test counts, the app and sidecar coverage against their thresholds, the
-browser tests, the Lighthouse medians and the six screenshots (the current render and the diff of any
-failed comparison first). It never runs pull request code: no install, and of the checkout only
+browser tests, the Lighthouse medians, each verification scenario (its screenshot and, when it failed,
+the failure and the page and console errors) and the six screenshots (the current render and the diff
+of any failed comparison first). It never runs pull request code: no install, and of the checkout only
 `scripts/ci-report.mjs`, plain Node that turns the artifacts into text. The artifacts come from jobs that
-ran the pull request's dependencies, so the script keeps only validated numbers and known file names, and
-reports a missing input as "not run". Images need a personal access token, the secret
+ran the pull request's dependencies, so the script keeps only validated numbers and known file names,
+shows failure messages only inside code blocks they cannot close, and reports a missing input as
+"not run". Images need a personal access token, the secret
 `PR_ATTACHMENT_TOKEN` (Actions and Dependabot secrets): GitHub's upload endpoint rejects the Actions
 token. Without it, or if the upload fails, the same report is posted as text with the Actions token. The
 previous report comment is deleted after the new one is posted.
