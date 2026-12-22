@@ -2,8 +2,10 @@
 // artifacts the other jobs uploaded.
 //
 // The artifacts are written by code of the pull request (a bumped dependency runs inside the test
-// jobs), so nothing from them is pasted into the comment: every number is checked to be finite,
-// every file name to be a known png name, every job result to be one of the four GitHub values.
+// jobs), so nothing from them is pasted into the comment as it is: every number is checked to be
+// finite, every file name to be a known png name, every job result to be one of the four GitHub
+// values. The one free text, the failure messages of the verification scenarios, is shown only
+// inside a code block, without the backticks or control characters that could end it.
 // A missing or malformed input is reported as "not run", never as a pass.
 //
 //   node scripts/ci-report.mjs <artifacts directory>
@@ -13,6 +15,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 export const MARKER = '<!-- ci-report -->';
 
@@ -30,13 +33,19 @@ const LIGHTHOUSE_THRESHOLDS = {
 const RESULTS = new Set(['success', 'failure', 'cancelled', 'skipped']);
 const JOBS = [
   ['test', 'Unit tests, lint, build, sidecar'],
-  ['browser', 'Browser tests, screenshots, Lighthouse'],
+  ['browser', 'Browser tests, screenshots, Lighthouse, verification'],
   ['docker', 'Container build and start'],
   ['gitleaks', 'Secret scan'],
 ];
 // `gh pr comment` attaches at most 50 files; the failed ones take two each.
 const MAX_IMAGES = 24;
 const IMAGE_NAME = /^[a-z0-9][a-z0-9-]*\.png$/;
+const SCENARIO_NAME = /^[a-z0-9][a-z0-9-]*$/;
+const MAX_SCENARIOS = 20;
+// Per failure message and per list of messages: GitHub rejects a comment over 65 536 characters.
+const MAX_MESSAGE_LINES = 25;
+const MAX_MESSAGE_LENGTH = 1500;
+const MAX_MESSAGES = 5;
 
 const finite = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 const count = (value) => {
@@ -134,6 +143,60 @@ function parseScreenshots(directory) {
   });
 }
 
+// Text that is safe between the fences of a code block, or null. `\p{C}` covers the control and
+// format characters (bidirectional overrides included); newlines are kept.
+function inert(value) {
+  if (typeof value !== 'string') return null;
+  const text = stripVTControlCharacters(value)
+    .replace(/[^\P{C}\n]/gu, '')
+    .replaceAll('`', "'")
+    .split('\n')
+    .slice(0, MAX_MESSAGE_LINES)
+    .join('\n')
+    .slice(0, MAX_MESSAGE_LENGTH)
+    .trim();
+  return text || null;
+}
+
+const inertList = (value) =>
+  (Array.isArray(value) ? value : []).map(inert).filter(Boolean).slice(0, MAX_MESSAGES);
+
+// The evidence of `e2e/verify/verify-mando.sh all`: one folder per scenario, empty if it never ran,
+// with the report.json and screenshots of drive.mjs.
+function parseVerify(directory) {
+  if (!existsSync(directory)) return null;
+  const scenarios = readdirSync(directory, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && SCENARIO_NAME.test(entry.name))
+    .map((entry) => entry.name)
+    .sort()
+    .slice(0, MAX_SCENARIOS)
+    .map((name) => {
+      const folder = path.join(directory, name);
+      const hasReport = readdirSync(folder, { withFileTypes: true }).some(
+        (entry) => entry.isFile() && entry.name === 'report.json',
+      );
+      const raw = hasReport ? readJson(path.join(folder, 'report.json')) : null;
+      const status = ['passed', 'failed'].includes(raw?.result) ? raw.result : 'not run';
+      const images = pngNames(folder);
+      const image =
+        status === 'failed'
+          ? images.find((file) => file.endsWith('-failure.png'))
+          : images.filter((file) => !file.endsWith('-failure.png')).at(-1);
+      const milliseconds = finite(raw?.durationMs);
+      return {
+        name,
+        status,
+        image: status === 'not run' ? null : (image ?? null),
+        seconds: milliseconds === null ? null : Math.round(milliseconds / 1000),
+        error: inert(raw?.error),
+        pageErrors: inertList(raw?.pageErrors),
+        unexpectedOrigins: inertList(raw?.unexpectedOrigins),
+        consoleErrors: inertList(raw?.consoleErrors),
+      };
+    });
+  return scenarios.length === 0 ? null : scenarios;
+}
+
 export function loadInputs(directory, environment) {
   const needs = {};
   const rawNeeds = (() => {
@@ -173,6 +236,7 @@ export function loadInputs(directory, environment) {
       mobile: parseLighthouse(path.join(directory, 'lighthouse-reports/mobile')),
     },
     screenshots: parseScreenshots(path.join(directory, 'pr-screenshots')),
+    verify: parseVerify(path.join(directory, 'verify-evidence')),
   };
 }
 
@@ -202,6 +266,17 @@ function summaryTable(inputs) {
       ? `| Browser tests | ${e2e.unexpected === 0 ? ICON.ok : ICON.bad} ${e2e.expected} passed | ${e2e.unexpected} failed, ${e2e.flaky} flaky, ${e2e.skipped} skipped |`
       : `| Browser tests | ${NOT_RUN} | |`,
   );
+
+  if (inputs.verify) {
+    const total = inputs.verify.length;
+    const passed = inputs.verify.filter((scenario) => scenario.status === 'passed').length;
+    const failed = inputs.verify.filter((scenario) => scenario.status === 'failed').length;
+    rows.push(
+      `| Running app verification | ${passed === total ? ICON.ok : ICON.bad} ${passed}/${total} scenarios passed | ${failed} failed, ${total - passed - failed} not run |`,
+    );
+  } else {
+    rows.push(`| Running app verification | ${NOT_RUN} | |`);
+  }
 
   for (const formFactor of ['desktop', 'mobile']) {
     const scores = inputs.lighthouse[formFactor];
@@ -280,20 +355,58 @@ function screenshotSection(inputs, withImages) {
   return lines.join('\n');
 }
 
-// Failures first, the order the comment shows them in.
-function inDisplayOrder(shots) {
-  return [
-    ...shots.filter((shot) => shot.status === 'failed'),
-    ...shots.filter((shot) => shot.status === 'passed'),
+function messageBlock(title, messages) {
+  return messages.length === 0 ? [] : ['', `${title}:`, '', '```text', ...messages, '```'];
+}
+
+function verificationSection(inputs, withImages) {
+  const heading = '### Running app verification';
+  if (!inputs.verify) return `${heading}\n\n${NOT_RUN}`;
+  const lines = [
+    heading,
+    '',
+    'Production build and real sidecar, driven as a user would. Traces, ARIA snapshots and the saved `dashboard.yaml` are in the `verify-evidence` artifact of the run (`npx playwright show-trace trace.zip`).',
   ];
+  for (const scenario of inDisplayOrder(inputs.verify)) {
+    const { name, status, seconds, image, consoleErrors } = scenario;
+    const icon = { passed: ICON.ok, failed: ICON.bad, 'not run': ICON.none }[status];
+    const notes = [
+      status === 'not run' ? 'not run' : null,
+      seconds === null ? null : `${seconds} s`,
+      consoleErrors.length === 0 ? null : `${consoleErrors.length} console error(s)`,
+    ].filter(Boolean);
+    lines.push(
+      '',
+      `<details${status === 'failed' ? ' open' : ''}>`,
+      `<summary>${icon} ${name}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}</summary>`,
+      ...messageBlock('Failure', scenario.error ? [scenario.error] : []),
+      ...messageBlock('Page errors', scenario.pageErrors),
+      ...messageBlock('Requests to other origins', scenario.unexpectedOrigins),
+      ...messageBlock('Console errors', consoleErrors),
+    );
+    if (withImages && image) lines.push('', `![${name}](./verify-evidence/${name}/${image})`);
+    lines.push('', '</details>');
+  }
+  return lines.join('\n');
+}
+
+// Failures first, then what did not run: the order the comment shows things in.
+function inDisplayOrder(items) {
+  return ['failed', 'not run', 'passed'].flatMap((status) =>
+    items.filter((item) => item.status === status),
+  );
 }
 
 export function attachments(inputs) {
-  return inDisplayOrder(inputs.screenshots ?? []).flatMap((shot) =>
+  const screenshots = inDisplayOrder(inputs.screenshots ?? []).flatMap((shot) =>
     shot.status === 'failed'
       ? [`pr-screenshots/failed/${shot.actual}`, `pr-screenshots/failed/${shot.diff}`]
       : [`pr-screenshots/current/${shot.current}`],
   );
+  const verification = inDisplayOrder(inputs.verify ?? [])
+    .filter((scenario) => scenario.image)
+    .map((scenario) => `verify-evidence/${scenario.name}/${scenario.image}`);
+  return [...screenshots, ...verification];
 }
 
 export function buildReport(inputs, { withImages }) {
@@ -310,6 +423,8 @@ export function buildReport(inputs, { withImages }) {
     summaryTable(inputs),
     '',
     coverageTable(inputs),
+    '',
+    verificationSection(inputs, withImages),
     '',
     screenshotSection(inputs, withImages),
     '',

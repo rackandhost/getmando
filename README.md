@@ -238,13 +238,13 @@ controller's own defaults) — the shipped Ingress is HTTP-only.
 ### Image pinning
 
 The base pins the image **by digest**, so an applied manifest runs exactly what was reviewed — a
-tag can be repushed upstream, a digest cannot. The release tag (`v3.0.0` at the time of writing)
+tag can be repushed upstream, a digest cannot. The release tag (`v3.0.1` at the time of writing)
 is recorded as a comment next to the digest; the publish workflow rewrites both automatically on
 every push to `main`.
 
 **Which reference wins?** Under `kubectl apply -k` (and under Flux/Argo CD, which consume the
 same base) the digest replaces the Deployment's `image:` tag outright — the cluster runs
-`ghcr.io/rackandhost/getmando@sha256:…`, never the tag. The `:v3.0.0` visible in
+`ghcr.io/rackandhost/getmando@sha256:…`, never the tag. The `:v3.0.1` visible in
 `deployment.yaml` is a readable fallback for humans, kept in sync by the same release pipeline.
 
 > **Avoid `kubectl apply -f deploy/kubernetes/deployment.yaml`.** It bypasses the digest pin
@@ -257,7 +257,7 @@ To track a different version, override it in your overlay with the standard Kust
 ```yaml
 images:
   - name: ghcr.io/rackandhost/getmando
-    newTag: v3.0.0
+    newTag: v3.0.1
 ```
 
 ### Clusters without a default StorageClass (vanilla Talos)
@@ -663,10 +663,10 @@ Semantics and guarantees:
 
 ### Prerequisites
 
-- Node.js 22 LTS (recommended; matches the version used in CI)
+- Node.js 24 LTS (recommended; matches the version used in CI)
 - npm 11+
 
-GitHub Actions CI runs on Node.js 22 LTS, and using the same version locally is recommended.
+GitHub Actions CI runs on Node.js 24 LTS, and using the same version locally is recommended.
 
 ### Setup
 
@@ -756,7 +756,7 @@ Build artifacts are created in the `dist/` directory.
 
 ## 🗺️ Roadmap
 
-### Current Release (v3.0.0)
+### Current Release (v3.0.1)
 - ✅ Core dashboard functionality
 - ✅ YAML configuration
 - ✅ Search and filtering
