@@ -173,7 +173,7 @@ describe('GET /api/capabilities', () => {
     const response = await app.inject({ method: 'GET', url: '/api/capabilities' });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ write: true });
+    expect(response.json()).toEqual({ write: true, hasBackups: false });
     expect(response.body).not.toContain(token);
   });
 
@@ -183,7 +183,7 @@ describe('GET /api/capabilities', () => {
     const response = await app.inject({ method: 'GET', url: '/api/capabilities' });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ write: false });
+    expect(response.json()).toEqual({ write: false, hasBackups: false });
   });
 });
 
@@ -462,5 +462,114 @@ describe('POST /api/config — body size limit and malformed JSON', () => {
     expect(body.status).toBe('invalid');
     expect(body.errors).toEqual([expect.objectContaining({ path: [] })]);
     await expect(readFile(targetPath, 'utf8')).rejects.toThrow(/ENOENT/);
+  });
+});
+
+describe('backups through the API', () => {
+  let dir: string;
+  let targetPath: string;
+  const headers = { 'x-config-token': token };
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'config-write-api-'));
+    targetPath = join(dir, 'dashboard.yaml');
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const start = () => buildApp({ configWriteToken: token, targetPath });
+
+  const save = (app: ReturnType<typeof start>, title: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers,
+      payload: { ...validConfig, metadata: { ...validConfig.metadata, title } },
+    });
+
+  const list = async (app: ReturnType<typeof start>): Promise<{ id: string }[]> =>
+    (await app.inject({ method: 'GET', url: '/api/backups', headers })).json().backups;
+
+  it('lists, serves and deletes what saving backed up', async () => {
+    const app = start();
+    await writeFile(targetPath, '# by hand\n', 'utf8');
+    await save(app, 'New');
+
+    const [{ id }] = await list(app);
+    const content = await app.inject({ method: 'GET', url: `/api/backups/${id}`, headers });
+    const capabilities = await app.inject({ method: 'GET', url: '/api/capabilities' });
+
+    expect(content.body).toBe('# by hand\n');
+    expect(content.headers['content-type']).toBe('text/yaml; charset=utf-8');
+    expect(capabilities.json()).toEqual({ write: true, hasBackups: true });
+    expect(capabilities.body).not.toContain(id);
+
+    const deleted = await app.inject({ method: 'DELETE', url: `/api/backups/${id}`, headers });
+
+    expect(deleted.statusCode).toBe(204);
+    await expect(list(app)).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['GET', '/api/backups'],
+    ['GET', '/api/backups/ID'],
+    ['DELETE', '/api/backups/ID'],
+  ] as const)('answers 401 to %s %s without the token, deleting nothing', async (method, url) => {
+    const app = start();
+    await save(app, 'First');
+    await save(app, 'Second');
+    const [{ id }] = await list(app);
+
+    const response = await app.inject({ method, url: url.replace('ID', id) });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body).not.toContain('First');
+    await expect(list(app)).resolves.toHaveLength(1);
+  });
+
+  it.each(['..%2Fdashboard.yaml', 'dashboard-20261230-101500-abcdef.yaml'])(
+    'answers 404 for %s',
+    async (id) => {
+      const app = start();
+      await save(app, 'First');
+
+      for (const method of ['GET', 'DELETE'] as const) {
+        const response = await app.inject({ method, url: `/api/backups/${id}`, headers });
+        expect(response.statusCode).toBe(404);
+      }
+      await expect(readFile(targetPath, 'utf8')).resolves.toContain('First');
+    },
+  );
+
+  it('does not put server paths in an error', async () => {
+    await writeFile(join(dir, 'backups'), 'not a folder', 'utf8');
+
+    const response = await start().inject({ method: 'GET', url: '/api/backups', headers });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.body).not.toContain(dir);
+  });
+
+  it('holds the retention limit under simultaneous saves', async () => {
+    const app = start();
+    const limited = (title: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/config',
+        headers,
+        payload: {
+          ...validConfig,
+          metadata: { ...validConfig.metadata, title },
+          settings: { backups: 2 },
+        },
+      });
+
+    const responses = await Promise.all(['a', 'b', 'c', 'd', 'e'].map(limited));
+
+    expect(responses.map((response) => response.statusCode)).toEqual([200, 200, 200, 200, 200]);
+    await expect(list(app)).resolves.toHaveLength(2);
+    await expect(readFile(targetPath, 'utf8')).resolves.toContain('title: e');
   });
 });
