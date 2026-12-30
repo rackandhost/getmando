@@ -540,6 +540,7 @@ bookmarks:
 | `showSeconds`          | `boolean`       | `false`          | -                            | Show seconds in clock                         |
 | `showDate`             | `boolean`       | `false`          | -                            | Show date in clock                            |
 | `itemsPerRow`          | `number`        | `4`              | `1-10`                       | Apps per row on desktop (horizontal layout only) |
+| `backups`              | `number`        | `5`              | `0-50`                       | Previous versions of the file kept in `backups/` when the editor saves; `0` makes none |
 | `allowBookmarks`       | `boolean`       | `false`          | -                            | Enable bookmarks section                      |
 | `showAllCategory`      | `boolean`       | `true`           | -                            | Show "All" category filter                    |
 | `showDescriptions`     | `boolean`       | `true`           | -                            | Show app descriptions in cards                |
@@ -602,6 +603,7 @@ settings:
   showSeconds: false
   showDate: true
   itemsPerRow: 5
+  backups: 5
   allowBookmarks: true
   showAllCategory: true
   showDescriptions: true

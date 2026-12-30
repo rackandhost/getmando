@@ -109,6 +109,8 @@ export const DashboardSettingsSchema = z.object({
     .default([]),
   lightBackgroundImage: z.string().default('background-light.jpg'),
   darkBackgroundImage: z.string().default('background.jpg'),
+  /** Previous versions of the file the sidecar keeps in `backups/`; 0 stops making them. */
+  backups: z.number().int().min(0).max(50).default(5),
 });
 
 /**
@@ -250,6 +252,7 @@ export const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
     searchEngines: [],
     lightBackgroundImage: 'background-light.jpg',
     darkBackgroundImage: 'background.jpg',
+    backups: 5,
   },
 };
 

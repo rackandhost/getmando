@@ -43,6 +43,7 @@ const configWith = (
     showSeconds: false,
     showDate: false,
     itemsPerRow: 4,
+    backups: 5,
     allowBookmarks: false,
     showAllCategory: true,
     showDescriptions: true,

@@ -650,6 +650,20 @@ describe('ConfiguratorPageComponent', () => {
     );
   });
 
+  it('edits how many backups to keep, and keeps an emptied field from meaning none', async () => {
+    const user = userEvent.setup();
+    await render(ConfiguratorPageComponent, {
+      providers: defaultProviders(),
+    });
+    const field = screen.getByLabelText('Backups to keep');
+
+    await user.clear(field);
+    expect(store.updateSettings).toHaveBeenLastCalledWith({ backups: NaN });
+
+    await user.type(field, '7');
+    expect(store.updateSettings).toHaveBeenLastCalledWith({ backups: 7 });
+  });
+
   it('associates a settings validation error with its field', async () => {
     validationErrors.set([
       { path: ['settings', 'itemsPerRow'], message: 'Items per row must be between 1 and 10.' },

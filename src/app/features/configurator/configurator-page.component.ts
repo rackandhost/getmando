@@ -303,6 +303,12 @@ export class ConfiguratorPageComponent {
     this.store.updateSettings({ [field]: checked } as Partial<DashboardSettings>);
   }
 
+  /** An emptied field is invalid, not 0: 0 would silently stop the backups. */
+  protected updateBackups(event: Event): void {
+    const value = this.inputValue(event);
+    this.store.updateSettings({ backups: value === '' ? NaN : Number(value) });
+  }
+
   /** Theme, date position and layout: the value comes from a choice control, already one of its options. */
   protected setSettingChoice(field: 'theme' | 'datePosition' | 'layout', value: string): void {
     this.store.updateSettings({ [field]: value } as Partial<DashboardSettings>);
