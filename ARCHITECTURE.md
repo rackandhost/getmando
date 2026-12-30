@@ -554,8 +554,9 @@ workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for 
 The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
 build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
 mount, and requires `/health` and then `/api/capabilities` through nginx to answer `{"write":false}`
-within 30 seconds each, which proves the sidecar bundle exists and starts. It prints the container logs
-on failure.
+within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
+`.tmp` files beside a `dashboard.yaml` in the container and requires nginx to serve only the YAML. It
+prints the container logs on failure.
 The `browser` job runs in the `mcr.microsoft.com/playwright` image of the installed Playwright version
 (25 minutes): it builds the production application, runs every Playwright test including the six
 `@visual` screenshots, then both Lighthouse configurations, and uploads `playwright-report/` with
@@ -657,7 +658,8 @@ The [Dockerfile](Dockerfile) has three build stages:
 
 [nginx.conf](nginx.conf) serves the single-page application with an `index.html` fallback. Hashed
 static assets receive long immutable caching; the application shell and dashboard YAML are not
-cached. `/config/dashboard.yaml` aliases `/app/config/dashboard.yaml`, `/api/` is proxied to the
+cached. `/config/dashboard.yaml` (exact match, so no other file of the config directory is served)
+aliases `/app/config/dashboard.yaml`, `/api/` is proxied to the
 sidecar on `127.0.0.1:3000`, `/health` returns HTTP 200, and hidden files are denied. The default
 public YAML is part of a local Angular build, but the container location expects the mounted
 runtime file. `ENTRYPOINT` is `tini -- /entrypoint.sh`, which backgrounds the sidecar and execs
