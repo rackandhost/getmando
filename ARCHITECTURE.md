@@ -89,8 +89,9 @@ public/
 server/                   config-write-api sidecar (own package.json and tests)
   src/
     index.ts              environment parsing, status poller start, listen
-    app.ts                Fastify instance: authenticated POST /api/config, public GET /api/status and GET /api/capabilities
-    write-config.ts       atomic file write with .bak rotation
+    app.ts                Fastify instance: authenticated POST /api/config and /api/backups, public GET /api/status and GET /api/capabilities
+    write-config.ts       atomic file write that keeps the previous version
+    backups.ts            dated copies under backups/: create, list, read, delete, prune
     status-poller.ts      periodic checks of healthCheck apps, in-memory status cache
     status-checker.ts     one reachability check (any HTTP response is up)
 ```
@@ -278,8 +279,11 @@ nginx. It exposes three routes; `POST /api/config` writes the configuration:
    body returns `413`.
 3. A valid config is normalized with `omitBlankBackgroundImages` (shared with the browser export so
    Save and Copy/Download never disagree) and dumped to YAML.
-4. `writeConfigAtomically` writes `dashboard.yaml.tmp`, fsyncs it, copies any existing file to
-   `dashboard.yaml.bak`, then renames the temp file into place. A failure at any step leaves the
+4. `writeConfigAtomically` writes `dashboard.yaml.tmp`, fsyncs it, copies an existing and different
+   file to `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` (UTC), renames the temp file into place
+   and prunes the oldest copies beyond `settings.backups` (`0` makes and deletes none). Saves and
+   deletions run one at a time. `GET /api/backups`, `GET` and `DELETE /api/backups/:id` need the
+   token and only touch files matching that name. A failure at any step leaves the
    live file intact.
 
 [index.ts](server/src/index.ts) reads `CONFIG_WRITE_TOKEN` (empty when unset, so the hook rejects
@@ -553,8 +557,8 @@ actions and the Docker base images weekly, in grouped pull requests. After each 
 workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for the sidecar.
 The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
 build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
-mount, and requires `/health` and then `/api/capabilities` through nginx to answer `{"write":false}`
-within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
+mount, and requires `/health` and then `/api/capabilities` through nginx to answer
+`{"write":false,"hasBackups":false}` within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
 `.tmp` files beside a `dashboard.yaml` in the container and requires nginx to serve only the YAML. It
 prints the container logs on failure.
 The `browser` job runs in the `mcr.microsoft.com/playwright` image of the installed Playwright version
@@ -690,7 +694,7 @@ repository itself.
 | Config schema or defaults      | `dashboard.models.ts`, parser, example YAML                                | Parser and loader specs; fallback; sidecar validation; README          |
 | Mounted-config outcomes        | `YamlLoaderService`, `dashboard.initializer.ts`                            | Retry boundary, each `MountedConfigResult`, warning ownership          |
 | Configurator editing or export | `ConfiguratorStore`, `configurator-page.component`, `YamlCodecService`     | Draft validation, per-field errors, canonical YAML, empty-draft guard  |
-| Config write / Save            | `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, atomic write + `.bak`, proxy path |
+| Config write / Save            | `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, atomic write + backups and retention, proxy path |
 | App status badges              | `AppStatusService`, `app-card`, `status-poller.ts`, `status-checker.ts`    | Opt-in default, any response is up, polls only while monitored         |
 | Sticky dock or header behavior | `ScrollStateService`, `StickyDockDirective`, the page's dock markup        | Pure-core specs, loop-free eligibility, breaker, reduced motion, short viewports |
 | Layout, rail or page chrome   | `SettingsService.layout`, `DashboardComponent`, `AppShellComponent`, `rail/`, `ConfiguratorChrome` | Both layouts at 1920, 834 and 390 px, layout swap keeps place, axe, keyboard walk, horizontal pixel diff |

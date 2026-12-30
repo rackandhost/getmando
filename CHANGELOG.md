@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### New Features
+
+- **Dated backups**: every save from the configurator now keeps the previous file as `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` next to `dashboard.yaml`. How many to keep is the new `settings.backups` (default 5, up to 50; `0` makes none), also in the configurator's Settings. The sidecar lists, serves and deletes them under `/api/backups`, with the write token.
+
+### Changed
+
+- **`dashboard.yaml.bak` is no longer written**: the copy of the previous version now lives in `backups/`. An existing `.bak` is left where it is; point any script that read it at `backups/`.
+
 ### Bug Fixes
 
 - **The previous configuration is no longer public**: the web server answered `/config/dashboard.yaml.bak` (the copy made by every Save from the configurator) and `/config/dashboard.yaml.tmp` to anyone who asked, without the write token. Only `/config/dashboard.yaml` is served now. If the previous configuration held internal addresses you did not mean to expose, treat them as seen.

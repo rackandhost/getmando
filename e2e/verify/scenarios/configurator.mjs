@@ -41,7 +41,8 @@ export default async function ({ page, expect, shot, run }) {
   expect(saved.metadata.title).toBe('Mando Saved');
   expect(saved.settings.layout).toBe('vertical');
   expect(saved.applications.map((app) => app.name)).toContain('Gamma Media');
-  expect((await run.readConfig('.bak')).metadata.title).toBe('Mando Verify');
+  const backups = await run.readBackups();
+  expect(backups.map((backup) => backup.metadata.title)).toEqual(['Mando Verify']);
   await copyFile(run.configPath, `${run.evidence}/dashboard.saved.yaml`);
 
   await page.goto('/');

@@ -125,7 +125,10 @@ When reviewing code, writing security documentation, or doing security research,
   logged, or bundled in the browser.
 - The body is validated with the shared `DashboardConfigSchema` on the server too; client-side
   validation is a convenience, not a boundary.
-- Writes are atomic (`.tmp` + fsync + `.bak` + rename). A failed step must leave the live file intact.
+- Writes are atomic (`.tmp` + fsync + copy into `backups/` + rename). A failed step must leave the
+  live file intact.
+- `/api/backups` routes need the token, only touch files matching the backup name, and never put
+  server paths in a response. nginx must not serve `backups/`.
 - `GET /api/status` and `GET /api/capabilities` are unauthenticated and read-only by design. They
   must never expose URLs, `healthCheckUrl`, tokens, or other configuration.
 - CI audits production dependencies at the `critical` level (app and `server/`). An advisory that

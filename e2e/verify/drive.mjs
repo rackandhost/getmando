@@ -1,7 +1,7 @@
 // Runs one scenario headless against the instance verify-mando.sh launched and records the proof:
 // screenshots, ARIA snapshots, report.json and a Playwright trace. Exits 1 on a failed assertion,
 // an uncaught page error or a request to an unexpected origin.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -86,7 +86,14 @@ const run = {
   token: VERIFY_TOKEN,
   evidence,
   configPath: VERIFY_CONFIG,
-  readConfig: async (suffix = '') => load(await readFile(VERIFY_CONFIG + suffix, 'utf8')),
+  readConfig: async () => load(await readFile(VERIFY_CONFIG, 'utf8')),
+  readBackups: async () => {
+    const directory = path.join(path.dirname(VERIFY_CONFIG), 'backups');
+    const names = await readdir(directory).catch(() => []);
+    return Promise.all(
+      names.map(async (file) => load(await readFile(path.join(directory, file), 'utf8'))),
+    );
+  },
 };
 
 try {

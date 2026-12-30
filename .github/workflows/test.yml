@@ -184,13 +184,13 @@ jobs:
         run: |
           for attempt in $(seq 1 30); do
             body=$(curl -fsS http://localhost:8080/api/capabilities || true)
-            if [ "$body" = '{"write":false}' ]; then exit 0; fi
+            if [ "$body" = '{"write":false,"hasBackups":false}' ]; then exit 0; fi
             sleep 1
           done
-          echo "expected {\"write\":false} from /api/capabilities, got: ${body}" >&2
+          echo "expected {\"write\":false,\"hasBackups\":false} from /api/capabilities, got: ${body}" >&2
           exit 1
 
-      # The config directory also holds files next to the YAML (the sidecar's .bak and .tmp): only
+      # The config directory also holds files next to the YAML (backups/, .tmp, an old .bak): only
       # the exact path may be served. Other paths fall back to the SPA page with a 200, so this
       # asserts on the content, not on the status.
       - name: Check that only dashboard.yaml is served from the config directory
