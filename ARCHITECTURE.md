@@ -230,7 +230,9 @@ consumes. It changes nothing on its own; the only write path is the explicit Sav
   `validationErrors` instead of replacing the draft.
 
 `BackupListComponent`, also in `Data`, lists, restores, downloads and deletes the server's backups
-through `ConfigWriteService`. `ConfiguratorStore.restoreBackup` puts one into the draft, keeping the
+through `ConfigWriteService`. `Changes` reads one backup, parses it like the saved file and shows what
+`describeChanges` (`config-diff.ts`) finds against `ConfiguratorStore.savedConfig`; the sidecar is not
+involved beyond serving the file. `ConfiguratorStore.restoreBackup` puts one into the draft, keeping the
 draft's `settings.backups`; an invalid one leaves the draft alone. The page asks
 `GET /api/capabilities` again after a save and after a deletion, and owns the single token prompt
 (save bar or `Data`).

@@ -316,6 +316,7 @@
         class="mt-7 border-t border-line pt-6"
         [capabilities]="capabilities()"
         [promptOpen]="tokenPrompt() === 'backups'"
+        [saved]="store.savedConfig()"
         (restored)="restoreBackup($event)"
         (deleted)="loadCapabilities()"
         (promptRequested)="tokenPrompt.set('backups')"

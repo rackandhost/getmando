@@ -310,8 +310,10 @@ YAML file, reload the saved configuration, and **copy** or **download** the draf
 `dashboard.yaml`. Copy and download happen entirely in the browser and never touch the server.
 
 **Restore backup**, in the same section, lists the previous versions the server kept, newest first.
-Each can be restored into the editor (nothing changes on the server until you press Save; your
-current **Backups to keep** value is kept), downloaded or deleted. It needs the write token.
+**Changes** shows what restoring one would add, remove or change compared with your saved
+configuration (a renamed item shows as removed and added). Each can be restored into the editor
+(nothing changes on the server until you press Save; your current **Backups to keep** value is
+kept), downloaded or deleted. It needs the write token.
 
 The **Layout** control in the Settings section chooses how the dashboard and the editor itself are
 arranged (see `settings.layout` below). Picking one changes the draft only; the page switches

@@ -22,6 +22,15 @@ export default async function ({ page, expect, shot, run }) {
   await expect(list.getByRole('listitem')).toHaveCount(1);
   await shot('list');
 
+  const toggle = list.getByRole('button', { name: /^Changes in / });
+  await toggle.click();
+  await expect(
+    page.getByRole('list', { name: 'What restoring changes' }).getByRole('listitem'),
+    'the title is the only thing that differs',
+  ).toHaveText(['Changes metadata: title (Mando Changed → Mando Verify)']);
+  await shot('changes');
+  await toggle.click();
+
   const downloading = page.waitForEvent('download');
   await list.getByRole('button', { name: /^Download / }).click();
   const download = await downloading;
@@ -46,6 +55,13 @@ export default async function ({ page, expect, shot, run }) {
   await page.reload();
   await restore.click();
   await expect(list.getByRole('listitem')).toHaveCount(2);
+  await list
+    .getByRole('button', { name: /^Changes in / })
+    .first()
+    .click();
+  await expect(list).toContainText('nothing to compare with');
+  await page.reload();
+  await restore.click();
 
   for (const left of [1, 0]) {
     await list

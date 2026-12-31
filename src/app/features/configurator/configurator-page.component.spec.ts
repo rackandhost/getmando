@@ -107,11 +107,13 @@ describe('ConfiguratorPageComponent', () => {
   };
   const isDirty = signal(false);
   const canReloadSavedConfig = signal(false);
+  const savedConfig = signal<DashboardConfig | undefined>(undefined);
 
   const store = {
     draft,
     isDirty,
     canReloadSavedConfig,
+    savedConfig,
     validationErrors,
     updateMetadata: vi.fn(),
     updateSettings: vi.fn(),

@@ -1,8 +1,13 @@
 import { render, screen, waitFor } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
-import { of } from 'rxjs';
+import { dump } from 'js-yaml';
+import { of, Subject } from 'rxjs';
 
 import { expectNoAxeViolations } from '../../../../testing/a11y';
+import {
+  DEFAULT_DASHBOARD_CONFIG,
+  type DashboardConfig,
+} from '../../../core/models/dashboard.models';
 import { ConfigExportService } from '../../../core/services/config-export.service';
 import {
   ConfigWriteService,
@@ -14,6 +19,26 @@ import { BackupListComponent } from './backup-list.component';
 const NEWER = 'dashboard-20261231-101500-aaaaaa.yaml';
 const OLDER = 'dashboard-20261230-101500-bbbbbb.yaml';
 const READY: ServerCapabilities = { reachable: true, write: true, hasBackups: true };
+const SAVED: DashboardConfig = {
+  ...DEFAULT_DASHBOARD_CONFIG,
+  categories: [{ id: 'media', name: 'Media' }],
+  applications: [
+    {
+      id: 'plex',
+      name: 'Plex',
+      description: '',
+      url: 'https://plex.example.test',
+      icon: { type: 'name', value: 'plex' },
+      category: 'media',
+      openNewTab: true,
+      tags: [],
+      favorite: false,
+      healthCheck: false,
+    },
+  ],
+};
+const RETITLED = dump({ ...SAVED, metadata: { ...SAVED.metadata, title: 'Before' } });
+const RETITLED_LINE = `Changes metadata: title (${SAVED.metadata.title} → Before)`;
 
 describe('BackupListComponent', () => {
   const entries = [
@@ -38,7 +63,10 @@ describe('BackupListComponent', () => {
     service.deleteBackup.mockReturnValue(of({ status: 'ok', value: undefined }));
   });
 
-  const setup = async (capabilities: ServerCapabilities | undefined = READY) => {
+  const setup = async (
+    capabilities: ServerCapabilities | undefined = READY,
+    saved: DashboardConfig | undefined = SAVED,
+  ) => {
     const on = {
       restored: vi.fn(),
       deleted: vi.fn(),
@@ -46,7 +74,7 @@ describe('BackupListComponent', () => {
       promptClosed: vi.fn(),
     };
     const view = await render(BackupListComponent, {
-      inputs: { capabilities, promptOpen: false },
+      inputs: { capabilities, promptOpen: false, saved },
       on,
       providers: [
         { provide: ConfigWriteService, useValue: service },
@@ -114,6 +142,73 @@ describe('BackupListComponent', () => {
 
     expect(service.readBackup).toHaveBeenCalledWith(OLDER);
     expect(on.restored).toHaveBeenCalledWith('# kept\nmetadata: {}\n');
+  });
+
+  it('shows what restoring one backup would change, and hides it again', async () => {
+    service.readBackup.mockReturnValue(of({ status: 'ok', value: RETITLED }));
+    const { view, on, user } = await setup();
+    await user.click(trigger());
+    const toggle = screen.getByRole('button', { name: `Changes in ${OLDER}` });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggle);
+
+    expect(service.readBackup).toHaveBeenCalledExactlyOnceWith(OLDER);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const changes = screen.getByRole('list', { name: 'What restoring changes' });
+    expect(changes).toHaveTextContent(RETITLED_LINE);
+    expect(on.restored).not.toHaveBeenCalled();
+    await expectNoAxeViolations(view.container);
+
+    await user.click(toggle);
+    expect(screen.queryByText(RETITLED_LINE)).not.toBeInTheDocument();
+  });
+
+  it('follows the saved configuration while the changes are open', async () => {
+    service.readBackup.mockReturnValue(of({ status: 'ok', value: RETITLED }));
+    const { view, user } = await setup();
+    await user.click(trigger());
+    await user.click(screen.getByRole('button', { name: `Changes in ${OLDER}` }));
+
+    view.fixture.componentRef.setInput('saved', {
+      ...SAVED,
+      metadata: { ...SAVED.metadata, title: 'Before' },
+    });
+    view.fixture.detectChanges();
+
+    expect(screen.getByText(/would change nothing/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['the backup is invalid', 'metadata: [', SAVED, /not a valid configuration/],
+    ['the saved file cannot be read', RETITLED, undefined, /nothing to compare with/],
+  ])('says so when %s', async (_label, content, saved, message) => {
+    service.readBackup.mockReturnValue(of({ status: 'ok', value: content }));
+    const { view, user } = await setup();
+    view.fixture.componentRef.setInput('saved', saved);
+    await user.click(trigger());
+
+    await user.click(screen.getByRole('button', { name: `Changes in ${OLDER}` }));
+
+    expect(screen.getByText(message)).toBeInTheDocument();
+  });
+
+  it('ignores a late answer for a row that is no longer open', async () => {
+    const older = new Subject<unknown>();
+    service.readBackup.mockImplementation((id: string) =>
+      id === OLDER ? older : of({ status: 'ok', value: dump(SAVED) }),
+    );
+    const { view, user } = await setup();
+    await user.click(trigger());
+
+    await user.click(screen.getByRole('button', { name: `Changes in ${OLDER}` }));
+    await user.click(screen.getByRole('button', { name: `Changes in ${NEWER}` }));
+    older.next({ status: 'ok', value: RETITLED });
+    older.complete();
+    await view.fixture.whenStable();
+
+    expect(screen.getByText(/would change nothing/)).toBeInTheDocument();
+    expect(screen.queryByText(RETITLED_LINE)).not.toBeInTheDocument();
   });
 
   it('downloads the exact content under the backup name', async () => {

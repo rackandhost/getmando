@@ -114,9 +114,12 @@ export class ConfiguratorStore {
   readonly draft = this.draftState.asReadonly();
   readonly isDirty = this.dirtyState.asReadonly();
   readonly validationErrors = this.validationErrorState.asReadonly();
-  readonly canReloadSavedConfig = computed(
-    () => this.yamlLoader.mountedConfigResult()?.status === 'valid',
-  );
+  /** What is on the server, when it is a valid configuration. */
+  readonly savedConfig = computed(() => {
+    const result = this.yamlLoader.mountedConfigResult();
+    return result?.status === 'valid' ? result.config : undefined;
+  });
+  readonly canReloadSavedConfig = computed(() => this.savedConfig() !== undefined);
 
   constructor() {
     // The draft starts from the saved configuration when there is a valid one, and empty otherwise.
