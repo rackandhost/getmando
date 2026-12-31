@@ -4,10 +4,7 @@ export default async function ({ page, expect, shot, run }) {
   await page.goto('/');
   await page.getByRole('link', { name: 'Open configurator' }).click();
   await expect(page).toHaveURL(/\/configure$/);
-  await expect(page.getByRole('button', { name: /^Load mounted YAML/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('button', { name: 'Reload saved configuration' })).toBeVisible();
 
   await page.getByRole('textbox', { name: 'Dashboard title' }).fill('Mando Saved');
   await page.getByRole('button', { name: 'Edit Beta Media' }).click();

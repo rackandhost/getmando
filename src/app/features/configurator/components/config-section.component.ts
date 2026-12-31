@@ -12,7 +12,7 @@ export function configSectionId(section: string): string {
 }
 
 /**
- * One numbered section card of the configurator (`01`–`07`): a labelled region with its heading,
+ * One numbered section card of the configurator (`01`–`06`): a labelled region with its heading,
  * description and an optional action beside the heading (`[sectionAction]`). The number is
  * decorative, the side navigation carries it for assistive technology.
  */
@@ -28,7 +28,7 @@ export class ConfigSectionComponent {
   readonly number = input('');
   readonly title = input.required<string>();
   readonly description = input('');
-  /** Keeps a long description to a readable line length (the Export text is 640 px wide in the design). */
+  /** Keeps a long description to a readable line length (640 px). */
   readonly narrowDescription = input(false, { transform: booleanAttribute });
 
   protected readonly id = computed(() => configSectionId(this.section()));

@@ -221,13 +221,17 @@ The `configure` route renders a browser-only editor that produces the same YAML 
 consumes. It changes nothing on its own; the only write path is the explicit Save action.
 
 `ConfiguratorStore` (provided per route) holds a `ConfiguratorDraft` signal plus `isDirty` and
-`validationErrors`. Three entry points seed the draft:
+`validationErrors`. The draft starts from the saved configuration when `mountedConfigResult()` is
+`valid`, and empty otherwise. The `Data` section replaces it:
 
-- **Start empty** — a blank draft.
-- **Load mounted YAML** — offered only when `mountedConfigResult()` is `valid`; clones the running
-  configuration into the draft.
-- **Import local YAML** — parses a picked file through `YamlCodecService`; failures populate
+- **Start empty** — a blank draft, unsaved if it replaces a saved configuration.
+- **Reload saved configuration** — offered only when there is a valid one; discards the edits.
+- **Import YAML** — parses a picked file through `YamlCodecService`; failures populate
   `validationErrors` instead of replacing the draft.
+
+The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
+the unsaved-changes status and the write-token prompt (`TokenPromptComponent`). While it is mounted
+the document's `scroll-padding-bottom` equals its height, so it never covers a focused field.
 
 Edits go through typed store methods (`updateMetadata`, `addCategory`, `updateApplication`,
 `moveBookmark`, and so on). `toDashboardConfig()` runs the shared `DashboardConfigSchema` and
@@ -251,8 +255,9 @@ Output paths:
   canonical YAML through `YamlCodecService`; `ConfigExportService` performs the clipboard or
   blob-download effect and its notification.
 - **Save to server** — posts the validated config to the write sidecar via `ConfigWriteService`. A
-  missing token opens an inline prompt; the token is kept in `localStorage` under
-  `config-write-token` and cleared on a `401`. On success the store is marked clean and
+  missing token opens the prompt in the save bar; the token is kept in `localStorage` under
+  `config-write-token` and cleared on a `401`. On success the store is marked clean (unless the draft
+  was edited while the request was in flight) and
   `YamlLoaderService.refreshMountedConfig()` re-fetches the YAML and installs it into live
   `AppService` state, so the dashboard reflects the save without a reload. The editor asks
   `ConfigWriteService.isWriteEnabled()` (`GET /api/capabilities`) and disables Save, with the reason

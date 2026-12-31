@@ -60,7 +60,7 @@ describe('ConfiguratorStore', () => {
 
       const entered = TestBed.runInInjectionContext(() => new ConfiguratorStore());
 
-      expect(entered.source()).toBe('mounted');
+      expect(entered.canReloadSavedConfig()).toBe(true);
       expect(entered.isDirty()).toBe(false);
       expect(entered.draft().applications.map((app) => app.id)).toEqual(['plex']);
       expect(notifications.success).not.toHaveBeenCalled();
@@ -71,12 +71,12 @@ describe('ConfiguratorStore', () => {
       { status: 'invalid', errors: [{ path: [], message: 'bad' }] },
       { status: 'unavailable', message: 'Unavailable' },
       undefined,
-    ])('leaves the starting point unchosen when the mounted YAML is %j', (result) => {
+    ])('starts with an empty draft when the saved configuration is %j', (result) => {
       mountedConfigResult.set(result);
 
       const entered = TestBed.runInInjectionContext(() => new ConfiguratorStore());
 
-      expect(entered.source()).toBeNull();
+      expect(entered.canReloadSavedConfig()).toBe(false);
       expect(entered.draft().applications).toEqual([]);
     });
   });
@@ -84,7 +84,7 @@ describe('ConfiguratorStore', () => {
   it('starts with an editable empty draft when mounted YAML is unavailable', () => {
     mountedConfigResult.set({ status: 'unavailable', message: 'Unavailable' });
 
-    expect(store.canLoadMountedConfig()).toBe(false);
+    expect(store.canReloadSavedConfig()).toBe(false);
     expect(store.draft()).toEqual({
       metadata: DEFAULT_DASHBOARD_CONFIG.metadata,
       categories: [],
@@ -105,19 +105,18 @@ describe('ConfiguratorStore', () => {
     expect(notifications.success).toHaveBeenCalledWith('Started a new empty configuration draft.');
   });
 
-  it('offers and loads only a valid mounted configuration as the initial draft', () => {
+  it('discards the edits when the saved configuration is reloaded', () => {
     mountedConfigResult.set({ status: 'valid', config: validConfig });
+    store.updateMetadata({ title: 'Edited' });
 
-    expect(store.canLoadMountedConfig()).toBe(true);
-
-    store.loadMountedConfig();
+    store.reloadSavedConfig();
 
     expect(store.draft()).toEqual({
       ...validConfig,
       settings: { ...validConfig.settings, lightBackgroundImage: '', darkBackgroundImage: '' },
     });
     expect(store.isDirty()).toBe(false);
-    expect(notifications.success).toHaveBeenCalledWith('Loaded the mounted dashboard YAML.');
+    expect(notifications.success).toHaveBeenCalledWith('Reloaded the saved configuration.');
   });
 
   it('keeps a background image that differs from the built-in default when loading', () => {
@@ -127,48 +126,29 @@ describe('ConfiguratorStore', () => {
     };
     mountedConfigResult.set({ status: 'valid', config: configWithCustomBackground });
 
-    store.loadMountedConfig();
+    store.reloadSavedConfig();
 
     expect(store.draft().settings.lightBackgroundImage).toBe('custom-light.jpg');
     expect(store.draft().settings.darkBackgroundImage).toBe('');
   });
 
-  it('does not notify when loading the mounted config is unavailable', () => {
+  it('does not notify when there is no saved configuration to reload', () => {
     mountedConfigResult.set({ status: 'unavailable', message: 'Unavailable' });
 
-    store.loadMountedConfig();
+    store.reloadSavedConfig();
 
     expect(notifications.success).not.toHaveBeenCalled();
   });
 
-  describe('starting point', () => {
-    it('has no chosen starting point until the user picks one', () => {
-      expect(store.source()).toBeNull();
-    });
+  it.each([
+    ['replaces a saved configuration', { status: 'valid', config: validConfig } as const, true],
+    ['replaces nothing on a first run', { status: 'missing' } as const, false],
+  ])('marks an empty draft unsaved only when it %s', (_label, saved, dirty) => {
+    mountedConfigResult.set(saved);
 
-    it('records starting empty, loading the mounted YAML and a successful import', () => {
-      mountedConfigResult.set({ status: 'valid', config: validConfig });
-      codec.parse.mockReturnValue({ success: true, config: validConfig });
+    store.startEmpty();
 
-      store.startEmpty();
-      expect(store.source()).toBe('empty');
-
-      store.loadMountedConfig();
-      expect(store.source()).toBe('mounted');
-
-      store.importLocalYaml('metadata: {}');
-      expect(store.source()).toBe('import');
-    });
-
-    it('keeps the previous starting point when an import is invalid or the mounted YAML is unavailable', () => {
-      store.startEmpty();
-      codec.parse.mockReturnValue({ success: false, errors: [{ path: [], message: 'Invalid.' }] });
-
-      store.importLocalYaml('invalid: yaml');
-      store.loadMountedConfig();
-
-      expect(store.source()).toBe('empty');
-    });
+    expect(store.isDirty()).toBe(dirty);
   });
 
   it('imports valid YAML into the draft and marks it dirty without browser persistence', () => {

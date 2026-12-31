@@ -15,7 +15,6 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroArrowDownTray,
   heroArrowUpTray,
-  heroCheck,
   heroClipboardDocument,
   heroDocument,
   heroServerStack,
@@ -55,6 +54,7 @@ import { ConfigSectionComponent, configSectionId } from './components/config-sec
 import { ConfiguratorStore } from './configurator.store';
 import { LayoutPickerComponent } from './components/layout-picker.component';
 import { DefaultThemePickerComponent } from './components/default-theme-picker.component';
+import { SaveBarComponent } from './components/save-bar.component';
 import { ConfiguratorHorizontalChromeComponent } from './chrome/configurator-horizontal-chrome.component';
 import { ConfiguratorVerticalChromeComponent } from './chrome/configurator-vertical-chrome.component';
 import {
@@ -86,13 +86,12 @@ type BooleanSetting = Extract<
 >;
 
 const SECTIONS = [
-  { id: 'start', label: 'Starting point' },
   { id: 'metadata', label: 'Metadata' },
   { id: 'settings', label: 'Settings' },
   { id: 'categories', label: 'Categories' },
   { id: 'applications', label: 'Applications' },
   { id: 'bookmarks', label: 'Bookmarks' },
-  { id: 'export', label: 'Export' },
+  { id: 'data', label: 'Data' },
 ].map((section, index) => ({
   ...section,
   number: String(index + 1).padStart(2, '0'),
@@ -109,6 +108,7 @@ const SECTIONS = [
     DefaultThemePickerComponent,
     AppSwitchComponent,
     ConfigSectionComponent,
+    SaveBarComponent,
     ConfiguratorHorizontalChromeComponent,
     ConfiguratorVerticalChromeComponent,
   ],
@@ -116,7 +116,6 @@ const SECTIONS = [
     provideIcons({
       heroArrowDownTray,
       heroArrowUpTray,
-      heroCheck,
       heroClipboardDocument,
       heroDocument,
       heroServerStack,
@@ -210,16 +209,11 @@ export class ConfiguratorPageComponent {
 
   protected readonly draft = this.store.draft;
   protected readonly validationErrors = this.store.validationErrors;
-  protected readonly startingPoint = this.store.source;
-  protected readonly mountedPath = this.yamlLoader.mountedPath;
-  /** Export actions (mockup `config-5-export`): 44 px, radius 10; secondary on `--surface-2`, primary on `--accent`. */
+  /** Data actions: 44 px, radius 10, on `--surface-2`. */
   protected readonly secondaryActionClass =
-    'flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-200 hover:bg-line disabled:cursor-not-allowed disabled:opacity-60';
-  protected readonly primaryActionClass =
-    'flex h-11 items-center gap-2 rounded-[10px] bg-accent text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60';
+    'flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
   protected readonly isSavingToServer = signal(false);
   protected readonly showTokenPrompt = signal(false);
-  protected readonly pendingToken = signal('');
   protected readonly searchEngineOptions: readonly DashboardSettings['searchEngines'][number][] = [
     'google',
     'duckduckgo',
@@ -251,14 +245,6 @@ export class ConfiguratorPageComponent {
     { value: 'bottom', label: 'Bottom' },
   ];
 
-  protected startEmpty(): void {
-    this.store.startEmpty();
-  }
-
-  protected canLoadMountedConfig(): boolean {
-    return this.store.canLoadMountedConfig();
-  }
-
   /** `applications[6].category` for `['applications', '6', 'category']`; empty when the error has no field. */
   protected formatPath(path: readonly string[]): string {
     return path.reduce(
@@ -272,10 +258,6 @@ export class ConfiguratorPageComponent {
     );
   }
 
-  protected loadMountedConfig(): void {
-    this.store.loadMountedConfig();
-  }
-
   protected async importLocalYaml(event: Event): Promise<void> {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
@@ -283,6 +265,8 @@ export class ConfiguratorPageComponent {
 
     this.store.importLocalYaml(await this.readFileText(file));
     input.value = '';
+    // The summary is at the top of the page and Import at the bottom.
+    if (this.validationErrors().length > 0) this.revealErrors();
   }
 
   protected updateMetadata(field: keyof DashboardMetadata, event: Event): void {
@@ -480,12 +464,8 @@ export class ConfiguratorPageComponent {
     await this.performSave(config);
   }
 
-  protected async confirmToken(): Promise<void> {
-    const token = this.pendingToken().trim();
-    if (!token) return;
-
+  protected async confirmToken(token: string): Promise<void> {
     this.configWrite.setToken(token);
-    this.pendingToken.set('');
     this.showTokenPrompt.set(false);
 
     const config = this.exportableConfig();
@@ -494,22 +474,15 @@ export class ConfiguratorPageComponent {
     await this.performSave(config);
   }
 
-  protected cancelTokenPrompt(): void {
-    this.showTokenPrompt.set(false);
-    this.pendingToken.set('');
-  }
-
-  protected updatePendingToken(event: Event): void {
-    this.pendingToken.set(this.inputValue(event));
-  }
-
   private async performSave(config: DashboardConfig): Promise<void> {
     this.isSavingToServer.set(true);
+    const sent = this.draft();
     const result = await firstValueFrom(this.configWrite.save(config));
     this.isSavingToServer.set(false);
 
     if (result.status === 'saved') {
-      this.store.markSaved();
+      // Edits made while the request was in flight were not sent.
+      if (this.draft() === sent) this.store.markSaved();
       this.notifications.success('Configuration saved to the server.');
       // A saved default that differs from the live one replaces this device's own choice, so the page
       // shows what was just saved. The choice goes before the refresh, which then delivers the new default.
@@ -627,7 +600,7 @@ export class ConfiguratorPageComponent {
   }
 
   /**
-   * The summary sits at the top of the page, far from Export and Save: once it has rendered, scroll to it so
+   * The summary sits at the top of the page, far from Data and Save: once it has rendered, scroll to it so
    * a rejected action is not mistaken for one that did nothing.
    */
   private revealErrors(): void {

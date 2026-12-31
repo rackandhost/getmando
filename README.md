@@ -303,10 +303,11 @@ defaults. Manage the file directly only if you prefer a file-based workflow.
 ### Visual editor (recommended)
 
 Open `/configure` (there's a gear icon in the header too). Build metadata, categories,
-applications, and bookmarks through typed forms starting from an empty draft, the currently
-mounted config, or a local YAML file you import. The editor validates the draft, then lets
-you **copy** it to the clipboard, **download** it as `dashboard.yaml`, or **save** it to the
-server. Copy and download happen entirely in the browser and never touch the mounted file.
+applications, and bookmarks through typed forms. The editor opens with your saved configuration
+(or an empty draft on a first run), and **Save** stays at the bottom of the screen, saying whether
+there are unsaved changes. The **Data** section at the end can start from an empty draft, import a
+YAML file, reload the saved configuration, and **copy** or **download** the draft as
+`dashboard.yaml`. Copy and download happen entirely in the browser and never touch the server.
 
 The **Layout** control in the Settings section chooses how the dashboard and the editor itself are
 arranged (see `settings.layout` below). Picking one changes the draft only; the page switches

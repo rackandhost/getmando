@@ -101,9 +101,6 @@ function toParseErrors(
   }));
 }
 
-/** Where the current draft came from, once the user has chosen. */
-export type StartingPoint = 'empty' | 'mounted' | 'import';
-
 /** Holds the browser-only configuration draft until it passes the shared schema boundary. */
 @Injectable()
 export class ConfiguratorStore {
@@ -112,45 +109,41 @@ export class ConfiguratorStore {
   private readonly notifications = inject(NotificationService);
   private readonly draftState = signal<ConfiguratorDraft>(createEmptyDraft());
   private readonly dirtyState = signal(false);
-  private readonly sourceState = signal<StartingPoint | null>(null);
   private readonly validationErrorState = signal<readonly ParseError[]>([]);
 
   readonly draft = this.draftState.asReadonly();
   readonly isDirty = this.dirtyState.asReadonly();
-  readonly source = this.sourceState.asReadonly();
   readonly validationErrors = this.validationErrorState.asReadonly();
-  readonly canLoadMountedConfig = computed(
+  readonly canReloadSavedConfig = computed(
     () => this.yamlLoader.mountedConfigResult()?.status === 'valid',
   );
 
   constructor() {
-    // Entering the configurator starts from the mounted YAML when there is a valid one; otherwise
-    // the draft stays unchosen and the user picks a starting point, as before.
-    this.applyMountedConfig();
+    // The draft starts from the saved configuration when there is a valid one, and empty otherwise.
+    this.applySavedConfig();
   }
 
   startEmpty(): void {
     this.draftState.set(createEmptyDraft());
     this.validationErrorState.set([]);
-    this.dirtyState.set(false);
-    this.sourceState.set('empty');
+    // Replacing a saved configuration with nothing is a change; on a first run there is nothing to lose.
+    this.dirtyState.set(this.canReloadSavedConfig());
     this.notifications.success('Started a new empty configuration draft.');
   }
 
-  loadMountedConfig(): void {
-    if (this.applyMountedConfig()) {
-      this.notifications.success('Loaded the mounted dashboard YAML.');
+  reloadSavedConfig(): void {
+    if (this.applySavedConfig()) {
+      this.notifications.success('Reloaded the saved configuration.');
     }
   }
 
-  private applyMountedConfig(): boolean {
+  private applySavedConfig(): boolean {
     const mountedConfig = this.yamlLoader.mountedConfigResult();
     if (mountedConfig?.status !== 'valid') return false;
 
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(mountedConfig.config)));
     this.validationErrorState.set([]);
     this.dirtyState.set(false);
-    this.sourceState.set('mounted');
     return true;
   }
 
@@ -165,7 +158,6 @@ export class ConfiguratorStore {
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(result.config)));
     this.validationErrorState.set([]);
     this.dirtyState.set(true);
-    this.sourceState.set('import');
     this.notifications.success('Imported the local YAML file into the draft.');
   }
 

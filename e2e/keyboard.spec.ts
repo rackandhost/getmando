@@ -205,13 +205,40 @@ test.describe('theme picker', () => {
 });
 
 test.describe('configurator', () => {
-  test('starts from the mounted YAML when there is one', async ({ dashboard }) => {
+  test('starts from the saved configuration when there is one', async ({ dashboard }) => {
     await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });
+    const page = dashboard.page;
 
-    await expect(
-      dashboard.page.getByRole('button', { name: /^Load mounted YAML/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Reload saved configuration' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'unsaved' })).toHaveText(
+      'No unsaved changes',
+    );
   });
+
+  for (const layout of ['horizontal', 'vertical'] as const) {
+    test(`a focused field stays above the save bar at 390 px, ${layout} layout`, async ({
+      dashboard,
+    }) => {
+      await dashboard.open({ route: '/configure', layout, width: 390, height: 844 });
+      const page = dashboard.page;
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      await expect(save).toBeInViewport();
+
+      // Tab through the fields: each one the browser scrolls to must end up above the bar.
+      await page.getByRole('textbox', { name: 'Dashboard title' }).focus();
+      for (let step = 0; step < 25; step++) {
+        await page.keyboard.press('Tab');
+        const covered = await page.evaluate(() => {
+          const focused = document.activeElement;
+          const bar = document.querySelector('app-save-bar');
+          if (!focused || !bar || bar.contains(focused)) return null;
+          const box = focused.getBoundingClientRect();
+          return box.bottom > bar.getBoundingClientRect().top + 1 ? focused.outerHTML : null;
+        });
+        expect(covered).toBeNull();
+      }
+    });
+  }
 
   test('the Default theme control changes the draft, not the page', async ({ dashboard }) => {
     await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });

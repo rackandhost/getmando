@@ -10,7 +10,7 @@ export default async function ({ page, expect, shot }) {
   await shot('defaults');
 
   await page.getByRole('link', { name: 'Open configurator' }).click();
-  await expect(page.getByRole('button', { name: /^Start empty/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Load mounted YAML/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Start empty' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reload saved configuration' })).toHaveCount(0);
   await shot('configurator');
 }

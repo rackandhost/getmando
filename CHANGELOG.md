@@ -8,6 +8,8 @@
 
 ### Changed
 
+- **Save is always at hand in the configurator**: it moves to a bar at the bottom of the screen that also says whether there are unsaved changes, and asks for the write token there.
+- **No starting-point step in the configurator**: it opens with your saved configuration, or empty on a first run. `Starting point` and `Export` become one `Data` section at the end, with Start empty, Import YAML, Reload saved configuration, Copy and Download.
 - **`dashboard.yaml.bak` is no longer written**: the copy of the previous version now lives in `backups/`. An existing `.bak` is left where it is; point any script that read it at `backups/`.
 
 ### Bug Fixes
