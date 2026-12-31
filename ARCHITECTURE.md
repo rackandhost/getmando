@@ -582,7 +582,8 @@ The `changes` job runs first and `scripts/ci-scope.mjs` decides whether `test`, 
 except `AGENTS.md`, which a spec measures, and `screenshots/`. They skip when the whole pull request is
 documentation, or when the last push is, the previous head's run of this workflow succeeded, that head
 is still in the branch's history and the target branch had not moved past it. Anything else, or a
-failure of `changes` itself, runs everything. `gitleaks` always runs.
+failure of `changes` itself, runs everything. `gitleaks` always runs. Re-running a skipped run
+repeats the same decision.
 
 The `browser` job runs in the `mcr.microsoft.com/playwright` image of the installed Playwright version
 (25 minutes): it builds the production application, runs every Playwright test including the six
