@@ -369,32 +369,34 @@ describe('DashboardHorizontalComponent', () => {
   describe('empty state', () => {
     const emoji = /\p{Extended_Pictographic}/u;
 
-    it('points a dashboard without applications to the configurator', async () => {
+    it('welcomes a blank dashboard with the ways into the configurator', async () => {
       const view = await setup({ filteredApps: [] });
 
-      expect(
-        screen.getByRole('heading', { level: 2, name: 'Your dashboard is empty' }),
-      ).toBeInTheDocument();
+      const title = screen.getByRole('heading', { level: 2, name: 'Your dashboard is empty' });
       expect(screen.getByRole('link', { name: 'Open the configurator' })).toHaveAttribute(
         'href',
         '/configure',
       );
-      expect(document.body).not.toHaveTextContent('dashboard.yaml');
+      expect(screen.getByRole('link', { name: 'Import a dashboard.yaml' })).toHaveAttribute(
+        'href',
+        '/configure#section-data',
+      );
+      expect(screen.getByRole('link', { name: 'Restore a backup' })).toHaveAttribute(
+        'href',
+        '/configure#section-data',
+      );
+      expect(title.closest('section')?.textContent).not.toMatch(emoji);
       await expectNoAxeViolations(view.container);
     });
 
-    it('shows a titled card with a decorative magnifier-minus icon and no emoji', async () => {
+    it('names the category when only that one is empty', async () => {
+      appServiceMock.apps.set([appFixture]);
       await setup({ filteredApps: [] });
 
-      const title = screen.getByRole('heading', { level: 2, name: 'Your dashboard is empty' });
-      const card = title.closest('section');
-
-      expect(card).not.toBeNull();
-      expect(card?.querySelector('[name="heroMagnifyingGlassMinus"]')).toHaveAttribute(
-        'aria-hidden',
-        'true',
-      );
-      expect(card?.textContent).not.toMatch(emoji);
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'No applications in Apps' }),
+      ).toBeInTheDocument();
+      appServiceMock.apps.set([]);
     });
 
     it('leaves the category tabs alone while a query is typed in the search modal', async () => {

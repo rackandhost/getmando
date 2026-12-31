@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/angular';
+import { render, screen, waitFor, within } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 import { dump } from 'js-yaml';
-import { of, Subject } from 'rxjs';
+import { of } from 'rxjs';
 
 import { expectNoAxeViolations } from '../../../../testing/a11y';
 import {
@@ -37,14 +37,17 @@ const SAVED: DashboardConfig = {
     },
   ],
 };
-const RETITLED = dump({ ...SAVED, metadata: { ...SAVED.metadata, title: 'Before' } });
-const RETITLED_LINE = `Changes metadata: title (${SAVED.metadata.title} → Before)`;
+const withTitle = (title: string) => dump({ ...SAVED, metadata: { ...SAVED.metadata, title } });
 
 describe('BackupListComponent', () => {
   const entries = [
     { id: NEWER, createdAt: '2026-12-31T10:15:00Z', size: 10 },
     { id: OLDER, createdAt: '2026-12-30T10:15:00Z', size: 10 },
   ];
+  const files: Record<string, string> = {
+    [NEWER]: withTitle('Before'),
+    [OLDER]: dump(SAVED),
+  };
   const service = {
     hasToken: vi.fn(),
     setToken: vi.fn(),
@@ -59,22 +62,18 @@ describe('BackupListComponent', () => {
     vi.resetAllMocks();
     service.hasToken.mockReturnValue(true);
     service.listBackups.mockReturnValue(of({ status: 'ok', value: entries }));
-    service.readBackup.mockReturnValue(of({ status: 'ok', value: '# kept\nmetadata: {}\n' }));
+    service.readBackup.mockImplementation((id: string) => of({ status: 'ok', value: files[id] }));
     service.deleteBackup.mockReturnValue(of({ status: 'ok', value: undefined }));
   });
 
   const setup = async (
     capabilities: ServerCapabilities | undefined = READY,
-    saved: DashboardConfig | undefined = SAVED,
+    saved: DashboardConfig | null = SAVED,
+    inEditor: string | null = null,
   ) => {
-    const on = {
-      restored: vi.fn(),
-      deleted: vi.fn(),
-      promptRequested: vi.fn(),
-      promptClosed: vi.fn(),
-    };
+    const on = { restored: vi.fn(), deleted: vi.fn() };
     const view = await render(BackupListComponent, {
-      inputs: { capabilities, promptOpen: false, saved },
+      inputs: { capabilities, saved: saved ?? undefined, inEditor },
       on,
       providers: [
         { provide: ConfigWriteService, useValue: service },
@@ -82,185 +81,136 @@ describe('BackupListComponent', () => {
         { provide: NotificationService, useValue: notifications },
       ],
     });
+    await view.fixture.whenStable();
     return { view, on, user: userEvent.setup() };
   };
-  const trigger = () => screen.getByRole('button', { name: 'Restore backup' });
+  const rows = () =>
+    within(screen.getByRole('list', { name: 'Backups' }))
+      .getAllByRole('listitem')
+      .filter((item) => item.parentElement?.getAttribute('aria-label') === 'Backups');
+  const changes = () =>
+    within(screen.getByRole('list', { name: 'What restoring changes' })).getAllByRole('listitem');
+  const button = (name: RegExp, row = 0) => within(rows()[row]).getByRole('button', { name });
 
-  it.each<[string, ServerCapabilities, string]>([
-    ['there are none', { ...READY, hasBackups: false }, 'No backups yet'],
-    ['the server has no token', { ...READY, write: false }, 'CONFIG_WRITE_TOKEN'],
-    ['the server is unreachable', { ...READY, reachable: false }, 'cannot be reached'],
-  ])('is unavailable and says why when %s', async (_label, capabilities, reason) => {
-    const { user } = await setup(capabilities);
+  it.each<[string, ServerCapabilities, RegExp]>([
+    ['there are none', { ...READY, hasBackups: false }, /No backups yet/],
+    ['the server has no token', { ...READY, write: false }, /Backups need writing on the server/],
+    ['the server does not answer', { ...READY, reachable: false }, /server cannot be reached/],
+  ])('says why there is nothing to list when %s', async (_case, capabilities, message) => {
+    await setup(capabilities);
 
-    await user.click(trigger());
-
-    expect(trigger()).toHaveAttribute('aria-disabled', 'true');
-    expect(trigger()).toHaveAccessibleDescription(new RegExp(reason));
+    expect(screen.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'Backups' })).not.toBeInTheDocument();
     expect(service.listBackups).not.toHaveBeenCalled();
   });
 
-  it('asks for the token first, then lists', async () => {
+  it('says that saving makes none when the retention is 0', async () => {
+    await setup(
+      { ...READY, hasBackups: false },
+      { ...SAVED, settings: { ...SAVED.settings, backups: 0 } },
+    );
+
+    expect(screen.getByText(/saving makes none/)).toBeInTheDocument();
+  });
+
+  it('asks for the token in place, and lists once it has it', async () => {
     service.hasToken.mockReturnValue(false);
-    const { view, on, user } = await setup();
-
-    await user.click(trigger());
-    expect(on.promptRequested).toHaveBeenCalledOnce();
+    const { user } = await setup();
     expect(service.listBackups).not.toHaveBeenCalled();
+    service.hasToken.mockReturnValue(true);
 
-    view.fixture.componentRef.setInput('promptOpen', true);
-    view.fixture.detectChanges();
-    await user.type(screen.getByLabelText('Write token'), 'secret');
-    await user.click(screen.getByRole('button', { name: 'Save token & continue' }));
+    await user.type(screen.getByLabelText('Write token'), ' secret ');
+    await user.click(screen.getByRole('button', { name: 'Unlock backups' }));
 
-    expect(service.setToken).toHaveBeenCalledWith('secret');
-    expect(on.promptClosed).toHaveBeenCalledOnce();
-    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(service.setToken).toHaveBeenCalledExactlyOnceWith('secret');
+    await waitFor(() => expect(rows()).toHaveLength(2));
+  });
+
+  it('counts the differences of each backup and opens the newest one', async () => {
+    const { view } = await setup();
+
+    expect(rows()[0]).toHaveTextContent('Latest');
+    expect(rows()[0]).toHaveTextContent('1 change');
+    expect(rows()[1]).toHaveTextContent('No changes');
+    expect(changes().map((line) => line.textContent?.replace(/\s+/g, ' ').trim())).toEqual([
+      '~Changes Metadata: title (Mando → Before)',
+    ]);
+    expect(screen.getByText('2 of 5 kept')).toBeInTheDocument();
+    await expectNoAxeViolations(view.container);
+  });
+
+  it('opens one backup at a time and closes it again', async () => {
+    const { user } = await setup();
+    const older = () => button(/^30 Dec 2026/, 1);
+
+    await user.click(older());
+    expect(older()).toHaveAttribute('aria-expanded', 'true');
+    expect(rows()[1]).toHaveTextContent('would change nothing');
+    expect(rows()[0]).not.toHaveTextContent('Metadata');
+
+    await user.click(older());
+    expect(older()).toHaveAttribute('aria-expanded', 'false');
+    expect(rows()[1]).not.toHaveTextContent('would change nothing');
+  });
+
+  it.each<[string, DashboardConfig | null, string, RegExp]>([
+    ['the backup is not valid', SAVED, 'metadata: [', /not a valid configuration/],
+    ['nothing valid is saved', null, withTitle('Before'), /nothing to compare with/],
+  ])('explains that there is no comparison when %s', async (_case, saved, file, message) => {
+    service.readBackup.mockReturnValue(of({ status: 'ok', value: file }));
+
+    await setup(READY, saved);
+
+    expect(rows()[0]).toHaveTextContent(message);
+    expect(button(/^Restore backup/)).toBeEnabled();
+  });
+
+  it('marks the backup the draft came from', async () => {
+    await setup(READY, SAVED, OLDER);
+
+    expect(rows()[1]).toHaveTextContent('In editor');
+    expect(rows()[0]).not.toHaveTextContent('In editor');
+  });
+
+  it('hands the chosen backup to be restored, and downloads it as it was kept', async () => {
+    const { user, on } = await setup();
+
+    await user.click(button(/^Restore backup/, 1));
+    await user.click(button(/^Download backup/, 1));
+
+    expect(on.restored).toHaveBeenCalledExactlyOnceWith({
+      id: OLDER,
+      createdAt: '2026-12-30T10:15:00Z',
+      content: files[OLDER],
+    });
+    expect(exporter.download).toHaveBeenCalledExactlyOnceWith(files[OLDER], OLDER);
+  });
+
+  it('deletes only after confirming, and moves focus to the neighbour', async () => {
+    const { user, on } = await setup();
+
+    await user.click(button(/^Delete backup/));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(service.deleteBackup).not.toHaveBeenCalled();
+    expect(button(/^Delete backup/)).toHaveFocus();
+
+    await user.click(button(/^Delete backup/));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    expect(service.deleteBackup).toHaveBeenCalledExactlyOnceWith(NEWER);
+    expect(rows()).toHaveLength(1);
+    await waitFor(() => expect(button(/^Restore backup/)).toHaveFocus());
+    expect(on.deleted).toHaveBeenCalledOnce();
   });
 
   it('asks for the token again when the server rejects it', async () => {
-    service.listBackups.mockReturnValue(of({ status: 'unauthorized', message: 'Rejected.' }));
-    const { on, user } = await setup();
-
-    await user.click(trigger());
-
-    expect(notifications.error).toHaveBeenCalledWith('Rejected.');
-    expect(on.promptRequested).toHaveBeenCalledOnce();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
-  });
-
-  it('lists newest first and hands over the content of the backup to restore', async () => {
-    const { view, on, user } = await setup();
-    await user.click(trigger());
-
-    const items = screen.getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent(NEWER);
-    expect(items[1]).toHaveTextContent(OLDER);
-    await expectNoAxeViolations(view.container);
-
-    await user.click(screen.getByRole('button', { name: `Restore ${OLDER}` }));
-
-    expect(service.readBackup).toHaveBeenCalledWith(OLDER);
-    expect(on.restored).toHaveBeenCalledWith('# kept\nmetadata: {}\n');
-  });
-
-  it('shows what restoring one backup would change, and hides it again', async () => {
-    service.readBackup.mockReturnValue(of({ status: 'ok', value: RETITLED }));
-    const { view, on, user } = await setup();
-    await user.click(trigger());
-    const toggle = screen.getByRole('button', { name: `Changes in ${OLDER}` });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-
-    await user.click(toggle);
-
-    expect(service.readBackup).toHaveBeenCalledExactlyOnceWith(OLDER);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    const changes = screen.getByRole('list', { name: 'What restoring changes' });
-    expect(changes).toHaveTextContent(RETITLED_LINE);
-    expect(on.restored).not.toHaveBeenCalled();
-    await expectNoAxeViolations(view.container);
-
-    await user.click(toggle);
-    expect(screen.queryByText(RETITLED_LINE)).not.toBeInTheDocument();
-  });
-
-  it('follows the saved configuration while the changes are open', async () => {
-    service.readBackup.mockReturnValue(of({ status: 'ok', value: RETITLED }));
-    const { view, user } = await setup();
-    await user.click(trigger());
-    await user.click(screen.getByRole('button', { name: `Changes in ${OLDER}` }));
-
-    view.fixture.componentRef.setInput('saved', {
-      ...SAVED,
-      metadata: { ...SAVED.metadata, title: 'Before' },
-    });
-    view.fixture.detectChanges();
-
-    expect(screen.getByText(/would change nothing/)).toBeInTheDocument();
-  });
-
-  it.each([
-    ['the backup is invalid', 'metadata: [', SAVED, /not a valid configuration/],
-    ['the saved file cannot be read', RETITLED, undefined, /nothing to compare with/],
-  ])('says so when %s', async (_label, content, saved, message) => {
-    service.readBackup.mockReturnValue(of({ status: 'ok', value: content }));
-    const { view, user } = await setup();
-    view.fixture.componentRef.setInput('saved', saved);
-    await user.click(trigger());
-
-    await user.click(screen.getByRole('button', { name: `Changes in ${OLDER}` }));
-
-    expect(screen.getByText(message)).toBeInTheDocument();
-  });
-
-  it('ignores a late answer for a row that is no longer open', async () => {
-    const older = new Subject<unknown>();
-    service.readBackup.mockImplementation((id: string) =>
-      id === OLDER ? older : of({ status: 'ok', value: dump(SAVED) }),
+    service.listBackups.mockReturnValue(
+      of({ status: 'unauthorized', message: 'The write token was rejected.' }),
     );
-    const { view, user } = await setup();
-    await user.click(trigger());
 
-    await user.click(screen.getByRole('button', { name: `Changes in ${OLDER}` }));
-    await user.click(screen.getByRole('button', { name: `Changes in ${NEWER}` }));
-    older.next({ status: 'ok', value: RETITLED });
-    older.complete();
-    await view.fixture.whenStable();
+    await setup();
 
-    expect(screen.getByText(/would change nothing/)).toBeInTheDocument();
-    expect(screen.queryByText(RETITLED_LINE)).not.toBeInTheDocument();
-  });
-
-  it('downloads the exact content under the backup name', async () => {
-    const { user } = await setup();
-    await user.click(trigger());
-
-    await user.click(screen.getByRole('button', { name: `Download ${NEWER}` }));
-
-    expect(exporter.download).toHaveBeenCalledWith('# kept\nmetadata: {}\n', NEWER);
-  });
-
-  it('deletes only after confirmation, moving focus to the neighbouring row', async () => {
-    const { view, on, user } = await setup();
-    await user.click(trigger());
-
-    await user.click(screen.getByRole('button', { name: `Delete ${NEWER}` }));
-    expect(service.deleteBackup).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: `Confirm deleting ${NEWER}` }));
-
-    expect(service.deleteBackup).toHaveBeenCalledWith(NEWER);
-    expect(on.deleted).toHaveBeenCalledOnce();
-    await view.fixture.whenStable();
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: `Restore ${OLDER}` })).toHaveFocus(),
-    );
-  });
-
-  it('keeps the backup on Cancel, and moves focus to Restore backup after the last one', async () => {
-    service.listBackups.mockReturnValue(of({ status: 'ok', value: [entries[0]] }));
-    const { user } = await setup();
-    await user.click(trigger());
-
-    await user.click(screen.getByRole('button', { name: `Delete ${NEWER}` }));
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(service.deleteBackup).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: `Delete ${NEWER}` })).toHaveFocus();
-
-    await user.click(screen.getByRole('button', { name: `Delete ${NEWER}` }));
-    await user.click(screen.getByRole('button', { name: `Confirm deleting ${NEWER}` }));
-
-    await waitFor(() => expect(trigger()).toHaveFocus());
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
-  });
-
-  it('refreshes an open list when the server state changes', async () => {
-    const { view, user } = await setup();
-    await user.click(trigger());
-    service.listBackups.mockReturnValue(of({ status: 'ok', value: [entries[1]] }));
-
-    view.fixture.componentRef.setInput('capabilities', { ...READY });
-    view.fixture.detectChanges();
-
-    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(1));
+    expect(notifications.error).toHaveBeenCalledWith('The write token was rejected.');
+    expect(screen.getByLabelText('Write token')).toBeInTheDocument();
   });
 });

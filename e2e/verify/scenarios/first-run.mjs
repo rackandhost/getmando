@@ -12,6 +12,6 @@ export default async function ({ page, expect, shot }) {
   await expect(page.getByRole('heading', { name: 'Your dashboard is empty' })).toBeVisible();
   await page.getByRole('link', { name: 'Open the configurator' }).click();
   await expect(page.getByRole('button', { name: 'Start empty' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Reload saved configuration' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Reload saved' })).toHaveCount(0);
   await shot('configurator');
 }

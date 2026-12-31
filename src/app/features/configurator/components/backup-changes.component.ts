@@ -1,41 +1,52 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-import type { DashboardConfig } from '../../../core/models/dashboard.models';
-import { describeChanges } from '../config-diff';
+import type { ConfigChange } from '../config-diff';
+
+const MARKS: Record<ConfigChange['kind'], { mark: string; label: string; class: string }> = {
+  add: { mark: '+', label: 'Adds', class: 'bg-up-bg text-up' },
+  remove: { mark: '−', label: 'Removes', class: 'bg-down-bg text-down' },
+  change: { mark: '~', label: 'Changes', class: 'bg-accent/14 text-accent' },
+  // Its head already reads "Reorders …".
+  order: { mark: '↕', label: '', class: 'bg-surface-2 text-muted' },
+};
 
 /** What restoring one backup would change in the saved configuration. */
 @Component({
   selector: 'app-backup-changes',
   template: `
-    @if (!saved()) {
-      <p>The saved configuration cannot be read, so there is nothing to compare with.</p>
-    } @else if (backup() === undefined) {
-      <p>Reading the backup…</p>
-    } @else if (backup() === null) {
-      <p>This backup is not a valid configuration.</p>
-    } @else if (changes().length === 0) {
-      <p>Restoring it would change nothing in the saved configuration.</p>
+    @if (note(); as text) {
+      <p class="text-[13px] text-muted">{{ text }}</p>
     } @else {
-      <p class="font-medium text-text">If you restore this backup:</p>
-      <ul aria-label="What restoring changes" class="mt-1 list-disc pl-[18px]">
-        @for (line of changes(); track $index) {
-          <li class="break-words">{{ line }}</li>
+      <p class="mb-2 text-[13px] font-semibold text-text">If you restore this backup</p>
+      <ul aria-label="What restoring changes" class="flex flex-col gap-1.5">
+        @for (change of changes(); track $index) {
+          <li class="flex items-baseline gap-2.5 text-[13px] leading-normal">
+            <span
+              aria-hidden="true"
+              class="grid size-[18px] shrink-0 translate-y-[3px] place-items-center rounded-[5px] font-mono text-xs font-semibold"
+              [class]="marks[change.kind].class"
+              >{{ marks[change.kind].mark }}</span
+            >
+            <span class="min-w-0 wrap-anywhere">
+              <span class="sr-only">{{ marks[change.kind].label }} </span>
+              <span class="font-semibold text-text">{{ change.head }}</span>
+              <span class="text-muted"> {{ change.detail }}</span>
+            </span>
+          </li>
         }
       </ul>
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'block w-full text-[13px] text-muted' },
+  host: {
+    class:
+      'mx-3.5 mb-3.5 ml-[38px] block rounded-xl border border-line bg-field px-3.5 py-3 max-[601px]:ml-3',
+  },
 })
 export class BackupChangesComponent {
-  /** `undefined` when there is no valid saved configuration. */
-  readonly saved = input.required<DashboardConfig | undefined>();
-  /** `undefined` while it is being read, `null` when it is not valid. */
-  readonly backup = input.required<DashboardConfig | null | undefined>();
+  readonly changes = input.required<readonly ConfigChange[]>();
+  /** Shown instead of the list when there is nothing to list. */
+  readonly note = input.required<string | null>();
 
-  protected readonly changes = computed(() => {
-    const saved = this.saved();
-    const backup = this.backup();
-    return saved && backup ? describeChanges(saved, backup) : [];
-  });
+  protected readonly marks = MARKS;
 }

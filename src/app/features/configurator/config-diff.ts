@@ -1,9 +1,16 @@
-import type { DashboardConfig } from '../../core/models/dashboard.models';
+import type { ConfiguratorDraft } from './configurator.store';
+
+/** One line of a comparison: `head` names what changes and `detail`, if any, says how. */
+export interface ConfigChange {
+  readonly kind: 'add' | 'remove' | 'change' | 'order';
+  readonly head: string;
+  readonly detail: string;
+}
 
 const COLLECTIONS = [
-  ['categories', 'category'],
-  ['applications', 'application'],
-  ['bookmarks', 'bookmark'],
+  ['categories', 'Categories', 'Category'],
+  ['applications', 'Applications', 'Application'],
+  ['bookmarks', 'Bookmarks', 'Bookmark'],
 ] as const;
 
 /** `openNewTab` as `open new tab`. */
@@ -11,9 +18,9 @@ const toWords = (field: string): string =>
   field.replace(/[A-Z]/g, (capital) => ` ${capital.toLowerCase()}`);
 
 /** Keys whose values differ. Both sides come out of the shared schema, so equal values serialize equally. */
-function changedKeys<T extends object>(saved: T, backup: T): (keyof T & string)[] {
-  const keys = new Set([...Object.keys(saved), ...Object.keys(backup)]) as Set<keyof T & string>;
-  return [...keys].filter((key) => JSON.stringify(saved[key]) !== JSON.stringify(backup[key]));
+function changedKeys<T extends object>(from: T, to: T): (keyof T & string)[] {
+  const keys = new Set([...Object.keys(from), ...Object.keys(to)]) as Set<keyof T & string>;
+  return [...keys].filter((key) => JSON.stringify(from[key]) !== JSON.stringify(to[key]));
 }
 
 function describeValue(value: unknown): string {
@@ -21,51 +28,53 @@ function describeValue(value: unknown): string {
   return (Array.isArray(value) ? value.join(', ') : String(value)) || 'none';
 }
 
-function describeSection<T extends object>(section: string, saved: T, backup: T): string[] {
-  const fields = changedKeys(saved, backup).map(
-    (key) => `${toWords(key)} (${describeValue(saved[key])} → ${describeValue(backup[key])})`,
+function describeSection<T extends object>(head: string, from: T, to: T): ConfigChange[] {
+  const fields = changedKeys(from, to).map(
+    (key) => `${toWords(key)} (${describeValue(from[key])} → ${describeValue(to[key])})`,
   );
-  return fields.length > 0 ? [`Changes ${section}: ${fields.join(', ')}`] : [];
+  return fields.length > 0 ? [{ kind: 'change', head, detail: fields.join(', ') }] : [];
 }
 
 /**
- * What restoring `backup` over `saved` would change, one line each. Items are matched by id, which comes
- * from the name, so a renamed one reads as removed and added. The retention is left out: Restore keeps it.
+ * What turns `from` into `to`. Items are matched by id, which comes from the name, so a renamed one
+ * reads as removed and added.
  */
-export function describeChanges(saved: DashboardConfig, backup: DashboardConfig): string[] {
-  const lines = [
-    ...describeSection('metadata', saved.metadata, backup.metadata),
-    ...describeSection('settings', saved.settings, {
-      ...backup.settings,
-      backups: saved.settings.backups,
-    }),
+export function describeChanges(from: ConfiguratorDraft, to: ConfiguratorDraft): ConfigChange[] {
+  const changes = [
+    ...describeSection('Metadata:', from.metadata, to.metadata),
+    ...describeSection('Settings:', from.settings, to.settings),
   ];
 
-  for (const [collection, singular] of COLLECTIONS) {
-    const current: readonly { id: string; name: string }[] = saved[collection];
-    const kept: readonly { id: string; name: string }[] = backup[collection];
-    const currentById = new Map(current.map((item) => [item.id, item]));
-    const keptIds = new Set(kept.map((item) => item.id));
+  for (const [collection, plural, singular] of COLLECTIONS) {
+    const before: readonly { id: string; name: string }[] = from[collection];
+    const after: readonly { id: string; name: string }[] = to[collection];
+    const beforeById = new Map(before.map((item) => [item.id, item]));
+    const afterIds = new Set(after.map((item) => item.id));
+    const names = (items: readonly { name: string }[]) => items.map((item) => item.name).join(', ');
 
-    const added = kept.filter((item) => !currentById.has(item.id));
-    if (added.length > 0) {
-      lines.push(`Adds ${collection}: ${added.map((item) => item.name).join(', ')}`);
-    }
-    const removed = current.filter((item) => !keptIds.has(item.id));
+    const added = after.filter((item) => !beforeById.has(item.id));
+    if (added.length > 0) changes.push({ kind: 'add', head: `${plural}:`, detail: names(added) });
+    const removed = before.filter((item) => !afterIds.has(item.id));
     if (removed.length > 0) {
-      lines.push(`Removes ${collection}: ${removed.map((item) => item.name).join(', ')}`);
+      changes.push({ kind: 'remove', head: `${plural}:`, detail: names(removed) });
     }
-    for (const item of kept) {
-      const before = currentById.get(item.id);
-      const fields = before ? changedKeys(before, item) : [];
+    for (const item of after) {
+      const previous = beforeById.get(item.id);
+      const fields = previous ? changedKeys(previous, item) : [];
       if (fields.length > 0) {
-        lines.push(`Changes ${singular} ${item.name}: ${fields.map(toWords).join(', ')}`);
+        changes.push({
+          kind: 'change',
+          head: `${singular} ${item.name}:`,
+          detail: fields.map(toWords).join(', '),
+        });
       }
     }
-    const keptOrder = kept.filter((item) => currentById.has(item.id)).map((item) => item.id);
-    const currentOrder = current.filter((item) => keptIds.has(item.id)).map((item) => item.id);
-    if (keptOrder.join() !== currentOrder.join()) lines.push(`Reorders ${collection}`);
+    const newOrder = after.filter((item) => beforeById.has(item.id)).map((item) => item.id);
+    const oldOrder = before.filter((item) => afterIds.has(item.id)).map((item) => item.id);
+    if (newOrder.join() !== oldOrder.join()) {
+      changes.push({ kind: 'order', head: `Reorders ${collection}`, detail: '' });
+    }
   }
 
-  return lines;
+  return changes;
 }

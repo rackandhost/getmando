@@ -14,10 +14,10 @@ import {
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroArrowDownTray,
+  heroArrowPath,
   heroArrowUpTray,
-  heroClipboardDocument,
   heroDocument,
-  heroServerStack,
+  heroSquare2Stack,
 } from '@ng-icons/heroicons/outline';
 import { firstValueFrom } from 'rxjs';
 
@@ -54,7 +54,7 @@ import {
 } from './components/collection-editor.component';
 import { activeSection, activeThreshold } from './active-section';
 import { ConfigSectionComponent, configSectionId } from './components/config-section.component';
-import { ConfiguratorStore } from './configurator.store';
+import { ConfiguratorStore, type RestoredBackup } from './configurator.store';
 import { LayoutPickerComponent } from './components/layout-picker.component';
 import { DefaultThemePickerComponent } from './components/default-theme-picker.component';
 import { SaveBarComponent } from './components/save-bar.component';
@@ -120,10 +120,10 @@ const SECTIONS = [
   viewProviders: [
     provideIcons({
       heroArrowDownTray,
+      heroArrowPath,
       heroArrowUpTray,
-      heroClipboardDocument,
       heroDocument,
-      heroServerStack,
+      heroSquare2Stack,
     }),
   ],
   templateUrl: 'configurator-page.component.html',
@@ -178,12 +178,25 @@ export class ConfiguratorPageComponent {
         this.source.onLayoutChange(() => this.scheduleSpy()),
       ];
       this.scheduleSpy();
+      this.scrollToRequestedSection();
 
       destroyRef.onDestroy(() => {
         stops.forEach((stop) => stop());
         this.cancelFrame?.();
       });
     });
+  }
+
+  /** A link from the dashboard may ask for a section (`/configure#section-data`). */
+  private scrollToRequestedSection(): void {
+    const requested = this.document.location.hash.slice(1);
+    if (!SECTIONS.some((section) => section.elementId === requested)) return;
+
+    this.document
+      .getElementById(requested)
+      ?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    this.document.getElementById(`${requested}-heading`)?.focus({ preventScroll: true });
+    this.keepBelowStack(requested);
   }
 
   /** Scroll and layout events only schedule a frame; the measurement happens in it. */
@@ -215,12 +228,12 @@ export class ConfiguratorPageComponent {
 
   protected readonly draft = this.store.draft;
   protected readonly validationErrors = this.store.validationErrors;
-  /** Data actions: 44 px, radius 10, on `--surface-2`. */
+  /** Data actions: 40 px, radius 10, on `--surface-2`. */
   protected readonly secondaryActionClass =
-    'flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
+    'flex h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-3.5 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
   protected readonly isSavingToServer = signal(false);
-  /** Which part of the page is asking for the write token: there is one prompt at most. */
-  protected readonly tokenPrompt = signal<'save' | 'backups' | null>(null);
+  /** Save asked for the write token. */
+  protected readonly tokenNeeded = signal(false);
   protected readonly searchEngineOptions: readonly DashboardSettings['searchEngines'][number][] = [
     'google',
     'duckduckgo',
@@ -464,7 +477,7 @@ export class ConfiguratorPageComponent {
     if (!config) return;
 
     if (!this.configWrite.hasToken()) {
-      this.tokenPrompt.set('save');
+      this.tokenNeeded.set(true);
       return;
     }
 
@@ -473,7 +486,7 @@ export class ConfiguratorPageComponent {
 
   protected async confirmToken(token: string): Promise<void> {
     this.configWrite.setToken(token);
-    this.tokenPrompt.set(null);
+    this.tokenNeeded.set(false);
 
     const config = this.exportableConfig();
     if (!config) return;
@@ -510,15 +523,20 @@ export class ConfiguratorPageComponent {
     }
 
     if (result.status === 'unauthorized') {
-      this.tokenPrompt.set('save');
+      this.tokenNeeded.set(true);
     }
 
     this.notifications.error(result.message);
   }
 
-  protected restoreBackup(content: string): void {
-    this.store.restoreBackup(content);
+  protected restoreBackup({ content, ...from }: RestoredBackup & { content: string }): void {
+    this.store.restoreBackup(content, from);
     if (this.validationErrors().length > 0) this.revealErrors();
+  }
+
+  protected discardChanges(): void {
+    this.tokenNeeded.set(false);
+    this.store.discard();
   }
 
   protected async loadCapabilities(): Promise<void> {

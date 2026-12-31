@@ -1,0 +1,235 @@
+<div class="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+  <div class="min-w-0">
+    <h3 class="flex items-center gap-2 text-base font-semibold text-text" tabindex="-1">
+      <ng-icon
+        aria-hidden="true"
+        class="text-lg [--ng-icon__color:var(--accent)]"
+        name="heroClock"
+      />
+      Backups
+    </h3>
+    <p class="mt-1 text-[13px] text-muted">
+      Every save keeps the previous file in <span class="font-mono text-text">backups/</span>. Check
+      what a backup would change before you restore it.
+    </p>
+  </div>
+  @if (meter(); as usage) {
+    <a
+      class="inline-flex h-8 shrink-0 items-center gap-2.5 rounded-full border border-line bg-text/4 px-3 font-mono text-xs font-medium text-text hover:border-accent/28"
+      [attr.aria-label]="usage.text + '. Change how many backups in Settings'"
+      [href]="retentionHref()"
+      (click)="retentionRequested.emit($event)"
+    >
+      <span aria-hidden="true" class="inline-flex gap-[3px]">
+        @for (used of usage.slots; track $index) {
+          <span
+            class="h-3.5 w-1.5 rounded-xs"
+            [class]="used ? 'bg-accent' : 'bg-line-strong'"
+          ></span>
+        }
+      </span>
+      {{ usage.text }}
+    </a>
+  }
+</div>
+
+@switch (view()) {
+  @case ('checking') {
+    <p class="mt-4 text-[13px] text-muted">Checking the server…</p>
+  }
+  @case ('locked') {
+    <form
+      class="mt-4 flex max-w-[520px] flex-col gap-2.5 rounded-[14px] border border-line bg-text/4 p-4"
+      (submit)="unlock($event)"
+    >
+      <div class="flex items-center gap-2.5">
+        <ng-icon
+          aria-hidden="true"
+          class="shrink-0 text-lg [--ng-icon__color:var(--accent)]"
+          name="heroLockClosed"
+        />
+        <p class="text-sm font-semibold text-text">
+          Unlock with the write token to see the backups
+        </p>
+      </div>
+      <label class="sr-only" for="field-backups-token">Write token</label>
+      <input
+        #field
+        autocomplete="off"
+        class="glass-field h-11 w-full rounded-[10px] px-3 font-mono text-sm text-text"
+        id="field-backups-token"
+        placeholder="CONFIG_WRITE_TOKEN"
+        type="password"
+        [value]="token()"
+        (input)="token.set(field.value)"
+      />
+      <p class="text-xs text-muted">Stored only in this browser. Save uses the same token.</p>
+      <div class="flex">
+        <button
+          class="flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110"
+          type="submit"
+        >
+          Unlock backups
+        </button>
+      </div>
+    </form>
+  }
+  @case ('list') {
+    <ul aria-label="Backups" class="mt-4 flex flex-col gap-2">
+      @for (backup of rows(); track backup.id; let latest = $first) {
+        <li
+          class="rounded-[14px] border border-line bg-text/4 transition-colors duration-200 data-[editor=true]:border-up data-[editor=true]:bg-accent/6 data-[editor=true]:shadow-[0_0_0_3px_var(--up-bg)] data-[open=true]:bg-accent/6 data-[open=true]:data-[editor=false]:border-accent/28 motion-reduce:transition-none"
+          [attr.data-editor]="inEditor() === backup.id"
+          [attr.data-open]="openId() === backup.id"
+        >
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-2.5 pr-2.5 pl-1.5">
+            <button
+              class="flex min-w-0 flex-[1_1_260px] items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left"
+              type="button"
+              [attr.aria-controls]="openId() === backup.id ? 'backup-changes-' + backup.id : null"
+              [attr.aria-expanded]="openId() === backup.id"
+              (click)="toggle(backup.id)"
+            >
+              <ng-icon
+                aria-hidden="true"
+                class="shrink-0 text-sm [--ng-icon__color:var(--muted)] transition-transform duration-200 motion-reduce:transition-none"
+                name="heroChevronRight"
+                [class.rotate-90]="openId() === backup.id"
+              />
+              <span class="flex min-w-0 flex-col gap-0.5">
+                <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                  <span class="text-[15px] font-semibold text-text">{{
+                    backup.createdAt | date: 'd MMM y, HH:mm'
+                  }}</span>
+                  <span class="text-[13px] text-muted">{{ backup.ago }}</span>
+                  @if (latest) {
+                    <span
+                      class="inline-flex h-5 items-center rounded-full bg-accent/14 px-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-accent uppercase"
+                      >Latest</span
+                    >
+                  }
+                  @if (inEditor() === backup.id) {
+                    <span
+                      class="inline-flex h-5 items-center gap-1.5 rounded-full bg-up-bg px-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-up uppercase"
+                    >
+                      <span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>
+                      In editor
+                    </span>
+                  }
+                </span>
+                <span class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-xs">
+                  <span class="wrap-anywhere text-muted">{{ backup.id }}</span>
+                  <span class="text-text">{{ backup.summary }}</span>
+                </span>
+              </span>
+            </button>
+
+            @if (confirming() === backup.id) {
+              <div
+                aria-label="Confirm delete"
+                class="ml-auto flex flex-wrap items-center gap-2 max-[601px]:ml-8"
+                role="group"
+              >
+                <span class="text-[13px] text-muted">Delete this backup?</span>
+                <button
+                  class="h-9 rounded-[10px] bg-down px-3.5 text-[13px] font-semibold text-accent-ink"
+                  type="button"
+                  [attr.data-confirm]="backup.id"
+                  (click)="remove(backup.id)"
+                >
+                  Delete
+                </button>
+                <button
+                  class="h-9 rounded-[10px] border border-line-strong bg-surface-2 px-3.5 text-[13px] font-medium text-text"
+                  type="button"
+                  (click)="keep(backup.id)"
+                >
+                  Cancel
+                </button>
+              </div>
+            } @else {
+              <div class="ml-auto flex items-center gap-1.5 max-[601px]:ml-8">
+                <button
+                  class="flex h-9 items-center gap-[7px] rounded-[10px] border border-accent/28 bg-accent/8 px-3.5 text-[13px] font-semibold text-text transition-colors duration-200 hover:bg-accent/14"
+                  type="button"
+                  [attr.aria-label]="'Restore backup from ' + backup.label"
+                  [attr.data-restore]="backup.id"
+                  (click)="restore(backup)"
+                >
+                  <ng-icon
+                    aria-hidden="true"
+                    class="text-[15px] [--ng-icon__color:var(--accent)]"
+                    name="heroArrowUturnLeft"
+                  />
+                  Restore
+                </button>
+                <button
+                  class="grid size-9 place-items-center rounded-[10px] border border-line text-text transition-colors duration-200 hover:bg-surface-2"
+                  title="Download"
+                  type="button"
+                  [attr.aria-label]="'Download backup from ' + backup.label"
+                  (click)="download(backup.id)"
+                >
+                  <ng-icon aria-hidden="true" class="text-base" name="heroArrowDownTray" />
+                </button>
+                <button
+                  class="grid size-9 place-items-center rounded-[10px] border border-line text-down [&_ng-icon]:[--ng-icon__color:var(--down)] transition-colors duration-200 hover:bg-down-bg"
+                  title="Delete"
+                  type="button"
+                  [attr.aria-label]="'Delete backup from ' + backup.label"
+                  [attr.data-delete]="backup.id"
+                  (click)="askToDelete(backup.id)"
+                >
+                  <ng-icon aria-hidden="true" class="text-base" name="heroTrash" />
+                </button>
+              </div>
+            }
+          </div>
+          @if (openId() === backup.id) {
+            <app-backup-changes
+              [changes]="backup.changes"
+              [id]="'backup-changes-' + backup.id"
+              [note]="backup.note"
+            />
+          }
+        </li>
+      }
+    </ul>
+  }
+  @default {
+    <div
+      class="mt-4 flex items-start gap-3 rounded-[14px] border border-dashed border-line-strong p-4"
+    >
+      <ng-icon
+        aria-hidden="true"
+        class="mt-px shrink-0 text-xl [--ng-icon__color:var(--muted)]"
+        [name]="view() === 'empty' ? 'heroArchiveBox' : 'heroLockClosed'"
+      />
+      <div>
+        @switch (view()) {
+          @case ('off') {
+            <p class="text-sm font-semibold text-text">Backups need writing on the server</p>
+            <p class="mt-0.5 text-[13px] text-muted">
+              Set <span class="font-mono break-all text-text">CONFIG_WRITE_TOKEN</span> and restart
+              Mando to save and restore from here.
+            </p>
+          }
+          @case ('unreachable') {
+            <p class="text-sm font-semibold text-text">The server cannot be reached</p>
+            <p class="mt-0.5 text-[13px] text-muted">Backups are listed once it answers.</p>
+          }
+          @default {
+            <p class="text-sm font-semibold text-text">No backups yet</p>
+            <p class="mt-0.5 text-[13px] text-muted">
+              {{
+                backupsOff()
+                  ? '“Backups to keep” is 0, so saving makes none.'
+                  : 'The first one is made the next time you save.'
+              }}
+            </p>
+          }
+        }
+      </div>
+    </div>
+  }
+}

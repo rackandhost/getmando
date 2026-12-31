@@ -33,10 +33,12 @@ describe('AppRailActionsComponent', () => {
   };
 
   describe.each(['wide', 'compact'] as const)('in the %s position', (mode) => {
+    const configurator = mode === 'wide' ? 'Open configurator settings' : 'Open configurator';
+
     it('offers the configurator link and the theme picker, each once', async () => {
       await setup(mode);
 
-      expect(screen.getByRole('link', { name: 'Open configurator' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: configurator })).toHaveAttribute(
         'href',
         '/configure',
       );
@@ -50,14 +52,14 @@ describe('AppRailActionsComponent', () => {
       await setup(mode, '/configure');
 
       expect(screen.getByRole('link', { name: 'Back to dashboard' })).toHaveAttribute('href', '/');
-      expect(screen.queryByRole('link', { name: 'Open configurator' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: configurator })).not.toBeInTheDocument();
     });
 
     it('tabs from the configurator link to the theme picker button', async () => {
       const user = userEvent.setup();
       await setup(mode);
 
-      screen.getByRole('link', { name: 'Open configurator' }).focus();
+      screen.getByRole('link', { name: configurator }).focus();
       await user.tab();
 
       expect(screen.getByRole('button', { name: /^Change theme/ })).toHaveFocus();
@@ -113,10 +115,13 @@ describe('AppRailActionsComponent', () => {
       expect(within(back).getByText('Dashboard')).toBeVisible();
     });
 
-    it('keeps the configurator link on the dashboard icon-only', async () => {
+    it('names both buttons with visible text on the dashboard', async () => {
       await setup('wide');
 
-      expect(screen.getByRole('link', { name: 'Open configurator' })).not.toHaveTextContent(/\S/);
+      expect(screen.getByRole('link', { name: 'Open configurator settings' })).toHaveTextContent(
+        'Settings',
+      );
+      expect(screen.getByRole('button', { name: /^Change theme/ })).toHaveTextContent('Theme');
     });
   });
 

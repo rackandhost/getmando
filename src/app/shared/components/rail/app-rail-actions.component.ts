@@ -12,14 +12,14 @@ export type RailActionsMode = 'wide' | 'compact';
 
 /** Pinned to the bottom of the wide rail, below a rule; hidden when the rail turns into a bar. */
 const WIDE_HOST =
-  'mt-auto flex flex-col gap-3 border-t border-line pt-3.5 font-mono text-[11px] leading-[15px] text-muted max-[1024px]:hidden';
+  'mt-auto flex flex-col gap-3.5 border-t border-line pt-3.5 font-mono text-[11px] leading-[15px] text-muted max-[1024px]:hidden';
 /** Sits in the first row of the compact rail, after the brand; hidden when the rail is a column. */
 const COMPACT_HOST = 'flex shrink-0 items-center gap-2 min-[1024px]:hidden';
-/** The action buttons are square with an icon only; the way back in the wide rail also reads "Dashboard". */
+/** In the compact rail the buttons are square with an icon only; in the wide one they are named. */
 const ICON_BUTTON =
   'glass-chrome flex size-11 items-center justify-center rounded-xl text-text transition-transform active:scale-95';
-const BACK_BUTTON_WITH_TEXT =
-  'glass-chrome flex h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-text transition-transform active:scale-95';
+const LABELLED_BUTTON =
+  'flex h-10 items-center justify-center gap-2 rounded-xl border border-chrome-line bg-surface-2 px-3 font-sans text-[13px] font-semibold text-text transition-transform active:scale-95';
 
 /**
  * The configurator link and the theme picker of the rail, with the version and the credit in the wide
@@ -46,11 +46,15 @@ export class AppRailActionsComponent {
   protected readonly hostClass = computed(() =>
     this.mode() === 'wide' ? WIDE_HOST : COMPACT_HOST,
   );
-  /** The text only appears beside the arrow of the way back, and only where the rail is a column. */
-  protected readonly showsBackText = computed(
-    () => this.mode() === 'wide' && this.nav.isConfiguratorRoute(),
+  protected readonly wide = computed(() => this.mode() === 'wide');
+  protected readonly linkClass = computed(() => (this.wide() ? LABELLED_BUTTON : ICON_BUTTON));
+  protected readonly linkText = computed(() =>
+    this.nav.isConfiguratorRoute() ? 'Dashboard' : 'Settings',
   );
-  protected readonly linkClass = computed(() =>
-    this.showsBackText() ? BACK_BUTTON_WITH_TEXT : ICON_BUTTON,
+  /** The visible "Settings" has to be part of the link's accessible name. */
+  protected readonly linkLabel = computed(() =>
+    this.wide() && !this.nav.isConfiguratorRoute()
+      ? 'Open configurator settings'
+      : this.nav.label(),
   );
 }

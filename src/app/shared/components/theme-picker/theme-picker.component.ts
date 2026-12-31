@@ -7,12 +7,15 @@ import {
   effect,
   ElementRef,
   inject,
+  input,
   Injector,
   signal,
   viewChild,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroCheck, heroMagnifyingGlass, heroSwatch } from '@ng-icons/heroicons/outline';
+import { heroCheck, heroMagnifyingGlass } from '@ng-icons/heroicons/outline';
+
+import { PALETTE_ICON } from './palette-icon';
 
 import { ThemeService } from '../../../core/services/theme.service';
 import { THEMES, themeInfo, type ThemeId } from '../../../core/themes/theme.registry';
@@ -35,10 +38,12 @@ let nextId = 0;
   selector: 'app-theme-picker',
   imports: [NgIcon, ThemePreviewComponent],
   templateUrl: 'theme-picker.component.html',
-  viewProviders: [provideIcons({ heroCheck, heroMagnifyingGlass, heroSwatch })],
+  viewProviders: [provideIcons({ heroCheck, heroMagnifyingGlass, mandoPalette: PALETTE_ICON })],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ThemePickerComponent {
+  /** Shows "Theme" beside the icon, as the wide rail does. */
+  readonly labelled = input(false);
   private readonly themeService = inject(ThemeService);
   private readonly injector = inject(Injector);
 

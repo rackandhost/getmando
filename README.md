@@ -302,18 +302,19 @@ defaults. Manage the file directly only if you prefer a file-based workflow.
 
 ### Visual editor (recommended)
 
-Open `/configure` (there's a gear icon in the header too). Build metadata, categories,
+Open `/configure` (there's a button in the header, **Settings** in the vertical layout, too). Build metadata, categories,
 applications, and bookmarks through typed forms. The editor opens with your saved configuration
-(or an empty draft on a first run), and **Save** stays at the bottom of the screen, saying whether
-there are unsaved changes. The **Data** section at the end can start from an empty draft, import a
-YAML file, reload the saved configuration, and **copy** or **download** the draft as
-`dashboard.yaml`. Copy and download happen entirely in the browser and never touch the server.
+(or an empty draft on a first run), and **Save** stays at the bottom of the screen, saying how many
+changes are unsaved, with **Discard** to drop them. The **Data** section at the end can start from an
+empty draft, import a YAML file, reload the saved configuration, and **copy** or **download** the draft
+as `dashboard.yaml`. Copy and download happen entirely in the browser and never touch the server.
 
-**Restore backup**, in the same section, lists the previous versions the server kept, newest first.
-**Changes** shows what restoring one would add, remove or change compared with your saved
-configuration (a renamed item shows as removed and added). Each can be restored into the editor
-(nothing changes on the server until you press Save; your current **Backups to keep** value is
-kept), downloaded or deleted. It needs the write token.
+**Backups**, in the same section, lists the previous versions the server kept, newest first, and how
+many of your **Backups to keep** are used. Each one says how many changes restoring it would make
+compared with your saved configuration and opens to list them (a renamed item shows as removed and
+added). It can be restored into the editor (nothing changes on the server until you press Save; your
+current **Backups to keep** value is kept), downloaded or deleted. It needs the write token, which the
+section asks for if this browser does not have it yet.
 
 The **Layout** control in the Settings section chooses how the dashboard and the editor itself are
 arranged (see `settings.layout` below). Picking one changes the draft only; the page switches

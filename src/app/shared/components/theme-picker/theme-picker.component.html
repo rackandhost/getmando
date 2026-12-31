@@ -1,14 +1,21 @@
 <button
   #trigger
   aria-haspopup="dialog"
-  class="glass-chrome flex size-11 items-center justify-center rounded-xl text-text transition-transform active:scale-95"
+  [class]="
+    labelled()
+      ? 'flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-chrome-line bg-surface-2 px-3 font-sans text-[13px] font-semibold text-text transition-transform active:scale-95'
+      : 'glass-chrome flex size-11 items-center justify-center rounded-xl text-text transition-transform active:scale-95'
+  "
   title="Theme"
   type="button"
   [attr.aria-expanded]="open()"
   [attr.aria-label]="'Change theme, current: ' + committedName()"
   (click)="show()"
 >
-  <ng-icon aria-hidden="true" class="text-xl" name="heroSwatch" />
+  <ng-icon aria-hidden="true" name="mandoPalette" [class]="labelled() ? 'text-lg' : 'text-xl'" />
+  @if (labelled()) {
+    Theme
+  }
 </button>
 
 <dialog

@@ -250,9 +250,9 @@ describe('DashboardVerticalComponent', () => {
       'Apps',
       'Media',
       // wide position of the actions, after the categories
-      'Mando v3.0.1',
-      'Open configurator',
+      'Open configurator settings',
       'Change theme, current: Dark',
+      'Mando v3.0.1',
       'Rack&Host',
       // cards
       expect.stringContaining('Plex'),

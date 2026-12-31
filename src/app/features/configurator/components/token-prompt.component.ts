@@ -23,24 +23,25 @@ import {
         type="password"
         autocomplete="off"
         aria-describedby="field-config-write-token-help"
-        class="glass-field h-11 w-full rounded-[10px] px-3 text-sm font-normal text-text"
+        class="glass-field h-11 w-full rounded-[10px] px-3 font-mono text-sm font-normal text-text"
+        placeholder="CONFIG_WRITE_TOKEN"
         [value]="token()"
         (input)="token.set(field.value)"
       />
-      <p id="field-config-write-token-help" class="text-[13px] text-muted">
+      <p id="field-config-write-token-help" class="text-xs text-muted">
         Same value as <span class="font-mono text-text">CONFIG_WRITE_TOKEN</span> on the server.
         Stored only in this browser.
       </p>
       <div class="mt-1.5 flex flex-wrap gap-2.5">
         <button
-          class="flex h-11 items-center rounded-[10px] bg-accent px-[18px] text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          class="flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
           type="submit"
           [disabled]="busy()"
         >
           {{ confirmLabel() }}
         </button>
         <button
-          class="flex h-11 items-center rounded-[10px] border border-line-strong px-4 text-sm font-medium text-text transition-colors duration-200 hover:bg-surface-2"
+          class="flex h-10 items-center rounded-[10px] border border-line-strong px-3.5 text-sm font-medium text-text transition-colors duration-200 hover:bg-surface-2"
           type="button"
           (click)="cancelled.emit()"
         >

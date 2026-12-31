@@ -139,7 +139,7 @@ describe('ConfiguratorStore', () => {
       config: { ...validConfig, settings: { ...validConfig.settings, backups: 1 } },
     });
 
-    store.restoreBackup('metadata: {}');
+    store.restoreBackup('metadata: {}', { id: 'a', createdAt: '2026-12-31T10:00:00Z' });
 
     expect(store.draft().applications.map((app) => app.id)).toEqual(['plex']);
     expect(store.draft().settings.backups).toBe(5);
@@ -151,7 +151,7 @@ describe('ConfiguratorStore', () => {
     const errors = [{ path: [], message: 'Invalid.' }];
     codec.parse.mockReturnValue({ success: false, errors });
 
-    store.restoreBackup('nope');
+    store.restoreBackup('nope', { id: 'a', createdAt: '2026-12-31T10:00:00Z' });
 
     expect(store.draft()).toBe(before);
     expect(store.validationErrors()).toEqual(errors);
@@ -368,5 +368,17 @@ describe('ConfiguratorStore', () => {
         }),
       ]),
     );
+  });
+
+  it('counts the differences with the saved configuration, and discards them', () => {
+    mountedConfigResult.set({ status: 'valid', config: validConfig });
+    store.discard();
+
+    store.updateMetadata({ title: 'Edited' });
+    expect(store.unsavedCount()).toBe(1);
+
+    store.discard();
+    expect(store.isDirty()).toBe(false);
+    expect(store.unsavedCount()).toBe(0);
   });
 });

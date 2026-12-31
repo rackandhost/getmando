@@ -19,53 +19,50 @@ const app = (id: string, name: string): SelfhostedApp => ({
 });
 
 describe('describeChanges', () => {
-  const saved: DashboardConfig = {
+  const from: DashboardConfig = {
     ...DEFAULT_DASHBOARD_CONFIG,
     categories: [{ id: 'media', name: 'Media' }],
     applications: [app('plex', 'Plex'), app('sonarr', 'Sonarr')],
   };
+  const lines = (to: DashboardConfig) =>
+    describeChanges(from, to).map(({ kind, head, detail }) => [kind, head, detail]);
 
   it('finds nothing between equal configurations', () => {
-    expect(describeChanges(saved, structuredClone(saved))).toEqual([]);
+    expect(describeChanges(from, structuredClone(from))).toEqual([]);
   });
 
-  it('says what restoring would add, remove and change, by name and field', () => {
-    const backup: DashboardConfig = {
-      ...saved,
+  it('says what would be added, removed and changed, by name and field', () => {
+    const to: DashboardConfig = {
+      ...from,
       applications: [
         { ...app('sonarr', 'Sonarr'), url: 'https://old.example.test', openNewTab: false },
         app('jellyfin', 'Jellyfin'),
       ],
     };
 
-    expect(describeChanges(saved, backup)).toEqual([
-      'Adds applications: Jellyfin',
-      'Removes applications: Plex',
-      'Changes application Sonarr: url, open new tab',
+    expect(lines(to)).toEqual([
+      ['add', 'Applications:', 'Jellyfin'],
+      ['remove', 'Applications:', 'Plex'],
+      ['change', 'Application Sonarr:', 'url, open new tab'],
     ]);
   });
 
   it('notices a different order of the same items', () => {
-    const backup = { ...saved, applications: [...saved.applications].reverse() };
+    const to = { ...from, applications: [...from.applications].reverse() };
 
-    expect(describeChanges(saved, backup)).toEqual(['Reorders applications']);
+    expect(lines(to)).toEqual([['order', 'Reorders applications', '']]);
   });
 
-  it('shows the values of metadata and settings, ignoring the retention that Restore keeps', () => {
-    const backup: DashboardConfig = {
-      ...saved,
-      metadata: { ...saved.metadata, title: 'Old title' },
-      settings: {
-        ...saved.settings,
-        backups: 1,
-        showDate: true,
-        searchEngines: ['google'],
-      },
+  it('shows the values of metadata and settings', () => {
+    const to: DashboardConfig = {
+      ...from,
+      metadata: { ...from.metadata, title: 'Old title' },
+      settings: { ...from.settings, showDate: true, searchEngines: ['google'] },
     };
 
-    expect(describeChanges(saved, backup)).toEqual([
-      'Changes metadata: title (Mando → Old title)',
-      'Changes settings: show date (off → on), search engines (none → google)',
+    expect(lines(to)).toEqual([
+      ['change', 'Metadata:', 'title (Mando → Old title)'],
+      ['change', 'Settings:', 'show date (off → on), search engines (none → google)'],
     ]);
   });
 });

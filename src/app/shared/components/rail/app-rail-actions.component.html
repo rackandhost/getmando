@@ -1,13 +1,11 @@
-@if (mode() === 'wide') {
-  <div class="flex items-center justify-between gap-3">
-    <a class="min-w-0 truncate underline" href="https://getmando.rackandhost.com" target="_blank"
-      >Mando v{{ appVersion }}</a
-    >
-
-    <div class="flex shrink-0 items-center gap-2">
-      <ng-container [ngTemplateOutlet]="buttons" />
-    </div>
+@if (wide()) {
+  <div class="flex gap-2 *:flex-1">
+    <ng-container [ngTemplateOutlet]="buttons" />
   </div>
+
+  <a class="self-start underline" href="https://getmando.rackandhost.com" target="_blank"
+    >Mando v{{ appVersion }}</a
+  >
 
   <p>
     Created with <span aria-label="love" role="img">♡</span> by
@@ -19,12 +17,12 @@
 }
 
 <ng-template #buttons>
-  <a [class]="linkClass()" [attr.aria-label]="nav.label()" [routerLink]="nav.target()">
-    <ng-icon aria-hidden="true" class="text-xl" [name]="nav.icon()" />
-    @if (showsBackText()) {
-      <span class="font-sans text-[13px]">Dashboard</span>
+  <a [class]="linkClass()" [attr.aria-label]="linkLabel()" [routerLink]="nav.target()">
+    <ng-icon aria-hidden="true" [class]="wide() ? 'text-lg' : 'text-xl'" [name]="nav.icon()" />
+    @if (wide()) {
+      {{ linkText() }}
     }
   </a>
 
-  <app-theme-picker />
+  <app-theme-picker [labelled]="wide()" />
 </ng-template>

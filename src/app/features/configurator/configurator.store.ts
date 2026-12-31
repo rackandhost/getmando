@@ -16,6 +16,8 @@ import { ParseError } from '../../core/services/yaml-parser.service';
 import { YamlCodecService } from '../../core/services/yaml-codec.service';
 import { YamlLoaderService } from '../../core/services/yaml-loader.service';
 
+import { describeChanges } from './config-diff';
+
 export interface ConfiguratorDraft {
   readonly metadata: DashboardMetadata;
   readonly categories: readonly Category[];
@@ -28,6 +30,11 @@ const COMBINING_MARKS_PATTERN = /[\u0300-\u036f]/g;
 const UNSUPPORTED_ID_CHARACTERS_PATTERN = /[^a-z0-9\s-]/g;
 const ID_SEPARATORS_PATTERN = /[\s-]+/g;
 const ITEMS_PER_ROW_SCHEMA = DashboardSettingsSchema.shape.itemsPerRow;
+
+export interface RestoredBackup {
+  readonly id: string;
+  readonly createdAt: string;
+}
 
 export function normalizeNameToId(name: string): string {
   return name
@@ -120,6 +127,17 @@ export class ConfiguratorStore {
     return result?.status === 'valid' ? result.config : undefined;
   });
   readonly canReloadSavedConfig = computed(() => this.savedConfig() !== undefined);
+  /** How many lines of difference the draft has with the saved configuration; 0 without one. */
+  readonly unsavedCount = computed(() => {
+    const saved = this.savedConfig();
+    return saved && this.isDirty()
+      ? describeChanges(blankDefaultBackgroundImages(saved), this.draft()).length
+      : 0;
+  });
+  /** The backup the draft was loaded from, until it is saved or thrown away. */
+  readonly restoredFrom = signal<RestoredBackup | null>(null);
+  /** The draft was just saved and nothing has touched it since. */
+  readonly justSaved = signal(false);
 
   constructor() {
     // The draft starts from the saved configuration when there is a valid one, and empty otherwise.
@@ -130,8 +148,19 @@ export class ConfiguratorStore {
     this.draftState.set(createEmptyDraft());
     this.validationErrorState.set([]);
     // Replacing a saved configuration with nothing is a change; on a first run there is nothing to lose.
-    this.dirtyState.set(this.canReloadSavedConfig());
+    this.touch(this.canReloadSavedConfig());
+    this.restoredFrom.set(null);
     this.notifications.success('Started a new empty configuration draft.');
+  }
+
+  /** Throws the unsaved changes away: back to the saved configuration, or to an empty first draft. */
+  discard(): void {
+    if (this.applySavedConfig()) return;
+
+    this.draftState.set(createEmptyDraft());
+    this.validationErrorState.set([]);
+    this.touch(false);
+    this.restoredFrom.set(null);
   }
 
   reloadSavedConfig(): void {
@@ -146,7 +175,8 @@ export class ConfiguratorStore {
 
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(mountedConfig.config)));
     this.validationErrorState.set([]);
-    this.dirtyState.set(false);
+    this.touch(false);
+    this.restoredFrom.set(null);
     return true;
   }
 
@@ -165,12 +195,13 @@ export class ConfiguratorStore {
    * Loads a backup into the draft, keeping the draft's retention: an old file saying `backups: 1` must
    * not delete the other copies on the next save.
    */
-  restoreBackup(content: string): void {
+  restoreBackup(content: string, from: RestoredBackup): void {
     const config = this.parseYaml(content, 'The backup is invalid. The errors are listed below.');
     if (!config) return;
 
     const { backups } = this.draftState().settings;
     this.replaceDraft({ ...config, settings: { ...config.settings, backups } });
+    this.restoredFrom.set(from);
     this.notifications.success('Restored the backup into the draft. Save to apply it.');
   }
 
@@ -186,7 +217,8 @@ export class ConfiguratorStore {
   replaceDraft(draft: ConfiguratorDraft): void {
     this.draftState.set(cloneConfig(draft));
     this.validationErrorState.set([]);
-    this.dirtyState.set(true);
+    this.touch(true);
+    this.restoredFrom.set(null);
   }
 
   updateMetadata(metadata: Partial<DashboardMetadata>): void {
@@ -311,7 +343,14 @@ export class ConfiguratorStore {
 
   /** Marks the current draft as persisted (e.g. after a successful "Save to server"). */
   markSaved(): void {
-    this.dirtyState.set(false);
+    this.touch(false);
+    this.justSaved.set(true);
+    this.restoredFrom.set(null);
+  }
+
+  private touch(dirty: boolean): void {
+    this.dirtyState.set(dirty);
+    this.justSaved.set(false);
   }
 
   /** Surfaces a server-side validation rejection through the same error summary as a local one. */
@@ -322,7 +361,7 @@ export class ConfiguratorStore {
   private updateDraft(update: (draft: ConfiguratorDraft) => ConfiguratorDraft): void {
     this.draftState.update((draft) => update(cloneConfig(draft)));
     this.validationErrorState.set([]);
-    this.dirtyState.set(true);
+    this.touch(true);
   }
 
   toDashboardConfig(): DashboardConfig | undefined {

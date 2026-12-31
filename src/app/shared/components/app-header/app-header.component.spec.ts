@@ -142,7 +142,6 @@ describe('AppHeader', () => {
 
       expect(icon).toHaveAttribute('aria-hidden', 'true');
       expect(svg).toHaveAttribute('stroke', 'currentColor');
-      expect(svg?.querySelectorAll('path')).toHaveLength(2);
       expect(navLink).not.toHaveTextContent('⚙️');
     });
 

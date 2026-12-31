@@ -169,7 +169,7 @@
             }
           </label>
           <p id="hint-settings-backups" class="text-[13px] text-muted">
-            Previous versions kept on the server when you save. 0 makes none.
+            Previous versions kept on the server when you save. 0 keeps none.
           </p>
         </div>
         <label class="flex flex-col gap-2 text-[13px] font-medium text-text">
@@ -277,61 +277,88 @@
       title="Data"
       narrowDescription
     >
-      <div class="flex flex-wrap gap-2.5">
-        <button [class]="secondaryActionClass" type="button" (click)="store.startEmpty()">
-          <ng-icon aria-hidden="true" class="text-base" name="heroDocument" />
-          Start empty
-        </button>
-        <label
-          [class]="
-            secondaryActionClass +
-            ' cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus'
-          "
-        >
-          <ng-icon aria-hidden="true" class="text-base" name="heroArrowUpTray" />
-          Import YAML
-          <input
-            accept=".yaml,.yml,application/yaml,text/yaml,text/x-yaml"
-            class="sr-only"
-            type="file"
-            (change)="importLocalYaml($event)"
-          />
-        </label>
-        @if (store.canReloadSavedConfig()) {
-          <button [class]="secondaryActionClass" type="button" (click)="store.reloadSavedConfig()">
-            <ng-icon aria-hidden="true" class="text-base" name="heroServerStack" />
-            Reload saved configuration
-          </button>
-        }
-        <button [class]="secondaryActionClass" type="button" (click)="copyYaml()">
-          <ng-icon aria-hidden="true" class="text-base" name="heroClipboardDocument" />
-          Copy YAML
-        </button>
-        <button [class]="secondaryActionClass" type="button" (click)="downloadYaml()">
-          <ng-icon aria-hidden="true" class="text-base" name="heroArrowDownTray" />
-          Download YAML
-        </button>
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-3">
+        <div class="flex flex-col gap-3 rounded-[14px] border border-line bg-text/4 p-4">
+          <div>
+            <p class="text-sm font-semibold text-text">Replace the draft</p>
+            <p class="mt-0.5 text-[13px] text-muted">Nothing reaches the server until you save.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button [class]="secondaryActionClass" type="button" (click)="store.startEmpty()">
+              <ng-icon aria-hidden="true" class="text-base" name="heroDocument" />
+              Start empty
+            </button>
+            <label
+              [class]="
+                secondaryActionClass +
+                ' cursor-pointer has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus'
+              "
+            >
+              <ng-icon aria-hidden="true" class="text-base" name="heroArrowUpTray" />
+              Import YAML
+              <input
+                accept=".yaml,.yml,application/yaml,text/yaml,text/x-yaml"
+                class="sr-only"
+                type="file"
+                (change)="importLocalYaml($event)"
+              />
+            </label>
+            @if (store.canReloadSavedConfig()) {
+              <button
+                [class]="secondaryActionClass"
+                type="button"
+                (click)="store.reloadSavedConfig()"
+              >
+                <ng-icon aria-hidden="true" class="text-base" name="heroArrowPath" />
+                Reload saved
+              </button>
+            }
+          </div>
+        </div>
+        <div class="flex flex-col gap-3 rounded-[14px] border border-line bg-text/4 p-4">
+          <div>
+            <p class="text-sm font-semibold text-text">Take a copy</p>
+            <p class="mt-0.5 text-[13px] text-muted">
+              Normalized <span class="font-mono text-text">dashboard.yaml</span> of this draft.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button [class]="secondaryActionClass" type="button" (click)="copyYaml()">
+              <ng-icon aria-hidden="true" class="text-base" name="heroSquare2Stack" />
+              Copy YAML
+            </button>
+            <button [class]="secondaryActionClass" type="button" (click)="downloadYaml()">
+              <ng-icon aria-hidden="true" class="text-base" name="heroArrowDownTray" />
+              Download YAML
+            </button>
+          </div>
+        </div>
       </div>
       <app-backup-list
         class="mt-7 border-t border-line pt-6"
         [capabilities]="capabilities()"
-        [promptOpen]="tokenPrompt() === 'backups'"
+        [inEditor]="store.restoredFrom()?.id ?? null"
+        [retentionHref]="anchorHref('field-settings-backups')"
         [saved]="store.savedConfig()"
-        (restored)="restoreBackup($event)"
         (deleted)="loadCapabilities()"
-        (promptRequested)="tokenPrompt.set('backups')"
-        (promptClosed)="tokenPrompt.set(null)"
+        (restored)="restoreBackup($event)"
+        (retentionRequested)="jumpToField(['settings', 'backups'], $event)"
       />
     </app-config-section>
 
     <app-save-bar
+      [changes]="store.unsavedCount()"
       [dirty]="store.isDirty()"
-      [writeEnabled]="writeEnabled()"
+      [justSaved]="store.justSaved()"
+      [makesBackup]="store.canReloadSavedConfig() && draft().settings.backups > 0"
+      [restoredFrom]="store.restoredFrom()"
       [saving]="isSavingToServer()"
-      [tokenNeeded]="tokenPrompt() === 'save'"
-      (save)="saveToServer()"
+      [tokenNeeded]="tokenNeeded()"
+      [writeEnabled]="writeEnabled()"
+      (cancelToken)="tokenNeeded.set(false)"
       (confirmToken)="confirmToken($event)"
-      (cancelToken)="tokenPrompt.set(null)"
+      (discard)="discardChanges()"
+      (save)="saveToServer()"
     />
   </div>
 </ng-template>

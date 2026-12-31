@@ -114,6 +114,11 @@ describe('ConfiguratorPageComponent', () => {
     isDirty,
     canReloadSavedConfig,
     savedConfig,
+    unsavedCount: signal(0),
+    restoredFrom: signal(null),
+    justSaved: signal(false),
+    discard: vi.fn(),
+    restoreBackup: vi.fn(),
     validationErrors,
     updateMetadata: vi.fn(),
     updateSettings: vi.fn(),
@@ -214,9 +219,7 @@ describe('ConfiguratorPageComponent', () => {
       providers: defaultProviders(),
     });
 
-    expect(
-      screen.queryByRole('button', { name: 'Reload saved configuration' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload saved' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start empty' })).toBeInTheDocument();
     expect(screen.getByLabelText('Import YAML')).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/mounted/i);
@@ -230,7 +233,7 @@ describe('ConfiguratorPageComponent', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Start empty' }));
-    await user.click(screen.getByRole('button', { name: 'Reload saved configuration' }));
+    await user.click(screen.getByRole('button', { name: 'Reload saved' }));
     await user.upload(
       screen.getByLabelText('Import YAML'),
       new File(['metadata:\n  title: Imported\n'], 'dashboard.yaml', { type: 'text/yaml' }),
@@ -505,45 +508,42 @@ describe('ConfiguratorPageComponent', () => {
       within(data)
         .getAllByRole('button')
         .map((button) => button.textContent?.trim()),
-    ).toEqual(['Start empty', 'Copy YAML', 'Download YAML', 'Restore backup']);
+    ).toEqual(['Start empty', 'Copy YAML', 'Download YAML']);
     expect(data).not.toContainElement(save);
     expect(data.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('enables Restore after the first save, without a reload', async () => {
+  it('lists the backups after the first save, without a reload', async () => {
     const user = userEvent.setup();
     store.toDashboardConfig.mockReturnValue(draft());
     configWrite.hasToken.mockReturnValue(true);
     configWrite.save.mockReturnValue(of({ status: 'saved' }));
+    configWrite.listBackups.mockReturnValue(of({ status: 'ok', value: [] }));
     await render(ConfiguratorPageComponent, {
       providers: [...defaultProviders(), ...exportProviders()],
     });
-    const restore = screen.getByRole('button', { name: 'Restore backup' });
-    expect(restore).toHaveAccessibleDescription('No backups yet');
+    expect(screen.getByText('No backups yet')).toBeInTheDocument();
     configWrite.getCapabilities.mockReturnValue(
       of({ reachable: true, write: true, hasBackups: true }),
     );
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(restore).not.toHaveAttribute('aria-disabled'));
+    await waitFor(() => expect(configWrite.listBackups).toHaveBeenCalledOnce());
   });
 
-  it('keeps one token prompt, moving it from the save bar to Restore', async () => {
+  it('throws the unsaved changes away on Discard, closing the token prompt', async () => {
     const user = userEvent.setup();
     store.toDashboardConfig.mockReturnValue(draft());
-    configWrite.getCapabilities.mockReturnValue(
-      of({ reachable: true, write: true, hasBackups: true }),
-    );
     await render(ConfiguratorPageComponent, {
       providers: [...defaultProviders(), ...exportProviders()],
     });
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
-    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
 
-    expect(screen.getAllByLabelText('Write token')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Save token & continue' })).toBeInTheDocument();
+    expect(store.discard).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
   });
 
   it('keeps the draft unsaved when it was edited while the save was in flight', async () => {

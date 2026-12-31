@@ -209,8 +209,8 @@ test.describe('configurator', () => {
     await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });
     const page = dashboard.page;
 
-    await expect(page.getByRole('button', { name: 'Reload saved configuration' })).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'unsaved' })).toHaveText(
+    await expect(page.getByRole('button', { name: 'Reload saved' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'unsaved' })).toContainText(
       'No unsaved changes',
     );
     const save = page.getByRole('button', { name: 'Save', exact: true });

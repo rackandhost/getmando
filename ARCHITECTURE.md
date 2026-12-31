@@ -225,22 +225,24 @@ consumes. It changes nothing on its own; the only write path is the explicit Sav
 `valid`, and empty otherwise. The `Data` section replaces it:
 
 - **Start empty** — a blank draft, unsaved if it replaces a saved configuration.
-- **Reload saved configuration** — offered only when there is a valid one; discards the edits.
+- **Reload saved** — offered only when there is a valid saved configuration; discards the edits.
 - **Import YAML** — parses a picked file through `YamlCodecService`; failures populate
   `validationErrors` instead of replacing the draft.
 
 `BackupListComponent`, also in `Data`, lists, restores, downloads and deletes the server's backups
-through `ConfigWriteService`. `Changes` reads one backup, parses it like the saved file and shows what
-`describeChanges` (`config-diff.ts`) finds against `ConfiguratorStore.savedConfig`; the sidecar is not
-involved beyond serving the file. `ConfiguratorStore.restoreBackup` puts one into the draft, keeping the
-draft's `settings.backups`; an invalid one leaves the draft alone. The page asks
-`GET /api/capabilities` again after a save and after a deletion, and owns the single token prompt
-(save bar or `Data`).
+through `ConfigWriteService`, and asks for the write token in place when there is none. It reads each
+backup once, parses it like the saved file and shows what `describeChanges` (`config-diff.ts`) finds
+against `ConfiguratorStore.savedConfig`; the sidecar is not involved beyond serving the files.
+`ConfiguratorStore.restoreBackup` puts one into the draft, keeping the draft's `settings.backups`, and
+remembers it in `restoredFrom`; an invalid one leaves the draft alone. The page asks
+`GET /api/capabilities` again after a save and after a deletion.
 
 The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
-the unsaved-changes status and the write-token prompt (`TokenPromptComponent`). With nothing to save
-the button is `aria-disabled`, not `disabled`, so it keeps focus after a save. While it is mounted
-the document's `scroll-padding-bottom` equals its height, so it never covers a focused field.
+the write-token prompt (`TokenPromptComponent`), Discard, and a status built from the store's
+`unsavedCount`, `justSaved` and `restoredFrom`. With nothing to save the button is `aria-disabled`, not
+`disabled`, so it keeps focus after a save. While it is mounted the document's `scroll-padding-bottom`
+equals its height, so it never covers a focused field. A link to `/configure#section-data` (the empty
+dashboard's) opens the page at that section.
 
 Edits go through typed store methods (`updateMetadata`, `addCategory`, `updateApplication`,
 `moveBookmark`, and so on). `toDashboardConfig()` runs the shared `DashboardConfigSchema` and
