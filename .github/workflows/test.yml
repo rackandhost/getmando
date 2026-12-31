@@ -190,6 +190,22 @@ jobs:
           echo "expected {\"write\":false} from /api/capabilities, got: ${body}" >&2
           exit 1
 
+      # The config directory also holds files next to the YAML (the sidecar's .bak and .tmp): only
+      # the exact path may be served. Other paths fall back to the SPA page with a 200, so this
+      # asserts on the content, not on the status.
+      - name: Check that only dashboard.yaml is served from the config directory
+        run: |
+          docker exec getmando-smoke sh -c 'echo served-config > /app/config/dashboard.yaml &&
+            echo private-leftover > /app/config/dashboard.yaml.bak &&
+            echo private-leftover > /app/config/dashboard.yaml.tmp'
+          [ "$(curl -fsS http://localhost:8080/config/dashboard.yaml)" = served-config ]
+          for file in dashboard.yaml.bak dashboard.yaml.tmp; do
+            if curl -sS "http://localhost:8080/config/${file}" | grep -q private-leftover; then
+              echo "/config/${file} is publicly served" >&2
+              exit 1
+            fi
+          done
+
       - name: Container logs
         if: failure()
         run: docker logs getmando-smoke
