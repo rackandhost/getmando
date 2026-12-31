@@ -10,7 +10,7 @@ export interface Notification {
 
 export const NOTIFICATION_DURATION_MS = 5000;
 
-const MAX_ACTIVE_NOTIFICATIONS = 5;
+const MAX_ACTIVE_NOTIFICATIONS = 3;
 
 @Injectable({ providedIn: 'root' })
 export class NotificationService {
@@ -73,6 +73,9 @@ export class NotificationService {
     }
 
     this.notificationsState.update((active) => [...active, notification]);
+    // An error stays until it is dismissed or newer notifications push it out.
+    if (level === 'error') return;
+
     this.timers.set(
       notification.id,
       setTimeout(() => {

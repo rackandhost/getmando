@@ -102,7 +102,6 @@ describe('ConfiguratorVerticalChromeComponent', () => {
       screen.queryByRole('heading', { name: DEFAULT_DASHBOARD_CONFIG.metadata.title }),
     ).not.toBeInTheDocument();
     expect(within(rail()).getByText(DEFAULT_DASHBOARD_CONFIG.metadata.title)).toBeInTheDocument();
-    expect(within(rail()).getByText('DASHBOARD SETUP')).toBeInTheDocument();
     expect(within(rail()).getByText(/Build your dashboard here/)).toBeInTheDocument();
   });
 

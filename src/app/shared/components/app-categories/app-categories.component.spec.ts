@@ -24,10 +24,12 @@ describe('AppCategoriesComponent', () => {
   };
 
   const selectedCategoryState = signal('media');
+  const categoriesState = signal(categories);
 
   const setup = async ({ selectedCategory = 'media' }: { selectedCategory?: string } = {}) => {
     appServiceMock.setSelectedCategory.mockReset();
     selectedCategoryState.set(selectedCategory);
+    categoriesState.set(categories);
 
     return render(AppCategoriesComponent, {
       providers: [
@@ -38,7 +40,7 @@ describe('AppCategoriesComponent', () => {
         {
           provide: CategoryService,
           useValue: {
-            categories: signal(categories),
+            categories: categoriesState,
             selectedCategory: selectedCategoryState,
           },
         },
@@ -52,6 +54,18 @@ describe('AppCategoriesComponent', () => {
     expect(screen.getByRole('navigation', { name: 'Categories' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Apps' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Media' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('puts a decorative star on the Favorites category only', async () => {
+    const view = await setup();
+    categoriesState.set([FAVORITES_CATEGORY, APP_CATEGORY]);
+    view.fixture.detectChanges();
+
+    const star = (name: string) =>
+      screen.getByRole('button', { name }).querySelector('ng-icon[aria-hidden="true"]');
+
+    expect(star('Favorites')).toBeInTheDocument();
+    expect(star('Apps')).not.toBeInTheDocument();
   });
 
   it('puts the search trigger at the left of the tabs, inside the tab bar', async () => {

@@ -144,6 +144,11 @@ describe('ConfiguratorStore', () => {
     expect(store.draft().applications.map((app) => app.id)).toEqual(['plex']);
     expect(store.draft().settings.backups).toBe(5);
     expect(store.isDirty()).toBe(true);
+    expect(notifications.info).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^Backup from 31 Dec 2026, \d\d:00 loaded into the editor\. Save to apply it\.$/,
+      ),
+    );
   });
 
   it('leaves the draft as it was when the backup is invalid, and lists the errors', () => {

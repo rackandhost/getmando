@@ -66,7 +66,7 @@
       <p class="text-xs text-muted">Stored only in this browser. Save uses the same token.</p>
       <div class="flex">
         <button
-          class="flex h-10 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110"
+          class="flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110"
           type="submit"
         >
           Unlock backups
@@ -104,13 +104,13 @@
                   <span class="text-[13px] text-muted">{{ backup.ago }}</span>
                   @if (latest) {
                     <span
-                      class="inline-flex h-5 items-center rounded-full bg-accent/14 px-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-accent uppercase"
+                      class="inline-flex h-5 items-center rounded-full bg-accent/14 px-2 font-mono text-[11px] font-semibold tracking-[0.06em] text-accent uppercase"
                       >Latest</span
                     >
                   }
                   @if (inEditor() === backup.id) {
                     <span
-                      class="inline-flex h-5 items-center gap-1.5 rounded-full bg-up-bg px-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-up uppercase"
+                      class="inline-flex h-5 items-center gap-1.5 rounded-full bg-up-bg px-2 font-mono text-[11px] font-semibold tracking-[0.06em] text-up uppercase"
                     >
                       <span aria-hidden="true" class="size-1.5 rounded-full bg-current"></span>
                       In editor
@@ -132,7 +132,7 @@
               >
                 <span class="text-[13px] text-muted">Delete this backup?</span>
                 <button
-                  class="h-9 rounded-[10px] bg-down px-3.5 text-[13px] font-semibold text-accent-ink"
+                  class="h-11 rounded-[10px] bg-down px-4 text-[13px] font-semibold text-accent-ink"
                   type="button"
                   [attr.data-confirm]="backup.id"
                   (click)="remove(backup.id)"
@@ -140,7 +140,7 @@
                   Delete
                 </button>
                 <button
-                  class="h-9 rounded-[10px] border border-line-strong bg-surface-2 px-3.5 text-[13px] font-medium text-text"
+                  class="h-11 rounded-[10px] border border-line-strong bg-surface-2 px-4 text-[13px] font-medium text-text"
                   type="button"
                   (click)="keep(backup.id)"
                 >
@@ -150,7 +150,7 @@
             } @else {
               <div class="ml-auto flex items-center gap-1.5 max-[601px]:ml-8">
                 <button
-                  class="flex h-9 items-center gap-[7px] rounded-[10px] border border-accent/28 bg-accent/8 px-3.5 text-[13px] font-semibold text-text transition-colors duration-200 hover:bg-accent/14"
+                  class="flex h-11 items-center gap-[7px] rounded-[10px] border border-accent/28 bg-accent/8 px-4 text-[13px] font-semibold text-text transition-colors duration-200 hover:bg-accent/14"
                   type="button"
                   [attr.aria-label]="'Restore backup from ' + backup.label"
                   [attr.data-restore]="backup.id"
@@ -164,7 +164,7 @@
                   Restore
                 </button>
                 <button
-                  class="grid size-9 place-items-center rounded-[10px] border border-line text-text transition-colors duration-200 hover:bg-surface-2"
+                  class="grid size-11 place-items-center rounded-[10px] border border-line text-text transition-colors duration-200 hover:bg-surface-2"
                   title="Download"
                   type="button"
                   [attr.aria-label]="'Download backup from ' + backup.label"
@@ -173,7 +173,7 @@
                   <ng-icon aria-hidden="true" class="text-base" name="heroArrowDownTray" />
                 </button>
                 <button
-                  class="grid size-9 place-items-center rounded-[10px] border border-line text-down [&_ng-icon]:[--ng-icon__color:var(--down)] transition-colors duration-200 hover:bg-down-bg"
+                  class="grid size-11 place-items-center rounded-[10px] border border-line text-down [&_ng-icon]:[--ng-icon__color:var(--down)] transition-colors duration-200 hover:bg-down-bg"
                   title="Delete"
                   type="button"
                   [attr.aria-label]="'Delete backup from ' + backup.label"

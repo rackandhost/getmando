@@ -3,7 +3,7 @@
   <br>
   <em>Mando</em>
   <br>
-  <em>A simply and beautiful dashboard</em>
+  <em>A simple and beautiful dashboard</em>
 </p>
 
 ![Version](https://badgen.net/github/release/rackandhost/getmando/stable)
@@ -43,7 +43,7 @@
 
 ## 📖 Overview
 
-**Mando** is a beautiful and simply dashboard (not pretend to add too many features such a widgets, weather, etc...) for your self-hosted applications. Built with modern web technologies, it provides an elegant glassmorphism UI to organize and access all your homelab services from a single place. 
+**Mando** is a beautiful and simple dashboard (not pretend to add too many features such a widgets, weather, etc...) for your self-hosted applications. Built with modern web technologies, it provides an elegant glassmorphism UI to organize and access all your homelab services from a single place. 
 
 ### ✨ Key Features
 

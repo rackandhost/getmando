@@ -546,6 +546,24 @@ describe('ConfiguratorPageComponent', () => {
     expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
   });
 
+  it('says the previous version became a backup when saving over an existing file', async () => {
+    const user = userEvent.setup();
+    canReloadSavedConfig.set(true);
+    store.toDashboardConfig.mockReturnValue(draft());
+    configWrite.hasToken.mockReturnValue(true);
+    configWrite.save.mockReturnValue(of({ status: 'saved' }));
+    isDirty.set(true);
+    await render(ConfiguratorPageComponent, {
+      providers: [...defaultProviders(), ...exportProviders()],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(notifications.success).toHaveBeenCalledWith(
+      'Configuration saved. The previous version is now the latest backup.',
+    );
+  });
+
   it('keeps the draft unsaved when it was edited while the save was in flight', async () => {
     const user = userEvent.setup();
     const original = draft();
@@ -859,10 +877,8 @@ describe('ConfiguratorPageComponent', () => {
   });
 
   describe('page layout', () => {
-    it('presents the setup eyebrow, the page heading and its description', async () => {
+    it('presents the page heading and its description', async () => {
       await render(ConfiguratorPageComponent, { providers: defaultProviders() });
-
-      expect(screen.getByText('DASHBOARD SETUP')).toBeInTheDocument();
       expect(screen.getByRole('heading', { name: 'Configuration editor' })).toBeInTheDocument();
       expect(screen.getByText(/Your changes remain in this browser/)).toBeInTheDocument();
     });
@@ -878,7 +894,7 @@ describe('ConfiguratorPageComponent', () => {
       );
     });
 
-    it('renders each section as a region labelled by its heading, numbered and in the same order', async () => {
+    it('renders each section as a region labelled by its heading, in the navigation order', async () => {
       await render(ConfiguratorPageComponent, { providers: defaultProviders() });
 
       const nav = screen.getByRole('navigation', { name: 'Configurator sections' });
@@ -893,7 +909,7 @@ describe('ConfiguratorPageComponent', () => {
 
           const heading = document.getElementById(section.getAttribute('aria-labelledby') ?? '');
           expect(heading).toHaveTextContent(SECTION_HEADINGS[index]);
-          expect(within(section).getByText(`0${index + 1}`)).toBeInTheDocument();
+          expect(within(section).queryByText(`0${index + 1}`)).not.toBeInTheDocument();
           if (previous) {
             expect(
               previous.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,

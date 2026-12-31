@@ -32,7 +32,9 @@ export default async function ({ page, expect, shot, run }) {
 
   await token.fill(run.token);
   await confirm.click();
-  await expect(notifications).toContainText('Configuration saved to the server.');
+  await expect(notifications).toContainText(
+    'Configuration saved. The previous version is now the latest backup.',
+  );
   await shot('saved');
 
   const saved = await run.readConfig();

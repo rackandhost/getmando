@@ -228,10 +228,14 @@ export class ConfiguratorPageComponent {
 
   protected readonly draft = this.store.draft;
   protected readonly validationErrors = this.store.validationErrors;
-  /** Data actions: 40 px, radius 10, on `--surface-2`. */
+  /** Data actions: 44 px, radius 10, on `--surface-2`. */
   protected readonly secondaryActionClass =
-    'flex h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-3.5 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
+    'flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-3.5 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
   protected readonly isSavingToServer = signal(false);
+  /** Whether the next save keeps the current file as a backup. */
+  protected readonly makesBackup = computed(
+    () => this.store.canReloadSavedConfig() && this.draft().settings.backups > 0,
+  );
   /** Save asked for the write token. */
   protected readonly tokenNeeded = signal(false);
   protected readonly searchEngineOptions: readonly DashboardSettings['searchEngines'][number][] = [
@@ -497,13 +501,19 @@ export class ConfiguratorPageComponent {
   private async performSave(config: DashboardConfig): Promise<void> {
     this.isSavingToServer.set(true);
     const sent = this.draft();
+    // Read before `markSaved` changes what counts as the saved configuration.
+    const keepsBackup = this.makesBackup();
     const result = await firstValueFrom(this.configWrite.save(config));
     this.isSavingToServer.set(false);
 
     if (result.status === 'saved') {
       // Edits made while the request was in flight were not sent.
       if (this.draft() === sent) this.store.markSaved();
-      this.notifications.success('Configuration saved to the server.');
+      this.notifications.success(
+        keepsBackup
+          ? 'Configuration saved. The previous version is now the latest backup.'
+          : 'Configuration saved to the server.',
+      );
       // A saved default that differs from the live one replaces this device's own choice, so the page
       // shows what was just saved. The choice goes before the refresh, which then delivers the new default.
       if (config.settings.theme !== this.settingsService.settings().theme) {

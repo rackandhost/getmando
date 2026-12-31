@@ -4,7 +4,7 @@
 # The configurator exports normalized dashboard.yaml without comments, source formatting, or unknown keys.
 metadata:
   title: 'My dashboard'
-  description: 'Simply and lovelly'
+  description: 'Simply and lovely'
 
 categories:
   - id: 'media'

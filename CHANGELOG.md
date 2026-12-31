@@ -15,6 +15,8 @@
 
 ### Changed
 
+- **Clearer notifications**: each one has an icon for its level; errors now stay until you dismiss them, and at most three are shown at once. Saving says when the previous version was kept as a backup, and saving with an empty write token says what is missing.
+- **A tidier configurator and dashboard**: no section numbers beside the headings and no setup or welcome eyebrows, 44 px buttons, a simpler section list, a star on the Favorites category, and accent-coloured text selection and caret.
 - **Save is always at hand in the configurator**: it moves to a bar at the bottom of the screen that says how many changes are unsaved (Save is off when there are none), offers to discard them, and asks for the write token there.
 - **No starting-point step in the configurator**: it opens with your saved configuration, or empty on a first run. `Starting point` and `Export` become one `Data` section at the end, with Start empty, Import YAML, Reload saved, Copy, Download and the backups.
 - **Refreshed controls**: a palette icon for themes, a sliders icon for the configurator in the header, named `Settings` / `Dashboard` and `Theme` buttons in the vertical bar, and no row numbers on applications and bookmarks.

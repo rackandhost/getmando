@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 
 import { expectNoAxeViolations } from '../../../../testing/a11y';
 import { METRICS_SOURCE, type MetricsSource } from '../../../core/scroll/metrics-source';
+import { NotificationService } from '../../../core/services/notification.service';
 import { SaveBarComponent } from './save-bar.component';
 
 describe('SaveBarComponent', () => {
@@ -72,15 +73,19 @@ describe('SaveBarComponent', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
   });
 
-  it('confirms the typed token trimmed, and ignores a blank one', async () => {
+  it('confirms the typed token trimmed, and says what is missing for a blank one', async () => {
     const user = userEvent.setup();
     const confirmToken = vi.fn();
-    await render(SaveBarComponent, {
+    const view = await render(SaveBarComponent, {
       inputs: { ...inputs, tokenNeeded: true },
       on: { confirmToken },
     });
+    const notifications = view.fixture.debugElement.injector.get(NotificationService);
 
     await user.click(screen.getByRole('button', { name: 'Save token & save' }));
+    expect(notifications.notifications()).toMatchObject([
+      { level: 'error', message: expect.stringContaining('Enter the write token to save.') },
+    ]);
     await user.type(screen.getByLabelText('Write token'), '  secret {Enter}');
 
     expect(confirmToken).toHaveBeenCalledExactlyOnceWith('secret');

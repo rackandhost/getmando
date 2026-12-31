@@ -44,7 +44,9 @@ export default async function ({ page, expect, shot, run }) {
   await list.getByRole('button', { name: /^Restore backup/ }).click();
 
   await save.click();
-  await expect(notifications).toContainText('Configuration saved to the server.');
+  await expect(notifications).toContainText(
+    'Configuration saved. The previous version is now the latest backup.',
+  );
   await expect(rows, 'the list follows the save').toHaveCount(2);
   expect((await run.readConfig()).metadata.title).toBe('Mando Verify');
   await expect(status).toContainText('Saved');

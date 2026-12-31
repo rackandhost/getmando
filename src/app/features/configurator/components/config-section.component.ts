@@ -12,9 +12,8 @@ export function configSectionId(section: string): string {
 }
 
 /**
- * One numbered section card of the configurator (`01`–`06`): a labelled region with its heading,
- * description and an optional action beside the heading (`[sectionAction]`). The number is
- * decorative, the side navigation carries it for assistive technology.
+ * One section card of the configurator: a labelled region with its heading, description and an
+ * optional action beside the heading (`[sectionAction]`).
  */
 @Component({
   selector: 'app-config-section',
@@ -25,7 +24,6 @@ export function configSectionId(section: string): string {
 export class ConfigSectionComponent {
   /** Short name of the section, e.g. `applications`; the element id is `section-applications`. */
   readonly section = input.required<string>();
-  readonly number = input('');
   readonly title = input.required<string>();
   readonly description = input('');
   /** Keeps a long description to a readable line length (640 px). */
