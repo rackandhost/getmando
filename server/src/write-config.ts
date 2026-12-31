@@ -1,17 +1,33 @@
 import * as fsp from 'node:fs/promises';
 
-function isEnoent(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException).code === 'ENOENT';
+import { createBackup, isFsError, pruneBackups } from './backups';
+
+export interface WriteOptions {
+  /** Backups to keep in `backups/`; 0 makes none and deletes none. */
+  keep: number;
+}
+
+async function readIfExists(path: string): Promise<Buffer | undefined> {
+  try {
+    return await fsp.readFile(path);
+  } catch (error) {
+    if (isFsError(error, 'ENOENT')) return undefined;
+    throw error;
+  }
 }
 
 /**
- * Writes `content` to `targetPath` atomically: the previous contents (if any) are copied to
- * `targetPath.bak` before the swap, and the new content lands via write-to-temp + rename so a
- * failure at any step never leaves `targetPath` truncated or partially written.
+ * Writes `content` to `targetPath` atomically: the previous contents (if any, and if they differ) are
+ * copied into `backups/` before the swap, and the new content lands via write-to-temp + rename so a
+ * failure at any step never leaves `targetPath` truncated or partially written. Callers serialize
+ * writes: they share the temporary path.
  */
-export async function writeConfigAtomically(targetPath: string, content: string): Promise<void> {
+export async function writeConfigAtomically(
+  targetPath: string,
+  content: string,
+  { keep }: WriteOptions,
+): Promise<void> {
   const tmpPath = `${targetPath}.tmp`;
-  const backupPath = `${targetPath}.bak`;
 
   const handle = await fsp.open(tmpPath, 'w');
   try {
@@ -21,19 +37,20 @@ export async function writeConfigAtomically(targetPath: string, content: string)
     await handle.close();
   }
 
+  let backupPath: string | undefined;
   try {
-    await fsp.copyFile(targetPath, backupPath);
-  } catch (error) {
-    if (!isEnoent(error)) {
-      await fsp.unlink(tmpPath).catch(() => undefined);
-      throw error;
+    const current = keep > 0 ? await readIfExists(targetPath) : undefined;
+    if (current && !current.equals(Buffer.from(content))) {
+      backupPath = await createBackup(targetPath, new Date());
     }
-  }
-
-  try {
     await fsp.rename(tmpPath, targetPath);
   } catch (error) {
     await fsp.unlink(tmpPath).catch(() => undefined);
+    // It would equal the live file and take a retention slot.
+    if (backupPath) await fsp.unlink(backupPath).catch(() => undefined);
     throw error;
   }
+
+  // The save already happened: a backup that cannot be deleted does not turn it into a failure.
+  if (keep > 0) await pruneBackups(targetPath, keep).catch(() => undefined);
 }

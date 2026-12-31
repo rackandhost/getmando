@@ -443,7 +443,7 @@ describe('CollectionEditorComponent', () => {
         inputs: { collection: 'applications', items: apps, categoryOptions: categories, ...inputs },
       });
 
-    it('summarises an application: index, name, URL in mono, category id tag and flags', async () => {
+    it('summarises an application: name, URL in mono, category id tag and flags, unnumbered', async () => {
       await renderApps({
         categoryOptions: [
           { id: 'media', name: 'Media' },
@@ -452,13 +452,12 @@ describe('CollectionEditorComponent', () => {
       });
 
       const plex = within(summaryOf('Plex'));
-      expect(plex.getByText('01')).toBeInTheDocument();
+      expect(plex.queryByText('01')).not.toBeInTheDocument();
       expect(plex.getByText('https://plex.example.test')).toHaveClass('font-mono');
       expect(plex.getByText('media', { selector: 'span' })).toHaveClass('font-mono');
       expect(plex.getByText('health · new tab')).toBeInTheDocument();
       expect(within(summaryOf('Grafana')).queryByText(/new tab|health/)).not.toBeInTheDocument();
       expect(within(summaryOf('Docs')).getByText('new tab')).toBeInTheDocument();
-      expect(within(summaryOf('Docs')).getByText('03')).toBeInTheDocument();
     });
 
     describe('icons', () => {

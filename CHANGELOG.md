@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### New Features
+
+- **Dated backups**: every save from the configurator now keeps the previous file as `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` next to `dashboard.yaml`. How many to keep is the new `settings.backups` (default 5, up to 50; `0` makes none), also in the configurator's Settings. The sidecar lists, serves and deletes them under `/api/backups`, with the write token.
+
+- **An empty dashboard shows the way**: with no applications or bookmarks it welcomes you with links to the configurator, to import a YAML file and to restore a backup; an empty category says which one it is.
+- **Restore a backup from the configurator**: `Data` lists the backups with their date and how many changes each would make; each can be opened to see them, loaded into the editor (applied when you save), downloaded or deleted.
+
+### Changed
+
+- **Save is always at hand in the configurator**: it moves to a bar at the bottom of the screen that says how many changes are unsaved (Save is off when there are none), offers to discard them, and asks for the write token there.
+- **No starting-point step in the configurator**: it opens with your saved configuration, or empty on a first run. `Starting point` and `Export` become one `Data` section at the end, with Start empty, Import YAML, Reload saved, Copy, Download and the backups.
+- **Refreshed controls**: a palette icon for themes, a sliders icon for the configurator in the header, named `Settings` / `Dashboard` and `Theme` buttons in the vertical bar, and no row numbers on applications and bookmarks.
+- **`dashboard.yaml.bak` is no longer written**: the copy of the previous version now lives in `backups/`. An existing `.bak` is left where it is; point any script that read it at `backups/`.
+
 ### Bug Fixes
 
 - **The previous configuration is no longer public**: the web server answered `/config/dashboard.yaml.bak` (the copy made by every Save from the configurator) and `/config/dashboard.yaml.tmp` to anyone who asked, without the write token. Only `/config/dashboard.yaml` is served now. If the previous configuration held internal addresses you did not mean to expose, treat them as seen.

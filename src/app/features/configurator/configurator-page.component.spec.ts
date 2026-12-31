@@ -31,35 +31,25 @@ import { ScrollStateService, type ChromeProbe } from '../../core/scroll/scroll-s
 import type { ChromeMode } from '../../core/scroll/scroll-state';
 import { METRICS_SOURCE, type MetricsSource } from '../../core/scroll/metrics-source';
 import { ConfiguratorPageComponent } from './configurator-page.component';
-import { ConfiguratorStore, type StartingPoint } from './configurator.store';
+import { ConfiguratorStore } from './configurator.store';
 
 const SECTION_NAV = [
-  '01 Starting point',
-  '02 Metadata',
-  '03 Settings',
-  '04 Categories',
-  '05 Applications',
-  '06 Bookmarks',
-  '07 Export',
+  '01 Metadata',
+  '02 Settings',
+  '03 Categories',
+  '04 Applications',
+  '05 Bookmarks',
+  '06 Data',
 ];
 const SECTION_HEADINGS = [
-  'Choose a starting point',
   'Metadata',
   'Settings',
   'Categories',
   'Applications',
   'Bookmarks',
-  'Export configuration',
+  'Data',
 ];
-const SECTION_IDS = [
-  'start',
-  'metadata',
-  'settings',
-  'categories',
-  'applications',
-  'bookmarks',
-  'export',
-];
+const SECTION_IDS = ['metadata', 'settings', 'categories', 'applications', 'bookmarks', 'data'];
 
 /**
  * A real `URL` with the blob helpers replaced: the header's `NgOptimizedImage` builds a `new URL(...)`
@@ -105,18 +95,30 @@ describe('ConfiguratorPageComponent', () => {
     hasToken: vi.fn(() => false),
     setToken: vi.fn(),
     save: vi.fn(),
-    isWriteEnabled: vi.fn(() => of(true)),
+    getCapabilities: vi.fn(),
+    listBackups: vi.fn(),
+    readBackup: vi.fn(),
+    deleteBackup: vi.fn(),
   };
   const appService = { initializeConfig: vi.fn() };
   const yamlLoader = {
     mountedPath: '/config/dashboard.yaml',
     refreshMountedConfig: vi.fn<() => Observable<MountedConfigResult>>(),
   };
-  const source = signal<StartingPoint | null>(null);
+  const isDirty = signal(false);
+  const canReloadSavedConfig = signal(false);
+  const savedConfig = signal<DashboardConfig | undefined>(undefined);
 
   const store = {
     draft,
-    source,
+    isDirty,
+    canReloadSavedConfig,
+    savedConfig,
+    unsavedCount: signal(0),
+    restoredFrom: signal(null),
+    justSaved: signal(false),
+    discard: vi.fn(),
+    restoreBackup: vi.fn(),
     validationErrors,
     updateMetadata: vi.fn(),
     updateSettings: vi.fn(),
@@ -134,9 +136,8 @@ describe('ConfiguratorPageComponent', () => {
     moveBookmark: vi.fn(),
     validate: vi.fn(() => false),
     toDashboardConfig: vi.fn((): DashboardConfig | undefined => undefined),
-    canLoadMountedConfig: vi.fn(() => false),
     startEmpty: vi.fn(),
-    loadMountedConfig: vi.fn(),
+    reloadSavedConfig: vi.fn(),
     importLocalYaml: vi.fn(),
     markSaved: vi.fn(),
     reportServerValidationErrors: vi.fn(),
@@ -166,11 +167,13 @@ describe('ConfiguratorPageComponent', () => {
     ]);
     store.validate.mockReturnValue(false);
     store.toDashboardConfig.mockReturnValue(undefined);
-    store.canLoadMountedConfig.mockReturnValue(false);
+    canReloadSavedConfig.set(false);
+    isDirty.set(true);
     configWrite.hasToken.mockReturnValue(false);
-    configWrite.isWriteEnabled.mockReturnValue(of(true));
+    configWrite.getCapabilities.mockReturnValue(
+      of({ reachable: true, write: true, hasBackups: false }),
+    );
     yamlLoader.refreshMountedConfig.mockReturnValue(of({ status: 'unavailable', message: 'n/a' }));
-    source.set(null);
   });
 
   function defaultProviders() {
@@ -211,32 +214,33 @@ describe('ConfiguratorPageComponent', () => {
     expect(screen.getByRole('button', { name: /^Change theme, current:/ })).toBeInTheDocument();
   });
 
-  it('does not offer load mounted YAML when mounted configuration is unavailable', async () => {
+  it('does not offer to reload when there is no saved configuration', async () => {
     await render(ConfiguratorPageComponent, {
       providers: defaultProviders(),
     });
 
-    expect(screen.queryByRole('button', { name: /^Load mounted YAML/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Start empty/ })).toBeInTheDocument();
-    expect(screen.getByLabelText('Import local YAML')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reload saved' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start empty' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Import YAML')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/mounted/i);
   });
 
-  it('starts empty, loads mounted YAML, and imports a local YAML file from explicit entry controls', async () => {
+  it('starts empty, reloads the saved configuration and imports a YAML file from the Data section', async () => {
     const user = userEvent.setup();
-    store.canLoadMountedConfig.mockReturnValue(true);
+    canReloadSavedConfig.set(true);
     await render(ConfiguratorPageComponent, {
       providers: defaultProviders(),
     });
 
-    await user.click(screen.getByRole('button', { name: /^Start empty/ }));
-    await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
+    await user.click(screen.getByRole('button', { name: 'Start empty' }));
+    await user.click(screen.getByRole('button', { name: 'Reload saved' }));
     await user.upload(
-      screen.getByLabelText('Import local YAML'),
+      screen.getByLabelText('Import YAML'),
       new File(['metadata:\n  title: Imported\n'], 'dashboard.yaml', { type: 'text/yaml' }),
     );
 
     expect(store.startEmpty).toHaveBeenCalledOnce();
-    expect(store.loadMountedConfig).toHaveBeenCalledOnce();
+    expect(store.reloadSavedConfig).toHaveBeenCalledOnce();
     await waitFor(() =>
       expect(store.importLocalYaml).toHaveBeenCalledWith('metadata:\n  title: Imported\n'),
     );
@@ -344,7 +348,9 @@ describe('ConfiguratorPageComponent', () => {
   describe('when the server has no write token', () => {
     it('disables Save, says why, and leaves Copy and Download available', async () => {
       const user = userEvent.setup();
-      configWrite.isWriteEnabled.mockReturnValue(of(false));
+      configWrite.getCapabilities.mockReturnValue(
+        of({ reachable: true, write: false, hasBackups: false }),
+      );
       store.toDashboardConfig.mockReturnValue(draft());
       await render(ConfiguratorPageComponent, {
         providers: [...defaultProviders(), ...exportProviders()],
@@ -366,7 +372,7 @@ describe('ConfiguratorPageComponent', () => {
       ['has a write token', of(true)],
       ['has not answered yet', NEVER],
     ])('keeps Save available and says nothing while the server %s', async (_label, capability) => {
-      configWrite.isWriteEnabled.mockReturnValue(capability);
+      configWrite.getCapabilities.mockReturnValue(capability);
       await render(ConfiguratorPageComponent, {
         providers: [...defaultProviders(), ...exportProviders()],
       });
@@ -492,16 +498,73 @@ describe('ConfiguratorPageComponent', () => {
     expect(screen.getByLabelText('Write token')).toHaveValue('');
   });
 
-  it('offers Copy YAML, Download YAML and Save in the Export section', async () => {
+  it('keeps the only Save outside the sections, after Data', async () => {
     await render(ConfiguratorPageComponent, { providers: defaultProviders() });
 
-    const section = document.getElementById('section-export') as HTMLElement;
+    const data = document.getElementById('section-data') as HTMLElement;
+    const save = screen.getByRole('button', { name: 'Save' });
 
     expect(
-      within(section)
+      within(data)
         .getAllByRole('button')
         .map((button) => button.textContent?.trim()),
-    ).toEqual(['Copy YAML', 'Download YAML', 'Save']);
+    ).toEqual(['Start empty', 'Copy YAML', 'Download YAML']);
+    expect(data).not.toContainElement(save);
+    expect(data.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lists the backups after the first save, without a reload', async () => {
+    const user = userEvent.setup();
+    store.toDashboardConfig.mockReturnValue(draft());
+    configWrite.hasToken.mockReturnValue(true);
+    configWrite.save.mockReturnValue(of({ status: 'saved' }));
+    configWrite.listBackups.mockReturnValue(of({ status: 'ok', value: [] }));
+    await render(ConfiguratorPageComponent, {
+      providers: [...defaultProviders(), ...exportProviders()],
+    });
+    expect(screen.getByText('No backups yet')).toBeInTheDocument();
+    configWrite.getCapabilities.mockReturnValue(
+      of({ reachable: true, write: true, hasBackups: true }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(configWrite.listBackups).toHaveBeenCalledOnce());
+  });
+
+  it('throws the unsaved changes away on Discard, closing the token prompt', async () => {
+    const user = userEvent.setup();
+    store.toDashboardConfig.mockReturnValue(draft());
+    await render(ConfiguratorPageComponent, {
+      providers: [...defaultProviders(), ...exportProviders()],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(store.discard).toHaveBeenCalledOnce();
+    expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
+  });
+
+  it('keeps the draft unsaved when it was edited while the save was in flight', async () => {
+    const user = userEvent.setup();
+    const original = draft();
+    store.toDashboardConfig.mockReturnValue(original);
+    configWrite.hasToken.mockReturnValue(true);
+    configWrite.save.mockImplementation(() => {
+      draft.set({ ...original });
+      return of({ status: 'saved' });
+    });
+    await render(ConfiguratorPageComponent, {
+      providers: [...defaultProviders(), ...exportProviders()],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(notifications.success).toHaveBeenCalledWith('Configuration saved to the server.');
+    expect(store.markSaved).not.toHaveBeenCalled();
+    configWrite.save.mockReset();
+    draft.set(original);
   });
 
   it('keeps the write-token prompt free of detectable AXE violations', async () => {
@@ -650,6 +713,20 @@ describe('ConfiguratorPageComponent', () => {
     );
   });
 
+  it('edits how many backups to keep, and keeps an emptied field from meaning none', async () => {
+    const user = userEvent.setup();
+    await render(ConfiguratorPageComponent, {
+      providers: defaultProviders(),
+    });
+    const field = screen.getByLabelText('Backups to keep');
+
+    await user.clear(field);
+    expect(store.updateSettings).toHaveBeenLastCalledWith({ backups: NaN });
+
+    await user.type(field, '7');
+    expect(store.updateSettings).toHaveBeenLastCalledWith({ backups: 7 });
+  });
+
   it('associates a settings validation error with its field', async () => {
     validationErrors.set([
       { path: ['settings', 'itemsPerRow'], message: 'Items per row must be between 1 and 10.' },
@@ -747,9 +824,7 @@ describe('ConfiguratorPageComponent', () => {
       expect(screen.getByRole('link', { name })).toHaveFocus();
     }
     await user.tab();
-    expect(screen.getByRole('button', { name: /^Start empty/ })).toHaveFocus();
-    await user.tab();
-    expect(screen.getByLabelText('Import local YAML')).toHaveFocus();
+    expect(screen.getByRole('link', { name: "Category 'missing' does not exist." })).toHaveFocus();
 
     await expectNoAxeViolations(view.container);
   });
@@ -866,7 +941,7 @@ describe('ConfiguratorPageComponent', () => {
         await render(ConfiguratorPageComponent, { providers: defaultProviders() });
         const address = window.location.href;
 
-        await user.click(screen.getByRole('link', { name: '05 Applications' }));
+        await user.click(screen.getByRole('link', { name: '04 Applications' }));
 
         expect(scrollIntoView).toHaveBeenCalledOnce();
         expect(scrollIntoView.mock.contexts[0]).toBe(
@@ -993,40 +1068,40 @@ describe('ConfiguratorPageComponent', () => {
     it('marks the first section as current before anything is measured', async () => {
       await renderSpied();
 
-      expect(currentItems()).toEqual(['01 Starting point']);
+      expect(currentItems()).toEqual(['01 Metadata']);
     });
 
     it('marks exactly the last section whose top has passed 140 px as current', async () => {
       await renderSpied();
       flushFrames();
-      placeSections({ start: -900, metadata: -500, settings: 100, categories: 520 });
+      placeSections({ metadata: -500, settings: 100, categories: 520 });
 
       scrollTo(600);
 
-      await waitFor(() => expect(currentItems()).toEqual(['03 Settings']));
+      await waitFor(() => expect(currentItems()).toEqual(['02 Settings']));
     });
 
     it('marks the last section as current at the bottom of the page even though its top is below 140 px', async () => {
       await renderSpied();
       flushFrames();
-      placeSections({ bookmarks: -300, export: 400 });
+      placeSections({ bookmarks: -300, data: 400 });
 
       scrollTo(2100);
 
-      await waitFor(() => expect(currentItems()).toEqual(['07 Export']));
+      await waitFor(() => expect(currentItems()).toEqual(['06 Data']));
     });
 
     it('measures only in an animation frame, never inside the scroll event', async () => {
       await renderSpied();
       flushFrames();
-      placeSections({ start: -900, metadata: 100, settings: 520 });
+      placeSections({ metadata: -900, settings: 100, categories: 520 });
 
       metrics.scrollY = 600;
       scrollListeners.forEach((listener) => listener());
-      expect(currentItems()).toEqual(['01 Starting point']);
+      expect(currentItems()).toEqual(['01 Metadata']);
 
       flushFrames();
-      await waitFor(() => expect(currentItems()).toEqual(['02 Metadata']));
+      await waitFor(() => expect(currentItems()).toEqual(['02 Settings']));
     });
 
     it('stops listening to the scroll when the page is destroyed', async () => {
@@ -1068,14 +1143,14 @@ describe('ConfiguratorPageComponent', () => {
       it('treats a section as reached 200 px from the top instead of 140 px', async () => {
         await renderSpied();
         flushFrames();
-        placeSections({ start: -900, metadata: 180, settings: 520 });
+        placeSections({ metadata: -900, settings: 180, categories: 520 });
 
         scrollTo(300);
-        await waitFor(() => expect(currentItems()).toEqual(['01 Starting point']));
+        await waitFor(() => expect(currentItems()).toEqual(['01 Metadata']));
 
         resizeTo(800);
         scrollTo(301);
-        await waitFor(() => expect(currentItems()).toEqual(['02 Metadata']));
+        await waitFor(() => expect(currentItems()).toEqual(['02 Settings']));
       });
 
       it('leaves sections 20 px under the header on a wide page and clear of the bar on a narrow one', async () => {
@@ -1085,7 +1160,7 @@ describe('ConfiguratorPageComponent', () => {
         document.documentElement.style.scrollPaddingTop = '87px';
         const margin = () =>
           document
-            .getElementById('section-start')
+            .getElementById('section-metadata')
             ?.closest<HTMLElement>('[style*="section-margin"]')
             ?.style.getPropertyValue('--section-margin');
 
@@ -1103,16 +1178,6 @@ describe('ConfiguratorPageComponent', () => {
       const originalWidth = window.innerWidth;
       const resizeTo = (width: number) =>
         Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-      const SECTION_TITLES = [
-        'Choose a starting point',
-        'Metadata',
-        'Settings',
-        'Categories',
-        'Applications',
-        'Bookmarks',
-        'Export configuration',
-      ];
-
       afterEach(() => {
         resizeTo(originalWidth);
         document.documentElement.style.removeProperty('scroll-padding-top');
@@ -1137,7 +1202,7 @@ describe('ConfiguratorPageComponent', () => {
       const rail = () => screen.queryByRole('complementary', { name: 'Configurator' });
 
       it.each(['horizontal', 'vertical'] as const)(
-        'draws the same seven sections with the %s layout',
+        'draws the same six sections with the %s layout',
         async (layout) => {
           await renderWith(signal(layout));
 
@@ -1146,7 +1211,7 @@ describe('ConfiguratorPageComponent', () => {
           expect(sections.every(Boolean)).toBe(true);
           expect(
             sections.map((section) => section?.querySelector('h2')?.textContent?.trim()),
-          ).toEqual(SECTION_TITLES);
+          ).toEqual(SECTION_HEADINGS);
           expect(screen.getByLabelText('Dashboard title')).toBeInTheDocument();
           expect(screen.getByRole('button', { name: 'Save' })).toHaveAttribute(
             'id',
@@ -1232,11 +1297,11 @@ describe('ConfiguratorPageComponent', () => {
         });
 
         /** The user is `scrollY` px down when Save is pressed: 900 puts Settings in view, 2100 is the bottom of the page. */
-        const saveFromSettings = async (scrollY = 900, active = '03 Settings') => {
+        const saveFromSettings = async (scrollY = 900, active = '02 Settings') => {
           const user = userEvent.setup();
           await renderWith(layout);
           flushFrames();
-          placeSections({ start: -900, metadata: -500, settings: 100, categories: 800 });
+          placeSections({ metadata: -500, settings: 100, categories: 800 });
           scrollTo(scrollY);
           await waitFor(() => expect(currentItems()).toEqual([active]));
           await user.click(save());
@@ -1264,7 +1329,7 @@ describe('ConfiguratorPageComponent', () => {
         it('keeps the same section as the active item of the new navigation', async () => {
           await saveFromSettings();
 
-          await waitFor(() => expect(currentItems()).toEqual(['03 Settings']));
+          await waitFor(() => expect(currentItems()).toEqual(['02 Settings']));
         });
 
         it('shows only the saved notification and leaves the draft and its validation alone', async () => {
@@ -1362,7 +1427,7 @@ describe('ConfiguratorPageComponent', () => {
         it('stays at the bottom of the page when Save was pressed there, so the last section stays the active one', async () => {
           vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
           metrics.docHeight = 3000;
-          await saveFromSettings(2100, '07 Export');
+          await saveFromSettings(2100, '06 Data');
 
           await waitFor(() =>
             expect(window.scrollTo).toHaveBeenCalledExactlyOnceWith({
@@ -1393,14 +1458,14 @@ describe('ConfiguratorPageComponent', () => {
         resizeTo(1280);
         await renderWith(signal('vertical'));
         flushFrames();
-        placeSections({ start: -900, metadata: -500, settings: 150, categories: 520 });
+        placeSections({ metadata: -500, settings: 150, categories: 520 });
 
         scrollTo(600);
-        await waitFor(() => expect(currentItems()).toEqual(['02 Metadata']));
+        await waitFor(() => expect(currentItems()).toEqual(['01 Metadata']));
 
-        placeSections({ start: -900, metadata: -500, settings: 130, categories: 520 });
+        placeSections({ metadata: -500, settings: 130, categories: 520 });
         scrollTo(620);
-        await waitFor(() => expect(currentItems()).toEqual(['03 Settings']));
+        await waitFor(() => expect(currentItems()).toEqual(['02 Settings']));
       });
 
       it('asks the chip bar for the stuck height: a section within 24 px below it is the active one', async () => {
@@ -1409,76 +1474,30 @@ describe('ConfiguratorPageComponent', () => {
         flushFrames();
         // The rail's directive keeps the scroll padding equal to the stuck part while it is stuck.
         document.documentElement.style.scrollPaddingTop = '300px';
-        placeSections({ start: -900, metadata: -500, settings: 320, categories: 520 });
+        placeSections({ metadata: -500, settings: 320, categories: 520 });
 
         scrollTo(600);
-        await waitFor(() => expect(currentItems()).toEqual(['03 Settings']));
+        await waitFor(() => expect(currentItems()).toEqual(['02 Settings']));
 
-        placeSections({ start: -900, metadata: -500, settings: 330, categories: 520 });
+        placeSections({ metadata: -500, settings: 330, categories: 520 });
         scrollTo(620);
-        await waitFor(() => expect(currentItems()).toEqual(['02 Metadata']));
+        await waitFor(() => expect(currentItems()).toEqual(['01 Metadata']));
       });
     });
   });
 
-  describe('starting point', () => {
-    const startSection = () => document.getElementById('section-start') as HTMLElement;
+  describe('validation summary', () => {
     const renderPage = () => render(ConfiguratorPageComponent, { providers: defaultProviders() });
 
-    it('offers the mounted YAML named after its title and its path caption, only when it is valid', async () => {
-      store.canLoadMountedConfig.mockReturnValue(true);
-      await renderPage();
-
-      const card = screen.getByRole('button', { name: /^Load mounted YAML/ });
-
-      expect(card).toHaveAccessibleName(/^Load mounted YAML\s*\/config\/dashboard\.yaml$/);
-    });
-
-    it('keeps Start empty and Import local YAML when there is no valid mounted YAML', async () => {
-      await renderPage();
-
-      expect(screen.queryByRole('button', { name: /^Load mounted YAML/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /^Start empty/ })).toBeInTheDocument();
-      expect(screen.getByLabelText('Import local YAML')).toBeInTheDocument();
-    });
-
-    it('exposes the chosen starting point with aria-pressed', async () => {
-      store.canLoadMountedConfig.mockReturnValue(true);
-      await renderPage();
-      const empty = screen.getByRole('button', { name: /^Start empty/ });
-      const mounted = screen.getByRole('button', { name: /^Load mounted YAML/ });
-
-      expect(empty).toHaveAttribute('aria-pressed', 'false');
-      expect(mounted).toHaveAttribute('aria-pressed', 'false');
-
-      source.set('mounted');
-      await waitFor(() => expect(mounted).toHaveAttribute('aria-pressed', 'true'));
-      expect(empty).toHaveAttribute('aria-pressed', 'false');
-
-      source.set('empty');
-      await waitFor(() => expect(empty).toHaveAttribute('aria-pressed', 'true'));
-      expect(mounted).toHaveAttribute('aria-pressed', 'false');
-    });
-
-    it('says the import card is selected once a file was imported', async () => {
-      await renderPage();
-      const input = screen.getByLabelText('Import local YAML');
-      expect(input).toHaveAccessibleDescription('Choose a .yaml file');
-
-      source.set('import');
-
-      await waitFor(() => expect(input).toHaveAccessibleDescription(/Selected/));
-    });
-
-    it('lists the errors in an alert panel inside the section, below the option cards, with the field path in front of each', async () => {
+    it('lists the errors in an alert panel above the first section, with the field path in front of each', async () => {
       validationErrors.set([
         { path: ['applications', '6', 'category'], message: "Category 'iot' does not exist." },
         { path: ['settings', 'itemsPerRow'], message: 'Items per row must be between 1 and 10.' },
       ]);
       await renderPage();
 
-      const panel = within(startSection()).getByRole('alert');
-      const cards = within(startSection()).getByRole('button', { name: /^Start empty/ });
+      const panel = screen.getByRole('alert');
+      const first = document.getElementById('section-metadata') as HTMLElement;
 
       expect(
         within(panel).getByRole('heading', { name: 'Fix the following errors' }),
@@ -1491,14 +1510,14 @@ describe('ConfiguratorPageComponent', () => {
         "applications[6].category — Category 'iot' does not exist.",
         'settings.itemsPerRow — Items per row must be between 1 and 10.',
       ]);
-      expect(cards.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(panel.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('shows an error without a field path as its message alone', async () => {
       validationErrors.set([{ path: [], message: 'Invalid YAML.' }]);
       await renderPage();
 
-      const [item] = within(within(startSection()).getByRole('alert')).getAllByRole('listitem');
+      const [item] = within(screen.getByRole('alert')).getAllByRole('listitem');
 
       expect(item.textContent?.trim()).toBe('Invalid YAML.');
     });
@@ -1634,7 +1653,6 @@ describe('ConfiguratorPageComponent', () => {
         ],
       });
 
-      await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
       expect(screen.getByRole('switch', { name: 'Show seconds' })).toHaveAttribute(
         'aria-checked',
         'false',
@@ -1762,7 +1780,6 @@ describe('ConfiguratorPageComponent', () => {
         ],
       });
 
-      await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
       await openLayoutPanel(user);
       expect(screen.getByRole('radio', { name: 'Horizontal bar' })).toBeChecked();
       await user.click(screen.getByRole('radio', { name: 'Vertical bar' }));
@@ -1816,7 +1833,6 @@ describe('ConfiguratorPageComponent', () => {
           ConfigExportService,
         ],
       });
-      await user.click(screen.getByRole('button', { name: /^Load mounted YAML/ }));
       return { user, writeText, themeService };
     };
 

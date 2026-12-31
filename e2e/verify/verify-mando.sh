@@ -51,7 +51,7 @@ kill_ours() {
 
 reset_config() {
   mkdir -p "$RUN_DIR/config"
-  rm -f "$RUN_DIR"/config/dashboard.yaml*
+  rm -rf "$RUN_DIR"/config/dashboard.yaml* "$RUN_DIR"/config/backups
   if [[ $CONFIG_MODE == seed ]]; then cp "$RUN_DIR/seed.yaml" "$RUN_DIR/config/dashboard.yaml"; fi
 }
 
@@ -141,7 +141,7 @@ doctor() {
   check 'sidecar process is ours' alive sidecar
   check 'web process is ours' alive web
   check "port $APP_PORT serves this run" test "$(get "$url/__verify")" = "$RUN_ID"
-  check "sidecar reports write=$write" test "$(get "$url/api/capabilities")" = "{\"write\":$write}"
+  check "sidecar reports write=$write" grep -q "\"write\":$write," <<<"$(get "$url/api/capabilities")"
   check 'chromium is executable' test -x "$CHROMIUM"
   stale=$(cd "$APP_DIR" && find src server/src public angular.json package.json tsconfig*.json \
     -type f -newer "$RUN_DIR/built" -not -path 'public/config/*')

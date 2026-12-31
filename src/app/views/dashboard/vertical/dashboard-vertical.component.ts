@@ -1,11 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroMagnifyingGlassMinus } from '@ng-icons/heroicons/outline';
 
 import { AppService } from '../../../core/services/app.service';
 import { CategoryService } from '../../../core/services/category.service';
 
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
+import { AppEmptyStateComponent } from '../../../shared/components/app-empty-state/app-empty-state.component';
 import { AppFooterComponent } from '../../../shared/components/app-footer/app-footer.component';
 import { AppLoadingComponent } from '../../../shared/components/app-loading/app-loading.component';
 import { AppRailActionsComponent } from '../../../shared/components/rail/app-rail-actions.component';
@@ -26,8 +25,8 @@ import { SearchShortcutDirective } from '../../../shared/directives/search-short
 @Component({
   selector: 'app-dashboard-vertical',
   imports: [
-    NgIcon,
     AppCardComponent,
+    AppEmptyStateComponent,
     AppFooterComponent,
     AppLoadingComponent,
     AppRailActionsComponent,
@@ -39,7 +38,6 @@ import { SearchShortcutDirective } from '../../../shared/directives/search-short
     SearchTriggerComponent,
   ],
   templateUrl: 'dashboard-vertical.component.html',
-  viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
   changeDetection: ChangeDetectionStrategy.OnPush,
   hostDirectives: [SearchShortcutDirective],
   host: { class: 'contents' },

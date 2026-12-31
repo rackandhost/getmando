@@ -122,7 +122,7 @@ volumes:
 
 2. **Start it:** `docker compose up -d`
 
-3. **Open** `http://localhost:8080` — the dashboard loads with default settings.
+3. **Open** `http://localhost:8080` — the dashboard is empty and links to the configurator.
 
 4. **Build your dashboard.** Go to `http://localhost:8080/configure`, add your
    categories, applications, and bookmarks through the forms, then click **Save**.
@@ -302,11 +302,19 @@ defaults. Manage the file directly only if you prefer a file-based workflow.
 
 ### Visual editor (recommended)
 
-Open `/configure` (there's a gear icon in the header too). Build metadata, categories,
-applications, and bookmarks through typed forms starting from an empty draft, the currently
-mounted config, or a local YAML file you import. The editor validates the draft, then lets
-you **copy** it to the clipboard, **download** it as `dashboard.yaml`, or **save** it to the
-server. Copy and download happen entirely in the browser and never touch the mounted file.
+Open `/configure` (there's a button in the header, **Settings** in the vertical layout, too). Build metadata, categories,
+applications, and bookmarks through typed forms. The editor opens with your saved configuration
+(or an empty draft on a first run), and **Save** stays at the bottom of the screen, saying how many
+changes are unsaved, with **Discard** to drop them. The **Data** section at the end can start from an
+empty draft, import a YAML file, reload the saved configuration, and **copy** or **download** the draft
+as `dashboard.yaml`. Copy and download happen entirely in the browser and never touch the server.
+
+**Backups**, in the same section, lists the previous versions the server kept, newest first, and how
+many of your **Backups to keep** are used. Each one says how many changes restoring it would make
+compared with your saved configuration and opens to list them (a renamed item shows as removed and
+added). It can be restored into the editor (nothing changes on the server until you press Save; your
+current **Backups to keep** value is kept), downloaded or deleted. It needs the write token, which the
+section asks for if this browser does not have it yet.
 
 The **Layout** control in the Settings section chooses how the dashboard and the editor itself are
 arranged (see `settings.layout` below). Picking one changes the draft only; the page switches
@@ -336,6 +344,11 @@ If you'd rather manage the configuration as a file — GitOps, bulk edits, or mi
 existing dashboard — author `dashboard.yaml` yourself and mount it into the config
 directory. The `/configure` editor's copy and download actions produce a file in exactly
 this format, so you can start visually and take over the file later.
+
+**Backups** live in `backups/` next to `dashboard.yaml`, one
+`dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` (UTC) per save from the editor that changed the file, up to
+`settings.backups`. They are exact copies, comments included, and are never served to the public: to
+restore one by hand, copy it over `dashboard.yaml`. Editing the file by hand makes no backup.
 
 **Top-level structure:**
 
@@ -540,6 +553,7 @@ bookmarks:
 | `showSeconds`          | `boolean`       | `false`          | -                            | Show seconds in clock                         |
 | `showDate`             | `boolean`       | `false`          | -                            | Show date in clock                            |
 | `itemsPerRow`          | `number`        | `4`              | `1-10`                       | Apps per row on desktop (horizontal layout only) |
+| `backups`              | `number`        | `5`              | `0-50`                       | Previous versions of the file kept in `backups/` when the editor saves; `0` makes none |
 | `allowBookmarks`       | `boolean`       | `false`          | -                            | Enable bookmarks section                      |
 | `showAllCategory`      | `boolean`       | `true`           | -                            | Show "All" category filter                    |
 | `showDescriptions`     | `boolean`       | `true`           | -                            | Show app descriptions in cards                |
@@ -602,6 +616,7 @@ settings:
   showSeconds: false
   showDate: true
   itemsPerRow: 5
+  backups: 5
   allowBookmarks: true
   showAllCategory: true
   showDescriptions: true

@@ -101,7 +101,7 @@ export class YamlLoaderService {
   private toMountedResult(error: unknown): MountedConfigResult {
     if (error instanceof HttpErrorResponse && error.status === 404) return { status: 'missing' };
     if (error instanceof HttpErrorResponse) {
-      return { status: 'unavailable', message: 'The mounted configuration is unavailable.' };
+      return { status: 'unavailable', message: 'The saved configuration is unavailable.' };
     }
     return {
       status: 'invalid',

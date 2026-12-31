@@ -3,6 +3,7 @@ import { THEME_SETTINGS } from '../themes/theme.registry';
 import {
   DashboardConfig,
   DashboardConfigSchema,
+  DashboardSettingsSchema,
   DEFAULT_DASHBOARD_CONFIG,
 } from './dashboard.models';
 
@@ -284,5 +285,19 @@ describe('DashboardSettingsSchema theme', () => {
     for (const theme of THEME_SETTINGS) {
       expect(DashboardConfigSchema.safeParse(withSettings({ theme })).success).toBe(true);
     }
+  });
+});
+
+describe('DashboardSettingsSchema backups', () => {
+  it('keeps five backups for a file written before the setting existed', () => {
+    expect(DashboardSettingsSchema.parse({}).backups).toBe(5);
+  });
+
+  it.each([0, 50])('accepts %s', (backups) => {
+    expect(DashboardSettingsSchema.safeParse({ backups }).success).toBe(true);
+  });
+
+  it.each([-1, 51, 2.5, '3'])('rejects %s', (backups) => {
+    expect(DashboardSettingsSchema.safeParse({ backups }).success).toBe(false);
   });
 });

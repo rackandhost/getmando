@@ -89,8 +89,9 @@ public/
 server/                   config-write-api sidecar (own package.json and tests)
   src/
     index.ts              environment parsing, status poller start, listen
-    app.ts                Fastify instance: authenticated POST /api/config, public GET /api/status and GET /api/capabilities
-    write-config.ts       atomic file write with .bak rotation
+    app.ts                Fastify instance: authenticated POST /api/config and /api/backups, public GET /api/status and GET /api/capabilities
+    write-config.ts       atomic file write that keeps the previous version
+    backups.ts            dated copies under backups/: create, list, read, delete, prune
     status-poller.ts      periodic checks of healthCheck apps, in-memory status cache
     status-checker.ts     one reachability check (any HTTP response is up)
 ```
@@ -220,13 +221,28 @@ The `configure` route renders a browser-only editor that produces the same YAML 
 consumes. It changes nothing on its own; the only write path is the explicit Save action.
 
 `ConfiguratorStore` (provided per route) holds a `ConfiguratorDraft` signal plus `isDirty` and
-`validationErrors`. Three entry points seed the draft:
+`validationErrors`. The draft starts from the saved configuration when `mountedConfigResult()` is
+`valid`, and empty otherwise. The `Data` section replaces it:
 
-- **Start empty** — a blank draft.
-- **Load mounted YAML** — offered only when `mountedConfigResult()` is `valid`; clones the running
-  configuration into the draft.
-- **Import local YAML** — parses a picked file through `YamlCodecService`; failures populate
+- **Start empty** — a blank draft, unsaved if it replaces a saved configuration.
+- **Reload saved** — offered only when there is a valid saved configuration; discards the edits.
+- **Import YAML** — parses a picked file through `YamlCodecService`; failures populate
   `validationErrors` instead of replacing the draft.
+
+`BackupListComponent`, also in `Data`, lists, restores, downloads and deletes the server's backups
+through `ConfigWriteService`, and asks for the write token in place when there is none. It reads each
+backup once, parses it like the saved file and shows what `describeChanges` (`config-diff.ts`) finds
+against `ConfiguratorStore.savedConfig`; the sidecar is not involved beyond serving the files.
+`ConfiguratorStore.restoreBackup` puts one into the draft, keeping the draft's `settings.backups`, and
+remembers it in `restoredFrom`; an invalid one leaves the draft alone. The page asks
+`GET /api/capabilities` again after a save and after a deletion.
+
+The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
+the write-token prompt (`TokenPromptComponent`), Discard, and a status built from the store's
+`unsavedCount`, `justSaved` and `restoredFrom`. With nothing to save the button is `aria-disabled`, not
+`disabled`, so it keeps focus after a save. While it is mounted the document's `scroll-padding-bottom`
+equals its height, so it never covers a focused field. A link to `/configure#section-data` (the empty
+dashboard's) opens the page at that section.
 
 Edits go through typed store methods (`updateMetadata`, `addCategory`, `updateApplication`,
 `moveBookmark`, and so on). `toDashboardConfig()` runs the shared `DashboardConfigSchema` and
@@ -250,11 +266,12 @@ Output paths:
   canonical YAML through `YamlCodecService`; `ConfigExportService` performs the clipboard or
   blob-download effect and its notification.
 - **Save to server** — posts the validated config to the write sidecar via `ConfigWriteService`. A
-  missing token opens an inline prompt; the token is kept in `localStorage` under
-  `config-write-token` and cleared on a `401`. On success the store is marked clean and
+  missing token opens the prompt in the save bar; the token is kept in `localStorage` under
+  `config-write-token` and cleared on a `401`. On success the store is marked clean (unless the draft
+  was edited while the request was in flight) and
   `YamlLoaderService.refreshMountedConfig()` re-fetches the YAML and installs it into live
   `AppService` state, so the dashboard reflects the save without a reload. The editor asks
-  `ConfigWriteService.isWriteEnabled()` (`GET /api/capabilities`) and disables Save, with the reason
+  `ConfigWriteService.getCapabilities()` (`GET /api/capabilities`) and disables Save, with the reason
   next to it, only when the sidecar answers `{write: false}`; an unreachable sidecar or an
   unexpected answer leaves Save available, and Save then reports the real error.
 
@@ -278,8 +295,11 @@ nginx. It exposes three routes; `POST /api/config` writes the configuration:
    body returns `413`.
 3. A valid config is normalized with `omitBlankBackgroundImages` (shared with the browser export so
    Save and Copy/Download never disagree) and dumped to YAML.
-4. `writeConfigAtomically` writes `dashboard.yaml.tmp`, fsyncs it, copies any existing file to
-   `dashboard.yaml.bak`, then renames the temp file into place. A failure at any step leaves the
+4. `writeConfigAtomically` writes `dashboard.yaml.tmp`, fsyncs it, copies an existing and different
+   file to `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` (UTC), renames the temp file into place
+   and prunes the oldest copies beyond `settings.backups` (`0` makes and deletes none). Saves and
+   deletions run one at a time. `GET /api/backups`, `GET` and `DELETE /api/backups/:id` need the
+   token and only touch files matching that name. A failure at any step leaves the
    live file intact.
 
 [index.ts](server/src/index.ts) reads `CONFIG_WRITE_TOKEN` (empty when unset, so the hook rejects
@@ -553,8 +573,8 @@ actions and the Docker base images weekly, in grouped pull requests. After each 
 workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for the sidecar.
 The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
 build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
-mount, and requires `/health` and then `/api/capabilities` through nginx to answer `{"write":false}`
-within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
+mount, and requires `/health` and then `/api/capabilities` through nginx to answer
+`{"write":false,"hasBackups":false}` within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
 `.tmp` files beside a `dashboard.yaml` in the container and requires nginx to serve only the YAML. It
 prints the container logs on failure.
 The `browser` job runs in the `mcr.microsoft.com/playwright` image of the installed Playwright version
@@ -569,6 +589,8 @@ writing a throwaway `dashboard.yaml`, and `serve.mjs` standing in for nginx. Eac
 `e2e/verify/scenarios/` is a user journey (dashboard, first run, search, theme, configurator Save and
 rejected token, read-only, status badges); its first line `// launch: …` picks the instance it needs.
 `browser` is a required status check on `develop` and `main`, so a failing scenario blocks the merge.
+A console error fails a scenario unless the scenario provokes it and says so with
+`run.expectConsoleError(pattern)`, which also fails if the error never appears.
 The `report` job (same-repository pull requests only, so Dependabot's included) posts one comment with the
 results of every job, the unit test counts, the app and sidecar coverage against their thresholds, the
 browser tests, the Lighthouse medians, each verification scenario (its screenshot and, when it failed,
@@ -690,7 +712,7 @@ repository itself.
 | Config schema or defaults      | `dashboard.models.ts`, parser, example YAML                                | Parser and loader specs; fallback; sidecar validation; README          |
 | Mounted-config outcomes        | `YamlLoaderService`, `dashboard.initializer.ts`                            | Retry boundary, each `MountedConfigResult`, warning ownership          |
 | Configurator editing or export | `ConfiguratorStore`, `configurator-page.component`, `YamlCodecService`     | Draft validation, per-field errors, canonical YAML, empty-draft guard  |
-| Config write / Save            | `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, atomic write + `.bak`, proxy path |
+| Config write / Save            | `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, atomic write + backups and retention, proxy path |
 | App status badges              | `AppStatusService`, `app-card`, `status-poller.ts`, `status-checker.ts`    | Opt-in default, any response is up, polls only while monitored         |
 | Sticky dock or header behavior | `ScrollStateService`, `StickyDockDirective`, the page's dock markup        | Pure-core specs, loop-free eligibility, breaker, reduced motion, short viewports |
 | Layout, rail or page chrome   | `SettingsService.layout`, `DashboardComponent`, `AppShellComponent`, `rail/`, `ConfiguratorChrome` | Both layouts at 1920, 834 and 390 px, layout swap keeps place, axe, keyboard walk, horizontal pixel diff |

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { CommonModule, NgOptimizedImage } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroArrowLeft, heroCog6Tooth } from '@ng-icons/heroicons/outline';
+import { heroAdjustmentsHorizontal, heroArrowLeft } from '@ng-icons/heroicons/outline';
 
 import { MetadataService } from '../../../core/services/metadata.service';
 import { ConfiguratorNavService } from '../../../core/services/configurator-nav.service';
@@ -12,7 +12,7 @@ import { ThemePickerComponent } from '../theme-picker/theme-picker.component';
   selector: 'app-header',
   imports: [CommonModule, NgIcon, NgOptimizedImage, RouterLink, ThemePickerComponent],
   templateUrl: 'app-header.component.html',
-  viewProviders: [provideIcons({ heroArrowLeft, heroCog6Tooth })],
+  viewProviders: [provideIcons({ heroAdjustmentsHorizontal, heroArrowLeft })],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppHeaderComponent {
@@ -35,5 +35,7 @@ export class AppHeaderComponent {
   readonly isConfiguratorRoute = this.nav.isConfiguratorRoute;
   readonly navTarget = this.nav.target;
   readonly navLabel = this.nav.label;
-  readonly navIcon = this.nav.icon;
+  readonly navIcon = computed(() =>
+    this.isConfiguratorRoute() ? 'heroArrowLeft' : 'heroAdjustmentsHorizontal',
+  );
 }

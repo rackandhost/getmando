@@ -1,4 +1,13 @@
-import { copyFile, mkdtemp, open, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  copyFile,
+  mkdtemp,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -29,63 +38,69 @@ describe('writeConfigAtomically', () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  const write = (content: string, keep = 5): Promise<void> =>
+    writeConfigAtomically(targetPath, content, { keep });
+
+  const backups = async (): Promise<string[]> => {
+    const names = await readdir(join(dir, 'backups')).catch(() => []);
+    return Promise.all(names.map((name) => readFile(join(dir, 'backups', name), 'utf8')));
+  };
+
+  const expectUntouched = async (): Promise<void> => {
+    await expect(readFile(targetPath, 'utf8')).resolves.toBe('title: Old\n');
+    await expect(readFile(`${targetPath}.tmp`, 'utf8')).rejects.toThrow(/ENOENT/);
+    await expect(backups()).resolves.toEqual([]);
+  };
+
   it('creates the target file when none exists yet, without a backup', async () => {
-    await writeConfigAtomically(targetPath, 'metadata:\n  title: Mando\n');
+    await write('title: Mando\n');
 
-    await expect(readFile(targetPath, 'utf8')).resolves.toBe('metadata:\n  title: Mando\n');
+    await expect(readFile(targetPath, 'utf8')).resolves.toBe('title: Mando\n');
+    await expect(backups()).resolves.toEqual([]);
+  });
+
+  it('keeps the previous contents as a backup, not as .bak', async () => {
+    await writeFile(targetPath, '# by hand\ntitle: Old\n', 'utf8');
+
+    await write('title: New\n');
+
+    await expect(readFile(targetPath, 'utf8')).resolves.toBe('title: New\n');
+    await expect(backups()).resolves.toEqual(['# by hand\ntitle: Old\n']);
     await expect(readFile(`${targetPath}.bak`, 'utf8')).rejects.toThrow(/ENOENT/);
   });
 
-  it('overwrites the target and rotates the previous contents into .bak', async () => {
-    await writeFile(targetPath, 'metadata:\n  title: Old\n', 'utf8');
+  it('makes no backup when nothing changes', async () => {
+    await writeFile(targetPath, 'title: Old\n', 'utf8');
 
-    await writeConfigAtomically(targetPath, 'metadata:\n  title: New\n');
+    await write('title: Old\n');
 
-    await expect(readFile(targetPath, 'utf8')).resolves.toBe('metadata:\n  title: New\n');
-    await expect(readFile(`${targetPath}.bak`, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
+    await expect(backups()).resolves.toEqual([]);
   });
 
-  it('leaves the original file untouched when the tmp-file write fails', async () => {
-    await writeFile(targetPath, 'metadata:\n  title: Old\n', 'utf8');
+  it('keeps only as many backups as asked, the newest ones', async () => {
+    for (let version = 1; version <= 6; version++) await write(`v${version}`, 3);
 
-    vi.mocked(open).mockRejectedValueOnce(new Error('ENOSPC: no space left on device'));
-
-    await expect(writeConfigAtomically(targetPath, 'metadata:\n  title: New\n')).rejects.toThrow(
-      /ENOSPC/,
-    );
-
-    await expect(readFile(targetPath, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
-    await expect(readFile(`${targetPath}.bak`, 'utf8')).rejects.toThrow(/ENOENT/);
+    expect((await backups()).sort()).toEqual(['v3', 'v4', 'v5']);
   });
 
-  it('leaves the original file untouched and cleans up the tmp file when rename fails', async () => {
-    await writeFile(targetPath, 'metadata:\n  title: Old\n', 'utf8');
+  it('stops making backups with 0 and keeps the existing ones', async () => {
+    await write('v1');
+    await write('v2');
+    await write('v3', 0);
 
-    vi.mocked(rename).mockRejectedValueOnce(new Error('EACCES: permission denied'));
-
-    await expect(writeConfigAtomically(targetPath, 'metadata:\n  title: New\n')).rejects.toThrow(
-      /EACCES/,
-    );
-
-    await expect(readFile(targetPath, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
-    await expect(readFile(`${targetPath}.tmp`, 'utf8')).rejects.toThrow(/ENOENT/);
-    // The backup step already ran before rename, so it should still reflect the pre-write contents.
-    await expect(readFile(`${targetPath}.bak`, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
+    await expect(backups()).resolves.toEqual(['v1']);
   });
 
-  it('leaves the original file untouched and cleans up the tmp file when the backup fails', async () => {
-    await writeFile(targetPath, 'metadata:\n  title: Old\n', 'utf8');
+  it.each([
+    ['the tmp-file write', () => vi.mocked(open).mockRejectedValueOnce(new Error('ENOSPC'))],
+    ['the backup', () => vi.mocked(copyFile).mockRejectedValueOnce(new Error('EACCES'))],
+    ['the rename', () => vi.mocked(rename).mockRejectedValueOnce(new Error('EBUSY'))],
+  ])('leaves the file and the backups untouched when %s fails', async (_step, fail) => {
+    await writeFile(targetPath, 'title: Old\n', 'utf8');
+    fail();
 
-    vi.mocked(copyFile).mockRejectedValueOnce(
-      Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES' }),
-    );
+    await expect(write('title: New\n')).rejects.toThrow(/E[A-Z]+/);
 
-    await expect(writeConfigAtomically(targetPath, 'metadata:\n  title: New\n')).rejects.toThrow(
-      /EACCES/,
-    );
-
-    await expect(readFile(targetPath, 'utf8')).resolves.toBe('metadata:\n  title: Old\n');
-    await expect(readFile(`${targetPath}.tmp`, 'utf8')).rejects.toThrow(/ENOENT/);
-    await expect(readFile(`${targetPath}.bak`, 'utf8')).rejects.toThrow(/ENOENT/);
+    await expectUntouched();
   });
 });

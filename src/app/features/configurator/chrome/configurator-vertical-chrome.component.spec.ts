@@ -103,7 +103,7 @@ describe('ConfiguratorVerticalChromeComponent', () => {
     ).not.toBeInTheDocument();
     expect(within(rail()).getByText(DEFAULT_DASHBOARD_CONFIG.metadata.title)).toBeInTheDocument();
     expect(within(rail()).getByText('DASHBOARD SETUP')).toBeInTheDocument();
-    expect(within(rail()).getByText(/Build a dashboard configuration locally/)).toBeInTheDocument();
+    expect(within(rail()).getByText(/Build your dashboard here/)).toBeInTheDocument();
   });
 
   it('lists the sections numbered, marks the active one and reports the one that is activated', async () => {

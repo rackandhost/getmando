@@ -273,7 +273,7 @@ describe('YamlLoaderService mounted configuration outcome', () => {
 
     await expect(firstValueFrom(service.loadMountedConfig())).resolves.toEqual({
       status: 'unavailable',
-      message: 'The mounted configuration is unavailable.',
+      message: 'The saved configuration is unavailable.',
     });
   });
 

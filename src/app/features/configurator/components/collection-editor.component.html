@@ -32,13 +32,15 @@
           <!-- Row: what the item is at a glance, and what can be done with it. -->
           <div class="@container">
             <div class="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 py-2">
-              <!-- Identity: number, icon, name and category stay together and truncate before they wrap. -->
+              <!-- Identity: number (categories only), icon, name and category stay together and truncate before they wrap. -->
               <div
                 class="flex min-w-0 flex-1 basis-[340px] items-center gap-x-4 max-[601px]:gap-x-3"
               >
-                <span aria-hidden="true" class="w-6 shrink-0 font-mono text-xs text-muted">{{
-                  rowNumber(index)
-                }}</span>
+                @if (collection() === 'categories') {
+                  <span aria-hidden="true" class="w-6 shrink-0 font-mono text-xs text-muted">{{
+                    rowNumber(index)
+                  }}</span>
+                }
 
                 @if (supportsIcon()) {
                   <span

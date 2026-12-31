@@ -180,6 +180,8 @@ settings:
   showSeconds: false
   showDate: true
   itemsPerRow: 5
+  # Previous versions of this file kept in `backups/` each time the editor saves (0-50; 0 makes none).
+  backups: 5
   allowBookmarks: true
   showAllCategory: true
   showDescriptions: true

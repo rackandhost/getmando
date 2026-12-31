@@ -21,16 +21,16 @@ export class ConfigExportService {
     }
   }
 
-  download(content: string): boolean {
+  download(content: string, filename = 'dashboard.yaml'): boolean {
     try {
       const blob = new Blob([content], { type: 'application/yaml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = 'dashboard.yaml';
+      anchor.download = filename;
       anchor.click();
       URL.revokeObjectURL(url);
-      this.notifications.success('YAML downloaded as dashboard.yaml.');
+      this.notifications.success(`YAML downloaded as ${filename}.`);
       return true;
     } catch (error) {
       this.logger.error('[ConfigExport] Failed to download YAML:', error);

@@ -4,10 +4,7 @@ export default async function ({ page, expect, shot, run }) {
   await page.goto('/');
   await page.getByRole('link', { name: 'Open configurator' }).click();
   await expect(page).toHaveURL(/\/configure$/);
-  await expect(page.getByRole('button', { name: /^Load mounted YAML/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(page.getByRole('button', { name: 'Reload saved' })).toBeVisible();
 
   await page.getByRole('textbox', { name: 'Dashboard title' }).fill('Mando Saved');
   await page.getByRole('button', { name: 'Edit Beta Media' }).click();
@@ -25,6 +22,7 @@ export default async function ({ page, expect, shot, run }) {
   const token = page.getByRole('textbox', { name: 'Write token' });
   const confirm = page.getByRole('button', { name: 'Save token & save' });
 
+  run.expectConsoleError(/status of 401 .*\/api\/config$/);
   await save.click();
   await token.fill('wrong-token');
   await confirm.click();
@@ -41,7 +39,8 @@ export default async function ({ page, expect, shot, run }) {
   expect(saved.metadata.title).toBe('Mando Saved');
   expect(saved.settings.layout).toBe('vertical');
   expect(saved.applications.map((app) => app.name)).toContain('Gamma Media');
-  expect((await run.readConfig('.bak')).metadata.title).toBe('Mando Verify');
+  const backups = await run.readBackups();
+  expect(backups.map((backup) => backup.metadata.title)).toEqual(['Mando Verify']);
   await copyFile(run.configPath, `${run.evidence}/dashboard.saved.yaml`);
 
   await page.goto('/');

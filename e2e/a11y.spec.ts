@@ -49,9 +49,12 @@ for (const { route, layout, theme, viewport, overlay } of cases) {
 
     // Colour contrast over a solid backdrop: background images and gradients are removed so axe can
     // blend the translucent surfaces of the design over the theme's own colour. Text over a real
-    // image is not covered (the glass recipes keep an opaque floor under it, see design-system).
+    // image is not covered (the glass recipes keep an opaque floor under it, see design-system). The
+    // configurator's save bar is put in flow: stuck, it lies over text that axe then cannot judge.
     await dashboard.page.addStyleTag({
-      content: '*, *::before, *::after { background-image: none !important; }',
+      content:
+        '*, *::before, *::after { background-image: none !important; }' +
+        'app-save-bar { position: static !important; }',
     });
     const contrast = await new AxeBuilder({ page: dashboard.page })
       .withRules(['color-contrast'])

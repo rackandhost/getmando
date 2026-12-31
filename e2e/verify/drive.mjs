@@ -1,7 +1,8 @@
 // Runs one scenario headless against the instance verify-mando.sh launched and records the proof:
 // screenshots, ARIA snapshots, report.json and a Playwright trace. Exits 1 on a failed assertion,
-// an uncaught page error or a request to an unexpected origin.
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+// an uncaught page error, a request to an unexpected origin, or a console error the scenario did not
+// announce with `run.expectConsoleError` (or announced and never saw).
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -66,8 +67,14 @@ context.on('response', (response) => {
 
 const page = await context.newPage();
 page.on('pageerror', (error) => report.pageErrors.push(error.message));
+// Errors a scenario provokes on purpose. Matched against the text and the URL it came from.
+const expected = [];
 page.on('console', (message) => {
-  if (message.type() === 'error') report.consoleErrors.push(message.text());
+  if (message.type() !== 'error') return;
+  const source = `${message.text()} ${message.location().url}`;
+  const match = expected.find(({ pattern }) => pattern.test(source));
+  if (match) match.seen = true;
+  else report.consoleErrors.push(message.text());
 });
 
 // The scenario is in the file name so that no two screenshots of a run share one.
@@ -86,13 +93,26 @@ const run = {
   token: VERIFY_TOKEN,
   evidence,
   configPath: VERIFY_CONFIG,
-  readConfig: async (suffix = '') => load(await readFile(VERIFY_CONFIG + suffix, 'utf8')),
+  expectConsoleError: (pattern) => expected.push({ pattern, seen: false }),
+  readConfig: async () => load(await readFile(VERIFY_CONFIG, 'utf8')),
+  readBackups: async () => {
+    const directory = path.join(path.dirname(VERIFY_CONFIG), 'backups');
+    const names = await readdir(directory).catch(() => []);
+    return Promise.all(
+      names.map(async (file) => load(await readFile(path.join(directory, file), 'utf8'))),
+    );
+  },
 };
 
 try {
   const { default: drive } = await import(pathToFileURL(scenario));
   await drive({ page, context, expect, shot, run });
   if (report.pageErrors.length) throw new Error(`page errors: ${report.pageErrors.join('; ')}`);
+  if (report.consoleErrors.length) {
+    throw new Error(`unexpected console errors: ${report.consoleErrors.join('; ')}`);
+  }
+  const missing = expected.filter(({ seen }) => !seen).map(({ pattern }) => String(pattern));
+  if (missing.length) throw new Error(`expected console errors not seen: ${missing.join(', ')}`);
   if (report.unexpectedOrigins.length) {
     throw new Error(`unexpected origins: ${report.unexpectedOrigins.join(', ')}`);
   }

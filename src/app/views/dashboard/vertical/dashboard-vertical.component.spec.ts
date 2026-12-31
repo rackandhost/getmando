@@ -219,17 +219,18 @@ describe('DashboardVerticalComponent', () => {
     expect(screen.queryByRole('list', { name: 'Applications' })).not.toBeInTheDocument();
   });
 
-  it('shows the empty state in the main column with the configuration copy', async () => {
+  it('points a dashboard without applications to the configurator, in the main column', async () => {
     await setup({ apps: [] });
 
     const main = screen.getByRole('main');
 
     expect(
-      within(main).getByRole('heading', { name: 'No applications found' }),
+      within(main).getByRole('heading', { name: 'Your dashboard is empty' }),
     ).toBeInTheDocument();
-    expect(
-      within(main).getByText('Add some applications to your dashboard.yaml configuration.'),
-    ).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'Open the configurator' })).toHaveAttribute(
+      'href',
+      '/configure',
+    );
     expect(within(main).queryByText(/Try adjusting your search query/)).not.toBeInTheDocument();
   });
 
@@ -249,9 +250,9 @@ describe('DashboardVerticalComponent', () => {
       'Apps',
       'Media',
       // wide position of the actions, after the categories
-      'Mando v3.0.1',
-      'Open configurator',
+      'Open configurator settings',
       'Change theme, current: Dark',
+      'Mando v3.0.1',
       'Rack&Host',
       // cards
       expect.stringContaining('Plex'),

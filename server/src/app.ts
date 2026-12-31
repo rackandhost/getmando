@@ -1,4 +1,4 @@
-import Fastify, { FastifyError, FastifyInstance } from 'fastify';
+import Fastify, { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { dump } from 'js-yaml';
 
 import {
@@ -6,6 +6,7 @@ import {
   omitBlankBackgroundImages,
 } from '../../src/app/core/models/dashboard.models';
 
+import { deleteBackup, listBackups, readBackup } from './backups';
 import { writeConfigAtomically } from './write-config';
 import { DEFAULT_STATUS_CHECK_INTERVAL_MS, StatusPoller } from './status-poller';
 
@@ -29,7 +30,7 @@ interface ParseError {
 
 const CONFIG_TOKEN_HEADER = 'x-config-token';
 
-/** Builds the sidecar's Fastify instance: a single authenticated POST /api/config route. */
+/** Builds the sidecar's Fastify instance. Everything that reads or changes a file needs the token. */
 export function buildApp({
   configWriteToken,
   targetPath,
@@ -37,6 +38,23 @@ export function buildApp({
   statusPoller,
 }: AppOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit });
+
+  // Runs before Fastify parses the body, so an unauthorized request never has its payload read. An
+  // unset token never matches, so a token-less sidecar 401s everything instead of becoming writable.
+  const requireToken = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+    const provided = request.headers[CONFIG_TOKEN_HEADER];
+    if (!configWriteToken || provided !== configWriteToken) {
+      await reply.code(401).send({ status: 'unauthorized' });
+    }
+  };
+
+  // Saves and deletions run one at a time: saves share the temporary path, and pruning lists files.
+  let queue: Promise<unknown> = Promise.resolve();
+  const enqueue = <T>(task: () => Promise<T>): Promise<T> => {
+    const result = queue.then(task);
+    queue = result.catch(() => undefined);
+    return result;
+  };
 
   // Normalizes Fastify's own body-parsing failures (oversized payload, malformed JSON) into the
   // same response shapes the route handler uses, instead of leaking Fastify's default error format.
@@ -61,56 +79,85 @@ export function buildApp({
     });
   });
 
-  // Unauthenticated and read-only: a single boolean saying whether POST /api/config can ever succeed
-  // (a token is configured), so the editor can disable Save up front. It never carries the token
-  // itself, which the user must supply out of band.
+  // Unauthenticated and read-only: two booleans, so the editor can disable Save and Restore up
+  // front. Never the token, nor any backup name, date or content.
   app.get('/api/capabilities', async (_request, reply) => {
-    return reply.code(200).send({ write: configWriteToken !== '' });
+    const hasBackups = await listBackups(targetPath).then(
+      (backups) => backups.length > 0,
+      () => false,
+    );
+    return reply.code(200).send({ write: configWriteToken !== '', hasBackups });
   });
 
-  // Route-level onRequest runs before Fastify parses the body, so an unauthorized request never
-  // has its payload read, per the "before reading or validating its body" requirement. An unset
-  // token can never match a provided header (and vice versa), so a token-less sidecar 401s every
-  // write instead of becoming writable.
-  app.post(
-    '/api/config',
-    {
-      onRequest: async (request, reply) => {
-        const provided = request.headers[CONFIG_TOKEN_HEADER];
-        if (!configWriteToken || provided !== configWriteToken) {
-          await reply.code(401).send({ status: 'unauthorized' });
-        }
-      },
-    },
+  // These routes answer fixed messages: `fs` errors carry server paths.
+  const failed = (reply: FastifyReply, message: string) =>
+    reply.code(500).send({ status: 'error', message });
+
+  app.get('/api/backups', { onRequest: requireToken }, async (_request, reply) => {
+    try {
+      return reply.code(200).send({ backups: await listBackups(targetPath) });
+    } catch {
+      return failed(reply, 'Unable to list the backups.');
+    }
+  });
+
+  app.get<{ Params: { id: string } }>(
+    '/api/backups/:id',
+    { onRequest: requireToken },
     async (request, reply) => {
-      const result = DashboardConfigSchema.safeParse(request.body);
-      if (!result.success) {
-        const errors: ParseError[] = result.error.issues.map((issue) => ({
-          path: issue.path.map(String),
-          message: issue.message,
-          code: issue.code,
-        }));
-        return reply.code(400).send({ status: 'invalid', errors });
-      }
-
-      const canonicalConfig = {
-        ...result.data,
-        settings: omitBlankBackgroundImages(result.data.settings),
-      };
-      const yamlContent = dump(canonicalConfig, { lineWidth: -1, noRefs: true, sortKeys: false });
-
       try {
-        await writeConfigAtomically(targetPath, yamlContent);
-      } catch (error) {
-        return reply.code(500).send({
-          status: 'error',
-          message: error instanceof Error ? error.message : 'Unknown error',
-        });
+        const content = await readBackup(targetPath, request.params.id);
+        if (!content) return reply.code(404).send({ status: 'not-found' });
+        return reply.code(200).type('text/yaml; charset=utf-8').send(content);
+      } catch {
+        return failed(reply, 'Unable to read the backup.');
       }
-
-      return reply.code(200).send({ status: 'saved' });
     },
   );
+
+  app.delete<{ Params: { id: string } }>(
+    '/api/backups/:id',
+    { onRequest: requireToken },
+    async (request, reply) => {
+      try {
+        const deleted = await enqueue(() => deleteBackup(targetPath, request.params.id));
+        if (!deleted) return reply.code(404).send({ status: 'not-found' });
+        return reply.code(204).send();
+      } catch {
+        return failed(reply, 'Unable to delete the backup.');
+      }
+    },
+  );
+
+  app.post('/api/config', { onRequest: requireToken }, async (request, reply) => {
+    const result = DashboardConfigSchema.safeParse(request.body);
+    if (!result.success) {
+      const errors: ParseError[] = result.error.issues.map((issue) => ({
+        path: issue.path.map(String),
+        message: issue.message,
+        code: issue.code,
+      }));
+      return reply.code(400).send({ status: 'invalid', errors });
+    }
+
+    const canonicalConfig = {
+      ...result.data,
+      settings: omitBlankBackgroundImages(result.data.settings),
+    };
+    const yamlContent = dump(canonicalConfig, { lineWidth: -1, noRefs: true, sortKeys: false });
+
+    try {
+      const keep = result.data.settings.backups;
+      await enqueue(() => writeConfigAtomically(targetPath, yamlContent, { keep }));
+    } catch (error) {
+      return reply.code(500).send({
+        status: 'error',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+
+    return reply.code(200).send({ status: 'saved' });
+  });
 
   return app;
 }

@@ -125,7 +125,9 @@ When reviewing code, writing security documentation, or doing security research,
   logged, or bundled in the browser.
 - The body is validated with the shared `DashboardConfigSchema` on the server too; client-side
   validation is a convenience, not a boundary.
-- Writes are atomic (`.tmp` + fsync + `.bak` + rename). A failed step must leave the live file intact.
+- Writes are atomic (`.tmp`, fsync, `backups/` copy, rename); failures leave the live file intact.
+- `/api/backups` routes need the token, only touch files matching the backup name, and never put
+  server paths in a response. nginx must not serve `backups/`.
 - `GET /api/status` and `GET /api/capabilities` are unauthenticated and read-only by design. They
   must never expose URLs, `healthCheckUrl`, tokens, or other configuration.
 - CI audits production dependencies at the `critical` level (app and `server/`). An advisory that
@@ -156,7 +158,6 @@ When reviewing code, writing security documentation, or doing security research,
 
 - Always use standalone components over NgModules
 - Must NOT set `standalone: true` inside Angular decorators. It's the default in Angular v20+.
-- Use signals for state management
 - Implement lazy loading for feature routes
 - ESLint fails on `NgClass`/`NgStyle` (use `class`/`style` bindings), `@HostBinding`/`@HostListener`
   (use the `host` object of the decorator), `*ngIf`/`*ngFor`/`*ngSwitch` (use `@if`/`@for`/`@switch`),
@@ -192,7 +193,6 @@ When reviewing code, writing security documentation, or doing security research,
 ## State Management
 
 - Use signals for component-local state, derived state, and synchronous application or UI state
-- Use `computed()` for derived state
 - Keep state transformations pure and predictable
 - Use RxJS for genuinely asynchronous streams such as HTTP, browser events, debouncing, or multi-source async orchestration
 - Use `toSignal()` only at a component or service boundary that consumes a genuine RxJS stream

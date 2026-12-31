@@ -8,8 +8,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { heroMagnifyingGlassMinus } from '@ng-icons/heroicons/outline';
 
 import { AppService } from '../../../core/services/app.service';
 import { SettingsService } from '../../../core/services/settings.service';
@@ -18,6 +16,7 @@ import { AppCardComponent } from '../../../shared/components/app-card/app-card.c
 import { AppCategoriesComponent } from '../../../shared/components/app-categories/app-categories.component';
 import { AppLoadingComponent } from '../../../shared/components/app-loading/app-loading.component';
 import { AppClockComponent } from '../../../shared/components/app-clock/app-clock.component';
+import { AppEmptyStateComponent } from '../../../shared/components/app-empty-state/app-empty-state.component';
 import { AppHeaderComponent } from '../../../shared/components/app-header/app-header.component';
 import { SearchModalComponent } from '../../../shared/components/search-modal/search-modal.component';
 import { StickyDockDirective } from '../../../shared/directives/sticky-dock.directive';
@@ -37,7 +36,7 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 228;
   standalone: true,
   imports: [
     CommonModule,
-    NgIcon,
+    AppEmptyStateComponent,
     AppHeaderComponent,
     AppCategoriesComponent,
     AppCardComponent,
@@ -47,7 +46,6 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 228;
     StickyDockDirective,
   ],
   templateUrl: 'dashboard-horizontal.component.html',
-  viewProviders: [provideIcons({ heroMagnifyingGlassMinus })],
   hostDirectives: [SearchShortcutDirective],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },

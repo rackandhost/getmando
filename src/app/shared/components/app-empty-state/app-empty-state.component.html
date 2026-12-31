@@ -1,0 +1,94 @@
+@if (blank()) {
+  <section
+    class="glass-chrome mx-auto mt-2 flex w-full max-w-[680px] flex-col items-center gap-3.5 rounded-3xl px-[clamp(20px,5vw,48px)] pt-10 pb-8 text-center text-text"
+  >
+    <div aria-hidden="true" class="mb-1.5 grid grid-cols-[repeat(3,44px)] gap-2">
+      @for (tile of [0, 1, 2, 3, 4, 5]; track tile) {
+        @if (tile === 4) {
+          <span
+            class="grid h-[34px] place-items-center rounded-[10px] bg-accent text-lg text-accent-ink shadow-[0_6px_18px_color-mix(in_srgb,var(--accent)_30%,transparent)]"
+          >
+            <ng-icon name="heroPlus" />
+          </span>
+        } @else {
+          <span
+            class="h-[34px] rounded-[10px] border border-dashed border-chrome-line bg-surface-2"
+          ></span>
+        }
+      }
+    </div>
+    <p class="font-mono text-[11px] font-medium tracking-[0.14em] text-accent uppercase">
+      Welcome to Mando
+    </p>
+    <h2 class="text-[26px] leading-tight font-bold tracking-[-0.01em]">Your dashboard is empty</h2>
+    <p class="max-w-[460px] text-[15px] leading-[1.55] text-muted">
+      Add your applications in the configurator, then press Save. They will show up right here.
+    </p>
+    <ol aria-label="How to start" class="mt-1.5 flex flex-wrap justify-center gap-2">
+      @for (step of ['Add your apps', 'Group them in categories', 'Save']; track step) {
+        <li
+          class="inline-flex h-8 items-center gap-2 rounded-full border border-line bg-surface-2 pr-3 pl-1.5 text-[13px]"
+        >
+          <span
+            aria-hidden="true"
+            class="grid size-5 place-items-center rounded-full border font-mono text-[11px] font-semibold"
+            [class]="
+              $first
+                ? 'border-accent bg-accent text-accent-ink'
+                : 'border-chrome-line bg-transparent'
+            "
+            >{{ $index + 1 }}</span
+          >
+          {{ step }}
+        </li>
+      }
+    </ol>
+    <div class="mt-2.5 flex flex-wrap justify-center gap-2.5">
+      <a
+        class="inline-flex h-11 items-center gap-2 rounded-xl bg-accent px-5 text-sm font-bold text-accent-ink transition-[filter] duration-200 hover:brightness-110"
+        routerLink="/configure"
+      >
+        Open the configurator
+        <ng-icon aria-hidden="true" class="text-base" name="heroArrowRight" />
+      </a>
+      <a
+        class="inline-flex h-11 items-center gap-2 rounded-xl border border-chrome-line bg-surface-2 px-4 text-sm font-semibold transition-colors duration-200 hover:bg-line"
+        routerLink="/configure"
+        [fragment]="dataSection"
+      >
+        <ng-icon aria-hidden="true" class="text-base" name="heroArrowUpTray" />
+        Import a dashboard.yaml
+      </a>
+    </div>
+    <p class="mt-2 self-stretch border-t border-line pt-4 text-[13px] text-muted">
+      Emptied it by mistake?
+      <a class="text-text underline" routerLink="/configure" [fragment]="dataSection"
+        >Restore a backup</a
+      >
+      from Data in the configurator.
+    </p>
+  </section>
+} @else {
+  <section
+    class="glass-card flex flex-col items-start gap-2.5 rounded-[14px] border-dashed! px-8 py-10"
+  >
+    <ng-icon
+      aria-hidden="true"
+      class="text-[28px] [--ng-icon__color:var(--muted)]"
+      name="heroSquaresPlus"
+    />
+    <h2 class="text-lg font-semibold text-text">
+      {{ onBookmarks() ? 'No bookmarks yet' : 'No applications in ' + categoryName() }}
+    </h2>
+    <p class="text-sm text-muted">
+      {{
+        onBookmarks()
+          ? 'Add bookmarks in the configurator.'
+          : 'Add applications to it in the configurator.'
+      }}
+    </p>
+    <a class="mt-1 text-sm font-semibold text-text underline" routerLink="/configure">
+      Open the configurator
+    </a>
+  </section>
+}
