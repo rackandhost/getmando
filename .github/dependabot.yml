@@ -59,6 +59,13 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: js-yaml
         update-types: ['version-update:semver-major']
+      # @angular/build 21 requires Vitest 4, and jest-dom 8 requires Vitest 5.
+      - dependency-name: vitest
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@vitest/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@testing-library/jest-dom'
+        update-types: ['version-update:semver-major']
 
   # The config-write-api sidecar (server/package.json).
   - package-ecosystem: npm
