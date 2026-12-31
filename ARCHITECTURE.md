@@ -589,6 +589,8 @@ writing a throwaway `dashboard.yaml`, and `serve.mjs` standing in for nginx. Eac
 `e2e/verify/scenarios/` is a user journey (dashboard, first run, search, theme, configurator Save and
 rejected token, read-only, status badges); its first line `// launch: …` picks the instance it needs.
 `browser` is a required status check on `develop` and `main`, so a failing scenario blocks the merge.
+A console error fails a scenario unless the scenario provokes it and says so with
+`run.expectConsoleError(pattern)`, which also fails if the error never appears.
 The `report` job (same-repository pull requests only, so Dependabot's included) posts one comment with the
 results of every job, the unit test counts, the app and sidecar coverage against their thresholds, the
 browser tests, the Lighthouse medians, each verification scenario (its screenshot and, when it failed,
