@@ -20,19 +20,14 @@ describe('NotificationService', () => {
     vi.useRealTimers();
   });
 
-  it('retains all notification levels for consumers that mount later', () => {
-    service.error('Error');
-    service.warning('Warning');
-    service.info('Info');
-    service.success('Success');
+  it.each(['error', 'warning', 'info', 'success'] as const)(
+    'retains a %s notification for consumers that mount later',
+    (level) => {
+      service[level]('Message');
 
-    expect(service.notifications()).toEqual([
-      { id: 1, level: 'error', message: 'Error' },
-      { id: 2, level: 'warning', message: 'Warning' },
-      { id: 3, level: 'info', message: 'Info' },
-      { id: 4, level: 'success', message: 'Success' },
-    ]);
-  });
+      expect(service.notifications()).toEqual([{ id: 1, level, message: 'Message' }]);
+    },
+  );
 
   it('assigns distinct monotonic IDs and preserves same-message notifications', () => {
     service.error('Repeated failure');
@@ -63,6 +58,16 @@ describe('NotificationService', () => {
     expect(service.notifications()).toEqual([]);
   });
 
+  it('keeps an error until it is dismissed', () => {
+    service.error('Could not save');
+
+    vi.advanceTimersByTime(NOTIFICATION_DURATION_MS * 10);
+    expect(service.notifications()).toHaveLength(1);
+
+    service.dismiss(1);
+    expect(service.notifications()).toEqual([]);
+  });
+
   it('cancels manual-dismiss timers without affecting later notifications', () => {
     service.info('First');
     vi.advanceTimersByTime(1000);
@@ -76,15 +81,15 @@ describe('NotificationService', () => {
     expect(service.notifications()).toEqual([]);
   });
 
-  it('caps the queue at five and evicts the oldest notification', () => {
-    for (let index = 1; index <= 6; index++) service.info(`Message ${index}`);
+  it('caps the queue at three and evicts the oldest notification', () => {
+    for (let index = 1; index <= 4; index++) service.info(`Message ${index}`);
 
-    expect(service.notifications().map(({ id }) => id)).toEqual([2, 3, 4, 5, 6]);
-    expect(vi.getTimerCount()).toBe(5);
+    expect(service.notifications().map(({ id }) => id)).toEqual([2, 3, 4]);
+    expect(vi.getTimerCount()).toBe(3);
   });
 
   it('prevents consumers from mutating records or bypassing the queue cap', () => {
-    for (let index = 1; index <= 5; index++) service.info(`Message ${index}`);
+    for (let index = 1; index <= 3; index++) service.info(`Message ${index}`);
     const snapshot = service.notifications();
     const injected: Notification = Object.freeze({ id: 999, level: 'error', message: 'Injected' });
 
@@ -92,15 +97,13 @@ describe('NotificationService', () => {
     expect(Reflect.set(snapshot, snapshot.length, injected)).toBe(false);
     expect(Reflect.deleteProperty(snapshot, '0')).toBe(false);
 
-    service.info('Message 6');
+    service.info('Message 4');
 
-    expect(service.notifications().map(({ id }) => id)).toEqual([2, 3, 4, 5, 6]);
+    expect(service.notifications().map(({ id }) => id)).toEqual([2, 3, 4]);
     expect(service.notifications().map(({ message }) => message)).toEqual([
       'Message 2',
       'Message 3',
       'Message 4',
-      'Message 5',
-      'Message 6',
     ]);
   });
 
@@ -111,6 +114,7 @@ describe('NotificationService', () => {
     TestBed.resetTestingModule();
 
     expect(vi.getTimerCount()).toBe(0);
+    // The info notification stays: its timer went with the injector.
     vi.advanceTimersByTime(NOTIFICATION_DURATION_MS);
     expect(service.notifications()).toHaveLength(2);
   });

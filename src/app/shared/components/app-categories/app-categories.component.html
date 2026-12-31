@@ -12,11 +12,18 @@
   >
     @for (category of categories(); track category.id) {
       <button
-        class="relative -mx-1.5 shrink-0 rounded-lg px-1.5 text-[15px] font-medium whitespace-nowrap text-muted transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-transparent hover:text-text focus-visible:outline-offset-[-2px]! focus-visible:[box-shadow:inset_0_0_0_4px_var(--focus-halo)]! aria-pressed:text-text aria-pressed:after:bg-accent"
+        class="relative -mx-1.5 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 text-[15px] font-medium whitespace-nowrap text-muted transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-transparent hover:text-text focus-visible:outline-offset-[-2px]! focus-visible:[box-shadow:inset_0_0_0_4px_var(--focus-halo)]! aria-pressed:text-text aria-pressed:after:bg-accent"
         type="button"
         [attr.aria-pressed]="selectedCategory() === category.id"
         (click)="onCategoryChange(category.id)"
       >
+        @if (category.id === favoritesId) {
+          <ng-icon
+            aria-hidden="true"
+            class="text-[15px] [--ng-icon__color:var(--accent)]"
+            name="heroStarSolid"
+          />
+        }
         {{ category.name }}
       </button>
     }

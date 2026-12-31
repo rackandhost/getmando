@@ -88,8 +88,6 @@ export class CollectionEditorComponent {
   readonly categoryOptions = input<readonly Pick<EditableItem, 'id' | 'name'>[]>([]);
   readonly fieldErrorIds = input<Readonly<Record<string, string>>>({});
   readonly fieldErrors = input<Readonly<Record<string, string>>>({});
-  /** The `04`–`06` shown beside the heading; empty when the editor is used outside the numbered page. */
-  readonly sectionNumber = input('');
   readonly addItem = output<void>();
   readonly removeItem = output<number>();
   readonly moveItem = output<{ from: number; to: number }>();

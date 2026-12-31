@@ -528,8 +528,8 @@ flowchart LR
 - Producers send technical context to `LoggerService`; user-facing messages must be concise and
   safe through `NotificationService`. The configurator and its services use the same path.
 - Retry only known transient operations. The final fallback owns one notification.
-- `NotificationService` trims empty messages, allows at most five active notifications, and
-  automatically dismisses each after five seconds.
+- `NotificationService` trims empty messages, allows at most three active notifications, and
+  automatically dismisses each after five seconds, except errors, which stay until dismissed.
 - `AppToastComponent` is mounted once at the root and renders the shared notification state.
 - `GlobalErrorHandler` is the last resort for uncaught Angular and browser errors. It normalizes
   diagnostics, logs them, and shows the generic message `An unexpected error occurred.`

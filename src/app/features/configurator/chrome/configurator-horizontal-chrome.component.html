@@ -9,7 +9,6 @@
 
 <main class="min-w-0 flex-1">
   <div class="glass-card mt-10 mb-7 flex max-w-[760px] flex-col gap-2.5 rounded-3xl px-8 py-7">
-    <p class="font-mono text-xs font-medium tracking-[0.14em] text-accent">DASHBOARD SETUP</p>
     <h1
       class="text-[40px] leading-[1.1] font-semibold tracking-[-0.02em] wrap-anywhere text-text max-[330px]:text-[30px]"
     >
@@ -32,17 +31,21 @@
       <ol
         appHorizontalNav
         [appChipAutocenter]="activeId()"
-        class="m-0 flex list-none flex-col gap-0.5 border-l border-line p-0 [scrollbar-width:none] data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%_-_28px),transparent)] data-[fade=end]:[mask-image:linear-gradient(to_left,transparent,#000_28px)] data-[fade=start]:[mask-image:linear-gradient(to_right,transparent,#000_20px)] max-[901px]:flex-row max-[901px]:gap-1 max-[901px]:overflow-x-auto max-[901px]:overscroll-x-contain max-[901px]:border-l-0 [&::-webkit-scrollbar]:hidden"
+        class="m-0 flex list-none flex-col gap-0.5 p-0 [scrollbar-width:none] data-[fade=both]:[mask-image:linear-gradient(to_right,transparent,#000_20px,#000_calc(100%_-_28px),transparent)] data-[fade=end]:[mask-image:linear-gradient(to_left,transparent,#000_28px)] data-[fade=start]:[mask-image:linear-gradient(to_right,transparent,#000_20px)] max-[901px]:flex-row max-[901px]:gap-1 max-[901px]:overflow-x-auto max-[901px]:overscroll-x-contain [&::-webkit-scrollbar]:hidden"
       >
         @for (item of sections(); track item.id) {
           <li class="max-[901px]:shrink-0" [attr.data-chip]="item.id">
             <a
-              class="-ml-px flex min-h-10 items-center gap-3 rounded-r-[10px] border-l-2 border-transparent px-3.5 text-sm whitespace-nowrap text-muted transition-colors duration-200 hover:text-text aria-[current=true]:border-accent aria-[current=true]:bg-accent/10 aria-[current=true]:text-text max-[901px]:mx-0 max-[901px]:gap-2 max-[901px]:rounded-[10px] max-[901px]:border-l-0 max-[901px]:px-3"
+              class="group flex min-h-10 items-center gap-3 rounded-[10px] px-3.5 text-sm whitespace-nowrap text-muted transition-colors duration-200 hover:text-text aria-[current=true]:bg-accent/14 aria-[current=true]:text-text max-[901px]:gap-2 max-[901px]:px-3"
               [attr.aria-current]="activeId() === item.id ? 'true' : null"
               [href]="item.href"
               (click)="sectionSelected.emit({ elementId: item.elementId, event: $event })"
             >
-              <span class="font-mono text-xs">{{ item.number }}</span>
+              <!-- Mixed towards the text colour: plain accent on the accent tint fails WCAG 1.4.3 in light. -->
+              <span
+                class="font-mono text-xs text-muted group-aria-[current=true]:text-[color-mix(in_srgb,var(--accent)_70%,var(--text))]"
+                >{{ item.number }}</span
+              >
               {{ item.label }}
             </a>
           </li>

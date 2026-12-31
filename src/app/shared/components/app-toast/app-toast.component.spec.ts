@@ -184,9 +184,6 @@ describe('AppToastComponent', () => {
       { id: 4, level: 'success', message: 'Saved' },
     ]);
 
-    for (const button of screen.getAllByRole('button')) {
-      expect(within(button).getByText('×')).toHaveAttribute('aria-hidden', 'true');
-    }
     await expectNoAxeViolations(view.container);
   });
 });

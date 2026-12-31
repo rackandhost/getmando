@@ -46,7 +46,6 @@
 
     <app-config-section
       description="Set the dashboard identity."
-      number="01"
       section="metadata"
       title="Metadata"
     >
@@ -88,7 +87,6 @@
 
     <app-config-section
       description="Configure theme, date display, layout, search, and dashboard display options."
-      number="02"
       section="settings"
       title="Settings"
     >
@@ -237,7 +235,6 @@
 
     <app-collection-editor
       collection="categories"
-      sectionNumber="03"
       [items]="draft().categories"
       [fieldErrorIds]="collectionErrorIds('categories')"
       [fieldErrors]="collectionErrors('categories')"
@@ -248,7 +245,6 @@
     />
     <app-collection-editor
       collection="applications"
-      sectionNumber="04"
       [items]="draft().applications"
       [categoryOptions]="draft().categories"
       [fieldErrorIds]="collectionErrorIds('applications')"
@@ -260,7 +256,6 @@
     />
     <app-collection-editor
       collection="bookmarks"
-      sectionNumber="05"
       [items]="draft().bookmarks"
       [fieldErrorIds]="collectionErrorIds('bookmarks')"
       [fieldErrors]="collectionErrors('bookmarks')"
@@ -272,13 +267,12 @@
 
     <app-config-section
       description="Restore a backup, start over, bring in a YAML file, or take a copy of this configuration with you."
-      number="06"
       section="data"
       title="Data"
       narrowDescription
     >
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-3">
-        <div class="flex flex-col gap-3 rounded-[14px] border border-line bg-text/4 p-4">
+      <div class="grid grid-cols-[repeat(auto-fit,minmax(min(280px,100%),1fr))] gap-x-8 gap-y-6">
+        <div class="flex flex-col gap-3">
           <div>
             <p class="text-sm font-semibold text-text">Replace the draft</p>
             <p class="mt-0.5 text-[13px] text-muted">Nothing reaches the server until you save.</p>
@@ -315,7 +309,7 @@
             }
           </div>
         </div>
-        <div class="flex flex-col gap-3 rounded-[14px] border border-line bg-text/4 p-4">
+        <div class="flex flex-col gap-3">
           <div>
             <p class="text-sm font-semibold text-text">Take a copy</p>
             <p class="mt-0.5 text-[13px] text-muted">
@@ -350,7 +344,7 @@
       [changes]="store.unsavedCount()"
       [dirty]="store.isDirty()"
       [justSaved]="store.justSaved()"
-      [makesBackup]="store.canReloadSavedConfig() && draft().settings.backups > 0"
+      [makesBackup]="makesBackup()"
       [restoredFrom]="store.restoredFrom()"
       [saving]="isSavingToServer()"
       [tokenNeeded]="tokenNeeded()"

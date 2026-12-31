@@ -2,7 +2,11 @@ import { signal } from '@angular/core';
 import { render, screen } from '@testing-library/angular';
 import userEvent from '@testing-library/user-event';
 
-import { APP_CATEGORY, type Category } from '../../../core/models/dashboard.models';
+import {
+  APP_CATEGORY,
+  FAVORITES_CATEGORY,
+  type Category,
+} from '../../../core/models/dashboard.models';
 import { AppService } from '../../../core/services/app.service';
 import { CategoryService } from '../../../core/services/category.service';
 import { expectNoAxeViolations } from '../../../../testing/a11y';
@@ -18,17 +22,19 @@ describe('AppRailCategoriesComponent', () => {
 
   const appServiceMock = { setSelectedCategory: vi.fn() };
   const selectedCategory = signal('apps');
+  const categoriesState = signal(categories);
 
   const setup = async ({ selected = 'apps' } = {}) => {
     appServiceMock.setSelectedCategory.mockReset();
     selectedCategory.set(selected);
+    categoriesState.set(categories);
 
     return render(AppRailCategoriesComponent, {
       providers: [
         { provide: AppService, useValue: appServiceMock },
         {
           provide: CategoryService,
-          useValue: { categories: signal(categories), selectedCategory },
+          useValue: { categories: categoriesState, selectedCategory },
         },
       ],
     });
@@ -45,6 +51,18 @@ describe('AppRailCategoriesComponent', () => {
       'Media',
     ]);
     expect(nav()).toHaveTextContent('Categories');
+  });
+
+  it('puts a decorative star on the Favorites category only', async () => {
+    const view = await setup();
+    categoriesState.set([FAVORITES_CATEGORY, APP_CATEGORY]);
+    view.fixture.detectChanges();
+
+    const star = (name: string) =>
+      screen.getByRole('button', { name }).querySelector('ng-icon[aria-hidden="true"]');
+
+    expect(star('Favorites')).toBeInTheDocument();
+    expect(star('Apps')).not.toBeInTheDocument();
   });
 
   it('marks only the selected category as pressed', async () => {

@@ -1,4 +1,5 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { formatDate } from '@angular/common';
+import { computed, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
 
 import {
   Bookmark,
@@ -114,6 +115,7 @@ export class ConfiguratorStore {
   private readonly yamlLoader = inject(YamlLoaderService);
   private readonly yamlCodec = inject(YamlCodecService);
   private readonly notifications = inject(NotificationService);
+  private readonly locale = inject(LOCALE_ID);
   private readonly draftState = signal<ConfiguratorDraft>(createEmptyDraft());
   private readonly dirtyState = signal(false);
   private readonly validationErrorState = signal<readonly ParseError[]>([]);
@@ -202,7 +204,8 @@ export class ConfiguratorStore {
     const { backups } = this.draftState().settings;
     this.replaceDraft({ ...config, settings: { ...config.settings, backups } });
     this.restoredFrom.set(from);
-    this.notifications.success('Restored the backup into the draft. Save to apply it.');
+    const date = formatDate(from.createdAt, 'd MMM y, HH:mm', this.locale);
+    this.notifications.info(`Backup from ${date} loaded into the editor. Save to apply it.`);
   }
 
   private parseYaml(content: string, failure: string): DashboardConfig | undefined {
