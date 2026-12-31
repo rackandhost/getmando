@@ -250,18 +250,20 @@ test.describe('configurator', () => {
   }) => {
     await dashboard.open({ route: '/configure', layout: 'vertical', ...WIDE });
     const page = dashboard.page;
+    // Both sit 20 px above the edge; a fractional page height moves them together by under a pixel.
     const gaps = () =>
-      page.evaluate(() =>
-        ['app-rail aside', 'app-save-bar > div'].map((selector) =>
-          Math.round(
+      page.evaluate(() => {
+        const [rail, bar] = ['app-rail aside', 'app-save-bar > div'].map(
+          (selector) =>
             innerHeight - document.querySelector(selector)!.getBoundingClientRect().bottom,
-          ),
-        ),
-      );
+        );
+        return { aligned: Math.abs(rail - bar) < 1, margin: Math.abs(rail - 20) < 1.5 };
+      });
+    const expected = { aligned: true, margin: true };
 
-    expect(await gaps()).toEqual([20, 20]);
+    expect(await gaps()).toEqual(expected);
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    await expect.poll(gaps).toEqual([20, 20]);
+    await expect.poll(gaps).toEqual(expected);
   });
 
   test('the Default theme control changes the draft, not the page', async ({ dashboard }) => {

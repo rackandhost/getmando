@@ -95,7 +95,10 @@ describe('ConfiguratorPageComponent', () => {
     hasToken: vi.fn(() => false),
     setToken: vi.fn(),
     save: vi.fn(),
-    isWriteEnabled: vi.fn(() => of(true)),
+    getCapabilities: vi.fn(),
+    listBackups: vi.fn(),
+    readBackup: vi.fn(),
+    deleteBackup: vi.fn(),
   };
   const appService = { initializeConfig: vi.fn() };
   const yamlLoader = {
@@ -160,7 +163,9 @@ describe('ConfiguratorPageComponent', () => {
     canReloadSavedConfig.set(false);
     isDirty.set(true);
     configWrite.hasToken.mockReturnValue(false);
-    configWrite.isWriteEnabled.mockReturnValue(of(true));
+    configWrite.getCapabilities.mockReturnValue(
+      of({ reachable: true, write: true, hasBackups: false }),
+    );
     yamlLoader.refreshMountedConfig.mockReturnValue(of({ status: 'unavailable', message: 'n/a' }));
   });
 
@@ -338,7 +343,9 @@ describe('ConfiguratorPageComponent', () => {
   describe('when the server has no write token', () => {
     it('disables Save, says why, and leaves Copy and Download available', async () => {
       const user = userEvent.setup();
-      configWrite.isWriteEnabled.mockReturnValue(of(false));
+      configWrite.getCapabilities.mockReturnValue(
+        of({ reachable: true, write: false, hasBackups: false }),
+      );
       store.toDashboardConfig.mockReturnValue(draft());
       await render(ConfiguratorPageComponent, {
         providers: [...defaultProviders(), ...exportProviders()],
@@ -360,7 +367,7 @@ describe('ConfiguratorPageComponent', () => {
       ['has a write token', of(true)],
       ['has not answered yet', NEVER],
     ])('keeps Save available and says nothing while the server %s', async (_label, capability) => {
-      configWrite.isWriteEnabled.mockReturnValue(capability);
+      configWrite.getCapabilities.mockReturnValue(capability);
       await render(ConfiguratorPageComponent, {
         providers: [...defaultProviders(), ...exportProviders()],
       });
@@ -496,9 +503,45 @@ describe('ConfiguratorPageComponent', () => {
       within(data)
         .getAllByRole('button')
         .map((button) => button.textContent?.trim()),
-    ).toEqual(['Start empty', 'Copy YAML', 'Download YAML']);
+    ).toEqual(['Start empty', 'Copy YAML', 'Download YAML', 'Restore backup']);
     expect(data).not.toContainElement(save);
     expect(data.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('enables Restore after the first save, without a reload', async () => {
+    const user = userEvent.setup();
+    store.toDashboardConfig.mockReturnValue(draft());
+    configWrite.hasToken.mockReturnValue(true);
+    configWrite.save.mockReturnValue(of({ status: 'saved' }));
+    await render(ConfiguratorPageComponent, {
+      providers: [...defaultProviders(), ...exportProviders()],
+    });
+    const restore = screen.getByRole('button', { name: 'Restore backup' });
+    expect(restore).toHaveAccessibleDescription('No backups yet');
+    configWrite.getCapabilities.mockReturnValue(
+      of({ reachable: true, write: true, hasBackups: true }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(restore).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('keeps one token prompt, moving it from the save bar to Restore', async () => {
+    const user = userEvent.setup();
+    store.toDashboardConfig.mockReturnValue(draft());
+    configWrite.getCapabilities.mockReturnValue(
+      of({ reachable: true, write: true, hasBackups: true }),
+    );
+    await render(ConfiguratorPageComponent, {
+      providers: [...defaultProviders(), ...exportProviders()],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Restore backup' }));
+
+    expect(screen.getAllByLabelText('Write token')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Save token & continue' })).toBeInTheDocument();
   });
 
   it('keeps the draft unsaved when it was edited while the save was in flight', async () => {

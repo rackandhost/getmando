@@ -271,7 +271,7 @@
     />
 
     <app-config-section
-      description="Start over, bring in a YAML file, or take a copy of this configuration with you."
+      description="Restore a backup, start over, bring in a YAML file, or take a copy of this configuration with you."
       number="06"
       section="data"
       title="Data"
@@ -312,16 +312,25 @@
           Download YAML
         </button>
       </div>
+      <app-backup-list
+        class="mt-7 border-t border-line pt-6"
+        [capabilities]="capabilities()"
+        [promptOpen]="tokenPrompt() === 'backups'"
+        (restored)="restoreBackup($event)"
+        (deleted)="loadCapabilities()"
+        (promptRequested)="tokenPrompt.set('backups')"
+        (promptClosed)="tokenPrompt.set(null)"
+      />
     </app-config-section>
 
     <app-save-bar
       [dirty]="store.isDirty()"
       [writeEnabled]="writeEnabled()"
       [saving]="isSavingToServer()"
-      [tokenNeeded]="showTokenPrompt()"
+      [tokenNeeded]="tokenPrompt() === 'save'"
       (save)="saveToServer()"
       (confirmToken)="confirmToken($event)"
-      (cancelToken)="showTokenPrompt.set(false)"
+      (cancelToken)="tokenPrompt.set(null)"
     />
   </div>
 </ng-template>

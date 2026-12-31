@@ -6,6 +6,8 @@
 
 - **Dated backups**: every save from the configurator now keeps the previous file as `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` next to `dashboard.yaml`. How many to keep is the new `settings.backups` (default 5, up to 50; `0` makes none), also in the configurator's Settings. The sidecar lists, serves and deletes them under `/api/backups`, with the write token.
 
+- **Restore a backup from the configurator**: `Data` lists the backups with their date; each can be loaded into the editor (applied when you save), downloaded or deleted.
+
 ### Changed
 
 - **Save is always at hand in the configurator**: it moves to a bar at the bottom of the screen that also says whether there are unsaved changes (Save is off when there are none), and asks for the write token there.

@@ -132,6 +132,32 @@ describe('ConfiguratorStore', () => {
     expect(store.draft().settings.darkBackgroundImage).toBe('');
   });
 
+  it('restores a backup as an unsaved draft that keeps the current retention', () => {
+    store.updateSettings({ backups: 5 });
+    codec.parse.mockReturnValue({
+      success: true,
+      config: { ...validConfig, settings: { ...validConfig.settings, backups: 1 } },
+    });
+
+    store.restoreBackup('metadata: {}');
+
+    expect(store.draft().applications.map((app) => app.id)).toEqual(['plex']);
+    expect(store.draft().settings.backups).toBe(5);
+    expect(store.isDirty()).toBe(true);
+  });
+
+  it('leaves the draft as it was when the backup is invalid, and lists the errors', () => {
+    const before = store.draft();
+    const errors = [{ path: [], message: 'Invalid.' }];
+    codec.parse.mockReturnValue({ success: false, errors });
+
+    store.restoreBackup('nope');
+
+    expect(store.draft()).toBe(before);
+    expect(store.validationErrors()).toEqual(errors);
+    expect(store.isDirty()).toBe(false);
+  });
+
   it('does not notify when there is no saved configuration to reload', () => {
     mountedConfigResult.set({ status: 'unavailable', message: 'Unavailable' });
 

@@ -229,6 +229,12 @@ consumes. It changes nothing on its own; the only write path is the explicit Sav
 - **Import YAML** — parses a picked file through `YamlCodecService`; failures populate
   `validationErrors` instead of replacing the draft.
 
+`BackupListComponent`, also in `Data`, lists, restores, downloads and deletes the server's backups
+through `ConfigWriteService`. `ConfiguratorStore.restoreBackup` puts one into the draft, keeping the
+draft's `settings.backups`; an invalid one leaves the draft alone. The page asks
+`GET /api/capabilities` again after a save and after a deletion, and owns the single token prompt
+(save bar or `Data`).
+
 The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
 the unsaved-changes status and the write-token prompt (`TokenPromptComponent`). With nothing to save
 the button is `aria-disabled`, not `disabled`, so it keeps focus after a save. While it is mounted
@@ -261,7 +267,7 @@ Output paths:
   was edited while the request was in flight) and
   `YamlLoaderService.refreshMountedConfig()` re-fetches the YAML and installs it into live
   `AppService` state, so the dashboard reflects the save without a reload. The editor asks
-  `ConfigWriteService.isWriteEnabled()` (`GET /api/capabilities`) and disables Save, with the reason
+  `ConfigWriteService.getCapabilities()` (`GET /api/capabilities`) and disables Save, with the reason
   next to it, only when the sidecar answers `{write: false}`; an unreachable sidecar or an
   unexpected answer leaves Save available, and Save then reports the real error.
 

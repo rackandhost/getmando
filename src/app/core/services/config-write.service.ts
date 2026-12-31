@@ -11,6 +11,27 @@ export type ConfigWriteResult =
   | { readonly status: 'invalid'; readonly errors: readonly ParseError[] }
   | { readonly status: 'unauthorized' | 'error'; readonly message: string };
 
+/** What the sidecar says it can do. Without an answer Save stays available and there is nothing to restore. */
+export interface ServerCapabilities {
+  readonly reachable: boolean;
+  readonly write: boolean;
+  readonly hasBackups: boolean;
+}
+
+export interface BackupInfo {
+  readonly id: string;
+  readonly createdAt: string;
+  readonly size: number;
+}
+
+export interface BackupFailure {
+  readonly status: 'unauthorized' | 'error';
+  readonly message: string;
+}
+
+export type BackupResult<T> = { readonly status: 'ok'; readonly value: T } | BackupFailure;
+
+const BACKUPS_URL = '/api/backups';
 const TOKEN_STORAGE_KEY = 'config-write-token';
 const CONFIG_WRITE_URL = '/api/config';
 const TOKEN_HEADER = 'X-Config-Token';
@@ -34,15 +55,74 @@ export class ConfigWriteService {
   }
 
   /**
-   * Whether the sidecar has a write token configured, so the editor can disable Save up front. Only an
-   * explicit `write: false` says so: an unreachable sidecar, a missing endpoint or an unexpected body
-   * tell nothing about the token, and Save then reports the real error itself.
+   * What the sidecar offers, so the editor can disable Save and Restore up front. Only an explicit
+   * `write: false` disables Save: an unreachable sidecar, a missing endpoint or an unexpected body tell
+   * nothing about the token, and Save then reports the real error itself.
    */
-  isWriteEnabled(): Observable<boolean> {
-    return this.http.get<{ write?: unknown }>(CAPABILITIES_URL).pipe(
-      map((capabilities) => capabilities?.write !== false),
-      catchError(() => of(true)),
+  getCapabilities(): Observable<ServerCapabilities> {
+    return this.http.get<{ write?: unknown; hasBackups?: unknown }>(CAPABILITIES_URL).pipe(
+      map((body) => ({
+        reachable: typeof body?.hasBackups === 'boolean',
+        write: body?.write !== false,
+        hasBackups: body?.hasBackups === true,
+      })),
+      catchError(() => of({ reachable: false, write: true, hasBackups: false })),
     );
+  }
+
+  /** Newest first, as the server orders them. */
+  listBackups(): Observable<BackupResult<readonly BackupInfo[]>> {
+    return this.withToken((headers) =>
+      this.http
+        .get<{ backups?: unknown }>(BACKUPS_URL, { headers })
+        .pipe(
+          map((body): BackupResult<readonly BackupInfo[]> =>
+            Array.isArray(body?.backups)
+              ? { status: 'ok', value: body.backups as BackupInfo[] }
+              : { status: 'error', message: 'Unable to list the backups.' },
+          ),
+        ),
+    );
+  }
+
+  /** The file exactly as it was kept. */
+  readBackup(id: string): Observable<BackupResult<string>> {
+    return this.withToken((headers) =>
+      this.http
+        .get(`${BACKUPS_URL}/${encodeURIComponent(id)}`, { headers, responseType: 'text' })
+        .pipe(map((value): BackupResult<string> => ({ status: 'ok', value }))),
+    );
+  }
+
+  deleteBackup(id: string): Observable<BackupResult<void>> {
+    return this.withToken((headers) =>
+      this.http
+        .delete(`${BACKUPS_URL}/${encodeURIComponent(id)}`, { headers })
+        .pipe(map((): BackupResult<void> => ({ status: 'ok', value: undefined }))),
+    );
+  }
+
+  private withToken<T>(
+    request: (headers: Record<string, string>) => Observable<BackupResult<T>>,
+  ): Observable<BackupResult<T>> {
+    const token = this.readToken();
+    if (!token) return of({ status: 'unauthorized', message: 'No write token is set.' });
+
+    return request({ [TOKEN_HEADER]: token }).pipe(
+      catchError((error: unknown) => of(this.toBackupFailure(error))),
+    );
+  }
+
+  private toBackupFailure(error: unknown): BackupFailure {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    if (status === 401) {
+      this.clearToken();
+      return { status: 'unauthorized', message: 'The write token was rejected.' };
+    }
+    return {
+      status: 'error',
+      message: status === 404 ? 'That backup no longer exists.' : 'Unable to reach the backups.',
+    };
   }
 
   save(config: DashboardConfig): Observable<ConfigWriteResult> {

@@ -9,11 +9,11 @@ import { ConfigWriteService } from './config-write.service';
 
 describe('ConfigWriteService', () => {
   let service: ConfigWriteService;
-  let httpClient: { post: Mock; get: Mock };
+  let httpClient: { post: Mock; get: Mock; delete: Mock };
 
   beforeEach(() => {
     localStorage.clear();
-    httpClient = { post: vi.fn(), get: vi.fn() };
+    httpClient = { post: vi.fn(), get: vi.fn(), delete: vi.fn() };
 
     TestBed.configureTestingModule({
       providers: [ConfigWriteService, { provide: HttpClient, useValue: httpClient }],
@@ -112,18 +112,52 @@ describe('ConfigWriteService', () => {
     });
   });
 
-  describe('isWriteEnabled', () => {
-    it('asks the sidecar and reports a server that has a write token as enabled', async () => {
-      httpClient.get.mockReturnValue(of({ write: true }));
+  describe('backups', () => {
+    it('lists, reads and deletes with the token', async () => {
+      service.setToken('secret');
+      const headers = { 'X-Config-Token': 'secret' };
+      httpClient.get.mockReturnValueOnce(of({ backups: [] })).mockReturnValueOnce(of('a: 1\n'));
+      httpClient.delete.mockReturnValue(of(null));
 
-      await expect(firstValueFrom(service.isWriteEnabled())).resolves.toBe(true);
-      expect(httpClient.get).toHaveBeenCalledWith('/api/capabilities');
+      await expect(firstValueFrom(service.listBackups())).resolves.toEqual({
+        status: 'ok',
+        value: [],
+      });
+      await expect(firstValueFrom(service.readBackup('x.yaml'))).resolves.toEqual({
+        status: 'ok',
+        value: 'a: 1\n',
+      });
+      await firstValueFrom(service.deleteBackup('x.yaml'));
+
+      expect(httpClient.get).toHaveBeenNthCalledWith(1, '/api/backups', { headers });
+      expect(httpClient.get).toHaveBeenNthCalledWith(2, '/api/backups/x.yaml', {
+        headers,
+        responseType: 'text',
+      });
+      expect(httpClient.delete).toHaveBeenCalledWith('/api/backups/x.yaml', { headers });
     });
 
-    it('reports a server without a write token as disabled', async () => {
-      httpClient.get.mockReturnValue(of({ write: false }));
+    it('clears a rejected token', async () => {
+      service.setToken('stale');
+      httpClient.get.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));
 
-      await expect(firstValueFrom(service.isWriteEnabled())).resolves.toBe(false);
+      await expect(firstValueFrom(service.listBackups())).resolves.toMatchObject({
+        status: 'unauthorized',
+      });
+      expect(service.hasToken()).toBe(false);
+    });
+  });
+
+  describe('getCapabilities', () => {
+    it('reports what the sidecar offers', async () => {
+      httpClient.get.mockReturnValue(of({ write: false, hasBackups: true }));
+
+      await expect(firstValueFrom(service.getCapabilities())).resolves.toEqual({
+        reachable: true,
+        write: false,
+        hasBackups: true,
+      });
+      expect(httpClient.get).toHaveBeenCalledWith('/api/capabilities');
     });
 
     it.each([
@@ -131,11 +165,15 @@ describe('ConfigWriteService', () => {
       ['a missing endpoint', throwError(() => new HttpErrorResponse({ status: 404 }))],
       ['an unexpected body', of({ unexpected: true })],
     ])(
-      'assumes writing is possible after %s, so Save can report the real error',
+      'assumes writing is possible and no backups after %s, so Save can report the real error',
       async (_label, response) => {
         httpClient.get.mockReturnValue(response);
 
-        await expect(firstValueFrom(service.isWriteEnabled())).resolves.toBe(true);
+        await expect(firstValueFrom(service.getCapabilities())).resolves.toEqual({
+          reachable: false,
+          write: true,
+          hasBackups: false,
+        });
       },
     );
   });

@@ -148,17 +148,36 @@ export class ConfiguratorStore {
   }
 
   importLocalYaml(content: string): void {
-    const result = this.yamlCodec.parse(content);
-    if (!result.success) {
-      this.validationErrorState.set(result.errors);
-      this.notifications.error('The imported YAML file is invalid. Fix the errors below.');
-      return;
-    }
+    const config = this.parseYaml(
+      content,
+      'The imported YAML file is invalid. Fix the errors below.',
+    );
+    if (!config) return;
 
-    this.draftState.set(cloneConfig(blankDefaultBackgroundImages(result.config)));
-    this.validationErrorState.set([]);
-    this.dirtyState.set(true);
+    this.replaceDraft(config);
     this.notifications.success('Imported the local YAML file into the draft.');
+  }
+
+  /**
+   * Loads a backup into the draft, keeping the draft's retention: an old file saying `backups: 1` must
+   * not delete the other copies on the next save.
+   */
+  restoreBackup(content: string): void {
+    const config = this.parseYaml(content, 'The backup is invalid. The errors are listed below.');
+    if (!config) return;
+
+    const { backups } = this.draftState().settings;
+    this.replaceDraft({ ...config, settings: { ...config.settings, backups } });
+    this.notifications.success('Restored the backup into the draft. Save to apply it.');
+  }
+
+  private parseYaml(content: string, failure: string): DashboardConfig | undefined {
+    const result = this.yamlCodec.parse(content);
+    if (result.success) return blankDefaultBackgroundImages(result.config);
+
+    this.validationErrorState.set(result.errors);
+    this.notifications.error(failure);
+    return undefined;
   }
 
   replaceDraft(draft: ConfiguratorDraft): void {

@@ -3,6 +3,7 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -10,7 +11,6 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   heroArrowDownTray,
@@ -32,7 +32,10 @@ import {
 import { METRICS_SOURCE, type Cancel } from '../../core/scroll/metrics-source';
 import { AppService } from '../../core/services/app.service';
 import { ConfigExportService } from '../../core/services/config-export.service';
-import { ConfigWriteService } from '../../core/services/config-write.service';
+import {
+  ConfigWriteService,
+  type ServerCapabilities,
+} from '../../core/services/config-write.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -55,6 +58,7 @@ import { ConfiguratorStore } from './configurator.store';
 import { LayoutPickerComponent } from './components/layout-picker.component';
 import { DefaultThemePickerComponent } from './components/default-theme-picker.component';
 import { SaveBarComponent } from './components/save-bar.component';
+import { BackupListComponent } from './components/backup-list.component';
 import { ConfiguratorHorizontalChromeComponent } from './chrome/configurator-horizontal-chrome.component';
 import { ConfiguratorVerticalChromeComponent } from './chrome/configurator-vertical-chrome.component';
 import {
@@ -109,6 +113,7 @@ const SECTIONS = [
     AppSwitchComponent,
     ConfigSectionComponent,
     SaveBarComponent,
+    BackupListComponent,
     ConfiguratorHorizontalChromeComponent,
     ConfiguratorVerticalChromeComponent,
   ],
@@ -140,10 +145,10 @@ export class ConfiguratorPageComponent {
   /** The arrangement follows the active configuration; the draft's layout is only data until it is saved. */
   protected readonly layout = this.settingsService.layout;
 
+  /** Asked again after a save and after a deletion; `undefined` until the server answers. */
+  protected readonly capabilities = signal<ServerCapabilities | undefined>(undefined);
   /** `false` only when the server says it has no write token; until it answers (or if it cannot), Save stays available. */
-  protected readonly writeEnabled = toSignal(this.configWrite.isWriteEnabled(), {
-    initialValue: true,
-  });
+  protected readonly writeEnabled = computed(() => this.capabilities()?.write !== false);
 
   /** The sections as the navigation lists them, each with a link that stays on this page. */
   protected readonly sectionLinks: readonly ConfiguratorSection[] = SECTIONS.map((section) => ({
@@ -165,6 +170,7 @@ export class ConfiguratorPageComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
+    void this.loadCapabilities();
 
     afterNextRender(() => {
       const stops = [
@@ -213,7 +219,8 @@ export class ConfiguratorPageComponent {
   protected readonly secondaryActionClass =
     'flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
   protected readonly isSavingToServer = signal(false);
-  protected readonly showTokenPrompt = signal(false);
+  /** Which part of the page is asking for the write token: there is one prompt at most. */
+  protected readonly tokenPrompt = signal<'save' | 'backups' | null>(null);
   protected readonly searchEngineOptions: readonly DashboardSettings['searchEngines'][number][] = [
     'google',
     'duckduckgo',
@@ -457,7 +464,7 @@ export class ConfiguratorPageComponent {
     if (!config) return;
 
     if (!this.configWrite.hasToken()) {
-      this.showTokenPrompt.set(true);
+      this.tokenPrompt.set('save');
       return;
     }
 
@@ -466,7 +473,7 @@ export class ConfiguratorPageComponent {
 
   protected async confirmToken(token: string): Promise<void> {
     this.configWrite.setToken(token);
-    this.showTokenPrompt.set(false);
+    this.tokenPrompt.set(null);
 
     const config = this.exportableConfig();
     if (!config) return;
@@ -489,6 +496,8 @@ export class ConfiguratorPageComponent {
       if (config.settings.theme !== this.settingsService.settings().theme) {
         this.themeService.clearPreference();
       }
+      // Not awaited: the live dashboard must not wait for it.
+      void this.loadCapabilities();
       await this.refreshLiveConfig();
       return;
     }
@@ -501,10 +510,19 @@ export class ConfiguratorPageComponent {
     }
 
     if (result.status === 'unauthorized') {
-      this.showTokenPrompt.set(true);
+      this.tokenPrompt.set('save');
     }
 
     this.notifications.error(result.message);
+  }
+
+  protected restoreBackup(content: string): void {
+    this.store.restoreBackup(content);
+    if (this.validationErrors().length > 0) this.revealErrors();
+  }
+
+  protected async loadCapabilities(): Promise<void> {
+    this.capabilities.set(await firstValueFrom(this.configWrite.getCapabilities()));
   }
 
   /**
