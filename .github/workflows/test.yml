@@ -16,7 +16,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A push that only touches documentation does not run test, docker or browser again: their required
+  # checks count a skipped job as passed. The rules are in scripts/ci-scope.mjs. gitleaks always runs.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      skip: ${{ steps.scope.outputs.skip }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Decide what to run
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: node scripts/ci-scope.mjs
+
+  # `!cancelled()` runs the job when `changes` itself fails: a skipped job would pass untested.
   test:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -145,6 +175,8 @@ jobs:
   # into `server-builder`) would first fail after merging. linux/amd64 only: docker-publish.yml keeps
   # the multi-arch build. Nothing is pushed.
   docker:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -222,6 +254,8 @@ jobs:
   # in it (`npm run test:e2e:update:docker` reads this `image:` line); the tag must equal the
   # installed @playwright/test version, which a unit spec checks.
   browser:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     container:
@@ -317,8 +351,9 @@ jobs:
   # PR_ATTACHMENT_TOKEN, stored as an Actions and as a Dependabot secret. Without it, or if the
   # upload fails, the comment is posted as text with the Actions token.
   report:
-    needs: [test, browser, gitleaks, docker]
-    if: ${{ !cancelled() && github.event.pull_request.head.repo.full_name == github.repository }}
+    needs: [changes, test, browser, gitleaks, docker]
+    # A skipped run keeps the previous comment instead of replacing it with an empty one.
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -577,6 +577,13 @@ mount, and requires `/health` and then `/api/capabilities` through nginx to answ
 `{"write":false,"hasBackups":false}` within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
 `.tmp` files beside a `dashboard.yaml` in the container and requires nginx to serve only the YAML. It
 prints the container logs on failure.
+The `changes` job runs first and `scripts/ci-scope.mjs` decides whether `test`, `docker` and `browser`
+(and `report`) can be skipped; a skipped job satisfies its required check. Documentation is any `*.md`
+except `AGENTS.md`, which a spec measures, and `screenshots/`. They skip when the whole pull request is
+documentation, or when the last push is, the previous head's run of this workflow succeeded, that head
+is still in the branch's history and the target branch had not moved past it. Anything else, or a
+failure of `changes` itself, runs everything. `gitleaks` always runs.
+
 The `browser` job runs in the `mcr.microsoft.com/playwright` image of the installed Playwright version
 (25 minutes): it builds the production application, runs every Playwright test including the six
 `@visual` screenshots, then both Lighthouse configurations, and uploads `playwright-report/` with

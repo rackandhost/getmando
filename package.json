@@ -15,7 +15,7 @@
     "test": "ng test",
     "test:coverage": "ng test --coverage --watch=false",
     "check:focused-tests": "node scripts/check-focused-tests.mjs",
-    "test:focused-tests": "vitest run scripts/check-focused-tests.test.mjs scripts/ci-report.test.mjs",
+    "test:focused-tests": "vitest run scripts/check-focused-tests.test.mjs scripts/ci-report.test.mjs scripts/ci-scope.test.mjs",
     "screenshots": "node scripts/capture-readme-screenshots.mjs",
     "verify:k8s": "node scripts/verify-k8s.mjs",
     "verify:gitleaks": "node scripts/verify-gitleaks.mjs",

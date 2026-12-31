@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### CI & Tooling
+
+- **Documentation pushes no longer rerun the tests**: a pull request, or a push over a commit that already passed, that only changes Markdown (other than `AGENTS.md`) or `screenshots/` skips the test, container and browser jobs. The secret scan still runs.
+
 ### New Features
 
 - **Dated backups**: every save from the configurator now keeps the previous file as `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` next to `dashboard.yaml`. How many to keep is the new `settings.backups` (default 5, up to 50; `0` makes none), also in the configurator's Settings. The sidecar lists, serves and deletes them under `/api/backups`, with the write token.
