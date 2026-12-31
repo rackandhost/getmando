@@ -88,12 +88,13 @@ async function startServer() {
 }
 
 const server = process.env.BASE_URL ? undefined : await startServer();
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME_PATH || undefined,
-  args: ['--no-sandbox'],
-});
+let browser;
 
 try {
+  browser = await chromium.launch({
+    executablePath: process.env.CHROME_PATH || undefined,
+    args: ['--no-sandbox'],
+  });
   await mkdir(OUT, { recursive: true });
   // WebP encoding happens in a page: Chromium is already here and no image library is a dependency.
   const encoder = await browser.newPage();
@@ -170,6 +171,6 @@ try {
     await context.close();
   }
 } finally {
-  await browser.close();
+  await browser?.close();
   server?.kill();
 }
