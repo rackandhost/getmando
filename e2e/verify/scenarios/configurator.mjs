@@ -22,6 +22,7 @@ export default async function ({ page, expect, shot, run }) {
   const token = page.getByRole('textbox', { name: 'Write token' });
   const confirm = page.getByRole('button', { name: 'Save token & save' });
 
+  run.expectConsoleError(/status of 401 .*\/api\/config$/);
   await save.click();
   await token.fill('wrong-token');
   await confirm.click();

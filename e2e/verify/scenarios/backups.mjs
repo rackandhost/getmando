@@ -50,6 +50,7 @@ export default async function ({ page, expect, shot, run }) {
   await expect(status).toContainText('Saved');
 
   // A broken file on disk is when a backup is needed most.
+  run.expectConsoleError(/Failed to load dashboard config: Error: Failed to parse YAML/);
   await writeFile(run.configPath, 'metadata: [');
   await page.reload();
   await expect(rows).toHaveCount(2);

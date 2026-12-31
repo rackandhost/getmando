@@ -1,5 +1,6 @@
 // launch: --no-config
-export default async function ({ page, expect, shot }) {
+export default async function ({ page, expect, shot, run }) {
+  run.expectConsoleError(/status of 404 .*\/config\/dashboard\.yaml$/);
   const answer = page.waitForResponse('**/config/dashboard.yaml');
   await page.goto('/');
   expect((await answer).status(), 'launch with --no-config').toBe(404);
