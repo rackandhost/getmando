@@ -22,7 +22,10 @@ describe('SaveBarComponent', () => {
   it('asks to save when Save is pressed, and not while a save is running', async () => {
     const user = userEvent.setup();
     const save = vi.fn();
-    const view = await render(SaveBarComponent, { inputs, on: { save } });
+    const view = await render(SaveBarComponent, {
+      inputs: { ...inputs, dirty: true },
+      on: { save },
+    });
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     view.fixture.componentRef.setInput('saving', true);
@@ -30,6 +33,19 @@ describe('SaveBarComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('marks Save unavailable with nothing to save, keeping it focusable', async () => {
+    const user = userEvent.setup();
+    const save = vi.fn();
+    await render(SaveBarComponent, { inputs, on: { save } });
+    const button = screen.getByRole('button', { name: 'Save' });
+
+    await user.click(button);
+
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveFocus();
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('disables Save without a write token on the server, and says why', async () => {

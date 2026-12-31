@@ -16,9 +16,10 @@ import { METRICS_SOURCE } from '../../../core/scroll/metrics-source';
 import { TokenPromptComponent } from './token-prompt.component';
 
 /**
- * The configurator's only Save, stuck to the bottom of the viewport. It is the last child of the sections'
- * column, so at the end of the page it sits in flow and needs no reserved space. While mounted, the
- * document's `scroll-padding-bottom` equals its height, so a focused field is scrolled above it.
+ * The configurator's only Save, stuck 20 px above the bottom of the viewport, where the vertical rail ends.
+ * It is the last child of the sections' column, so at the end of the page it sits in flow and needs no
+ * reserved space. While mounted, the document's `scroll-padding-bottom` is the height it covers, so a
+ * focused field is scrolled above it.
  */
 @Component({
   selector: 'app-save-bar',
@@ -50,12 +51,13 @@ import { TokenPromptComponent } from './token-prompt.component';
         </div>
         <button
           #saveButton
-          class="flex h-11 shrink-0 items-center gap-2 rounded-[10px] bg-accent px-5 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+          class="flex h-11 shrink-0 items-center gap-2 rounded-[10px] bg-accent px-5 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:brightness-100"
           id="configurator-save"
           type="button"
           [attr.aria-describedby]="writeEnabled() ? null : 'save-unavailable-help'"
+          [attr.aria-disabled]="dirty() ? null : 'true'"
           [disabled]="saving() || !writeEnabled()"
-          (click)="save.emit()"
+          (click)="dirty() && save.emit()"
         >
           <ng-icon aria-hidden="true" class="text-base" name="heroCheck" />
           Save
@@ -64,7 +66,7 @@ import { TokenPromptComponent } from './token-prompt.component';
     </div>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { class: 'sticky bottom-0 z-30 block pb-2' },
+  host: { class: 'sticky bottom-5 z-30 block' },
 })
 export class SaveBarComponent {
   readonly dirty = input.required<boolean>();
@@ -79,9 +81,11 @@ export class SaveBarComponent {
 
   constructor() {
     const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
-    const root = inject(DOCUMENT).documentElement;
+    const document = inject(DOCUMENT);
+    const root = document.documentElement;
     const stop = inject(METRICS_SOURCE).observeSize(host, () => {
-      root.style.scrollPaddingBottom = `${host.offsetHeight}px`;
+      const gap = parseFloat(document.defaultView?.getComputedStyle(host).bottom ?? '') || 0;
+      root.style.scrollPaddingBottom = `${host.offsetHeight + gap}px`;
     });
 
     inject(DestroyRef).onDestroy(() => {

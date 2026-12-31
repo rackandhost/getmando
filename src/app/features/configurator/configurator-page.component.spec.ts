@@ -158,7 +158,7 @@ describe('ConfiguratorPageComponent', () => {
     store.validate.mockReturnValue(false);
     store.toDashboardConfig.mockReturnValue(undefined);
     canReloadSavedConfig.set(false);
-    isDirty.set(false);
+    isDirty.set(true);
     configWrite.hasToken.mockReturnValue(false);
     configWrite.isWriteEnabled.mockReturnValue(of(true));
     yamlLoader.refreshMountedConfig.mockReturnValue(of({ status: 'unavailable', message: 'n/a' }));

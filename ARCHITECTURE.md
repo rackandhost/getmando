@@ -230,7 +230,8 @@ consumes. It changes nothing on its own; the only write path is the explicit Sav
   `validationErrors` instead of replacing the draft.
 
 The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
-the unsaved-changes status and the write-token prompt (`TokenPromptComponent`). While it is mounted
+the unsaved-changes status and the write-token prompt (`TokenPromptComponent`). With nothing to save
+the button is `aria-disabled`, not `disabled`, so it keeps focus after a save. While it is mounted
 the document's `scroll-padding-bottom` equals its height, so it never covers a focused field.
 
 Edits go through typed store methods (`updateMetadata`, `addCategory`, `updateApplication`,

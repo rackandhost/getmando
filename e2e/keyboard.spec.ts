@@ -213,6 +213,11 @@ test.describe('configurator', () => {
     await expect(page.getByRole('status').filter({ hasText: 'unsaved' })).toHaveText(
       'No unsaved changes',
     );
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    await expect(save).toBeDisabled();
+
+    await page.getByRole('textbox', { name: 'Dashboard title' }).fill('Edited');
+    await expect(save).toBeEnabled();
   });
 
   for (const layout of ['horizontal', 'vertical'] as const) {
@@ -239,6 +244,25 @@ test.describe('configurator', () => {
       }
     });
   }
+
+  test('the save bar ends where the sidebar does, stuck and at the end of the page', async ({
+    dashboard,
+  }) => {
+    await dashboard.open({ route: '/configure', layout: 'vertical', ...WIDE });
+    const page = dashboard.page;
+    const gaps = () =>
+      page.evaluate(() =>
+        ['app-rail aside', 'app-save-bar > div'].map((selector) =>
+          Math.round(
+            innerHeight - document.querySelector(selector)!.getBoundingClientRect().bottom,
+          ),
+        ),
+      );
+
+    expect(await gaps()).toEqual([20, 20]);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect.poll(gaps).toEqual([20, 20]);
+  });
 
   test('the Default theme control changes the draft, not the page', async ({ dashboard }) => {
     await dashboard.open({ route: '/configure', layout: 'horizontal', ...WIDE });
