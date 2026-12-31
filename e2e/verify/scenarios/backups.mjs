@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 
 export default async function ({ page, expect, shot, run }) {
   await page.goto('/configure');
@@ -37,6 +37,15 @@ export default async function ({ page, expect, shot, run }) {
   await expect(notifications).toContainText('Configuration saved to the server.');
   await expect(list.getByRole('listitem'), 'the open list follows the save').toHaveCount(2);
   expect((await run.readConfig()).metadata.title).toBe('Mando Verify');
+  await expect(page.getByRole('status').filter({ hasText: 'unsaved' })).toHaveText(
+    'No unsaved changes',
+  );
+
+  // A broken file on disk is when a backup is needed most.
+  await writeFile(run.configPath, 'metadata: [');
+  await page.reload();
+  await restore.click();
+  await expect(list.getByRole('listitem')).toHaveCount(2);
 
   for (const left of [1, 0]) {
     await list

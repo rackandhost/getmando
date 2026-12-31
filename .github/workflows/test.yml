@@ -197,9 +197,11 @@ jobs:
         run: |
           docker exec getmando-smoke sh -c 'echo served-config > /app/config/dashboard.yaml &&
             echo private-leftover > /app/config/dashboard.yaml.bak &&
-            echo private-leftover > /app/config/dashboard.yaml.tmp'
+            echo private-leftover > /app/config/dashboard.yaml.tmp &&
+            mkdir -p /app/config/backups &&
+            echo private-leftover > /app/config/backups/dashboard-20261230-101500-a1b2c3.yaml'
           [ "$(curl -fsS http://localhost:8080/config/dashboard.yaml)" = served-config ]
-          for file in dashboard.yaml.bak dashboard.yaml.tmp; do
+          for file in dashboard.yaml.bak dashboard.yaml.tmp backups/dashboard-20261230-101500-a1b2c3.yaml; do
             if curl -sS "http://localhost:8080/config/${file}" | grep -q private-leftover; then
               echo "/config/${file} is publicly served" >&2
               exit 1

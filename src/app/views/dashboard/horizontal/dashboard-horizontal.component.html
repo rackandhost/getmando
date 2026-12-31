@@ -40,20 +40,7 @@
           }
         </ul>
       } @else {
-        <!-- Empty state -->
-        <section
-          class="flex flex-col items-start gap-2.5 rounded-[14px] border border-dashed border-line-strong bg-surface px-8 py-12"
-        >
-          <ng-icon
-            aria-hidden="true"
-            class="text-[28px] [--ng-icon__color:var(--muted)]"
-            name="heroMagnifyingGlassMinus"
-          />
-          <h2 class="text-lg font-semibold text-text">No applications found</h2>
-          <p class="text-sm text-muted">
-            Add some applications to your dashboard.yaml configuration.
-          </p>
-        </section>
+        <app-empty-state />
       }
     } @else {
       <app-loading />

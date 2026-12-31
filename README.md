@@ -122,7 +122,7 @@ volumes:
 
 2. **Start it:** `docker compose up -d`
 
-3. **Open** `http://localhost:8080` — the dashboard loads with default settings.
+3. **Open** `http://localhost:8080` — the dashboard is empty and links to the configurator.
 
 4. **Build your dashboard.** Go to `http://localhost:8080/configure`, add your
    categories, applications, and bookmarks through the forms, then click **Save**.
@@ -341,6 +341,11 @@ If you'd rather manage the configuration as a file — GitOps, bulk edits, or mi
 existing dashboard — author `dashboard.yaml` yourself and mount it into the config
 directory. The `/configure` editor's copy and download actions produce a file in exactly
 this format, so you can start visually and take over the file later.
+
+**Backups** live in `backups/` next to `dashboard.yaml`, one
+`dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` (UTC) per save from the editor that changed the file, up to
+`settings.backups`. They are exact copies, comments included, and are never served to the public: to
+restore one by hand, copy it over `dashboard.yaml`. Editing the file by hand makes no backup.
 
 **Top-level structure:**
 
