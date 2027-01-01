@@ -310,6 +310,9 @@ starts the sidecar in the background then execs nginx, with `tini` as PID 1. Loc
 ([scripts/dev.sh](scripts/dev.sh)) runs both processes and [proxy.conf.json](proxy.conf.json)
 forwards `/api` from the dev server to the sidecar.
 
+A `500` from any route carries a fixed message, because the error can name server paths; the cause goes
+to the sidecar's log.
+
 Without `CONFIG_WRITE_TOKEN` the editor disables Save (the sidecar's `GET /api/capabilities` reports
 `{write: false}`, a boolean that never carries the token) while the dashboard still serves normally,
 Copy/Download remain available, and status checks keep working. With the config mounted read-only

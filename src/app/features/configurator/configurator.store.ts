@@ -140,6 +140,15 @@ export class ConfiguratorStore {
   readonly restoredFrom = signal<RestoredBackup | null>(null);
   /** The draft was just saved and nothing has touched it since. */
   readonly justSaved = signal(false);
+  /**
+   * The applications of the category being renamed. While its name is typed the ID passes through
+   * empty and other categories' IDs, so it cannot find them again. Valid until another edit.
+   */
+  private categoryRename?: {
+    readonly draft: ConfiguratorDraft;
+    readonly index: number;
+    readonly members: ReadonlySet<number>;
+  };
 
   constructor() {
     // The draft starts from the saved configuration when there is a valid one, and empty otherwise.
@@ -305,7 +314,38 @@ export class ConfiguratorStore {
   }
 
   updateCategory(index: number, changes: Partial<Category>): void {
+    const before = this.draftState();
+    const rename = this.categoryRename;
+    const members =
+      rename?.draft === before && rename.index === index
+        ? rename.members
+        : this.findMembers(before, index);
+
     this.updateCollection('categories', index, changes);
+    this.draftState.update((draft) => ({
+      ...draft,
+      applications: draft.applications.map((application, applicationIndex) =>
+        members.has(applicationIndex)
+          ? { ...application, category: draft.categories[index].id }
+          : application,
+      ),
+    }));
+    this.categoryRename = { draft: this.draftState(), index, members };
+  }
+
+  /** None when another category has the same ID: its applications cannot be told apart. */
+  private findMembers(draft: ConfiguratorDraft, index: number): ReadonlySet<number> {
+    const id = draft.categories[index]?.id;
+    const shared = draft.categories.some(
+      (category, other) => other !== index && category.id === id,
+    );
+    if (id === undefined || shared) return new Set();
+
+    return new Set(
+      draft.applications.flatMap((application, applicationIndex) =>
+        application.category === id ? [applicationIndex] : [],
+      ),
+    );
   }
 
   updateApplication(index: number, changes: Partial<SelfhostedApp>): void {

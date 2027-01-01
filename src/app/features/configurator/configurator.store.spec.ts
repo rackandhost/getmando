@@ -375,6 +375,48 @@ describe('ConfiguratorStore', () => {
     );
   });
 
+  describe('renaming a category', () => {
+    const twoCategories: DashboardConfig = {
+      ...validConfig,
+      categories: [
+        { id: 'media', name: 'Media' },
+        { id: 'music', name: 'Music' },
+      ],
+      applications: [
+        validConfig.applications[0],
+        { ...validConfig.applications[0], id: 'navidrome', name: 'Navidrome', category: 'music' },
+      ],
+    };
+    const categoriesOfApps = () => store.draft().applications.map((app) => app.category);
+
+    beforeEach(() => store.replaceDraft(twoCategories));
+
+    it('keeps its applications while the new name is typed, even through an empty or taken ID', () => {
+      for (const name of ['', 'M', 'Media', 'Media ', 'Media Server']) {
+        store.updateCategory(1, { name });
+      }
+
+      expect(categoriesOfApps()).toEqual(['media', 'media-server']);
+      expect(store.toDashboardConfig()).toBeDefined();
+    });
+
+    it('does not take the applications of a category that shares its ID', () => {
+      store.updateCategory(1, { name: 'Media' });
+      store.updateMetadata({ title: 'Edited' });
+      store.updateCategory(1, { name: 'Audio' });
+
+      expect(categoriesOfApps()[0]).toBe('media');
+    });
+
+    it('finds the applications again after another edit moved them', () => {
+      store.updateCategory(1, { name: 'Tunes' });
+      store.removeApplication(0);
+      store.updateCategory(1, { name: 'Radio' });
+
+      expect(categoriesOfApps()).toEqual(['radio']);
+    });
+  });
+
   it('counts the differences with the saved configuration, and discards them', () => {
     mountedConfigResult.set({ status: 'valid', config: validConfig });
     store.discard();
