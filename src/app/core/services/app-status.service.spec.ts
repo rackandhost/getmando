@@ -56,6 +56,7 @@ describe('AppStatusService', () => {
     httpMock.verify();
     TestBed.resetTestingModule();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   function createService(): void {
@@ -236,41 +237,99 @@ describe('AppStatusService', () => {
     expectStatusRequest();
   });
 
-  it('stops polling for the rest of the page load after MAX_RETRIES consecutive failures', async () => {
+  const failRequest = () =>
+    httpMock.expectOne(STATUS_URL).error(new ProgressEvent('network error'));
+
+  /** One good answer, then the failed poll and the MAX_RETRIES (4) fast retries after it. */
+  async function loseTheServer(): Promise<void> {
+    httpMock.expectOne(STATUS_URL).flush(upResponse);
+    await vi.advanceTimersByTimeAsync(30_000);
+    failRequest();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      expect(statuses()).toEqual(upResponse.apps);
+      await vi.advanceTimersByTimeAsync(15_000);
+      failRequest();
+    }
+  }
+
+  function showTab(state: DocumentVisibilityState): void {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  it('hides the statuses once the fast retries are spent, and asks again every 5 minutes', async () => {
     createService();
 
-    // The bootstrap request plus MAX_RETRIES (4) retries all fail.
-    httpMock.expectOne(STATUS_URL).error(new ProgressEvent('network error'));
-    for (let attempt = 0; attempt < 4; attempt++) {
-      await vi.advanceTimersByTimeAsync(15_000);
-      httpMock.expectOne(STATUS_URL).error(new ProgressEvent('network error'));
-    }
+    await loseTheServer();
 
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
-    httpMock.verify();
     expect(statuses()).toEqual({});
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await vi.advanceTimersByTimeAsync(299_999);
+      httpMock.verify();
+      await vi.advanceTimersByTimeAsync(1);
+      failRequest();
+    }
+  });
+
+  it('shows the statuses again with the first answer, back at the server interval', async () => {
+    createService();
+    await loseTheServer();
+
+    await vi.advanceTimersByTimeAsync(300_000);
+    httpMock.expectOne(STATUS_URL).flush(upResponse);
+
+    expect(statuses()).toEqual(upResponse.apps);
+    await vi.advanceTimersByTimeAsync(30_000);
+    failRequest();
+    // A new failure gets the fast retries again, and the statuses stay while they last.
+    expect(statuses()).toEqual(upResponse.apps);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expectStatusRequest();
+  });
+
+  it('asks at once when the tab is shown again, without a second loop', async () => {
+    createService();
+    await loseTheServer();
+
+    showTab('hidden');
+    httpMock.verify();
+
+    showTab('visible');
+    const request = httpMock.expectOne(STATUS_URL);
+    showTab('visible');
+    httpMock.verify();
+    request.flush(upResponse);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expectStatusRequest();
+    await vi.advanceTimersByTimeAsync(300_000);
+    httpMock.verify();
+  });
+
+  it('leaves the cadence alone when the tab is shown while the server answers', () => {
+    createService();
+    httpMock.expectOne(STATUS_URL).flush(upResponse);
+
+    showTab('visible');
+
+    httpMock.verify();
   });
 
   it('restores the full retry budget when monitoring stops and later restarts', async () => {
     createService();
-
-    // Exhaust every retry: the bootstrap request plus MAX_RETRIES (4) all fail, so polling stops.
-    httpMock.expectOne(STATUS_URL).error(new ProgressEvent('network error'));
-    for (let attempt = 0; attempt < 4; attempt++) {
-      await vi.advanceTimersByTimeAsync(15_000);
-      httpMock.expectOne(STATUS_URL).error(new ProgressEvent('network error'));
-    }
-    await vi.advanceTimersByTimeAsync(10 * 60_000);
-    httpMock.verify();
+    await loseTheServer();
 
     // Monitoring drops and then comes back — a fresh polling session.
     configState.set(configWith(false));
     TestBed.flushEffects();
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    showTab('visible');
+    httpMock.verify();
     configState.set(configWith(true));
     TestBed.flushEffects();
 
     // Its first poll fails but must still be retried (budget reset, not inherited as exhausted).
-    httpMock.expectOne(STATUS_URL).error(new ProgressEvent('network error'));
+    failRequest();
     await vi.advanceTimersByTimeAsync(15_000);
     httpMock.expectOne(STATUS_URL).flush(upResponse);
     expect(statuses()).toEqual(upResponse.apps);

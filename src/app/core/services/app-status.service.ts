@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { DestroyRef, effect, inject, Injectable, signal, Signal } from '@angular/core';
 import { Subscription } from 'rxjs';
@@ -21,8 +22,10 @@ const STATUS_URL = '/api/status';
 const MIN_POLL_MS = 5_000;
 /** Flat delay between retries after a failed poll. */
 const RETRY_INTERVAL_MS = 15_000;
-/** After this many consecutive failed retries, polling stops for the rest of the page load. */
+/** After this many consecutive failed retries, the server is taken to be gone for a while. */
 const MAX_RETRIES = 4;
+/** Delay between requests while it is. */
+const SLOW_RETRY_INTERVAL_MS = 300_000;
 
 /**
  * Polls the sidecar's `GET /api/status` and exposes the cached results as a signal keyed by app
@@ -33,8 +36,9 @@ const MAX_RETRIES = 4;
  * There is no hardcoded poll interval: a bootstrap request learns the sidecar's `intervalMs`
  * before anything recurring is scheduled, and every successful poll reschedules at that cadence.
  * A failed poll retries at a flat `RETRY_INTERVAL_MS` for up to `MAX_RETRIES` attempts — statuses
- * keep their last known values throughout — and once all retries fail, polling stops entirely
- * until the page is reloaded.
+ * keep their last known values throughout. Once all retries fail the statuses are cleared, so no
+ * badge passes for a current one, and it asks every `SLOW_RETRY_INTERVAL_MS`, and also when the tab
+ * is shown again, until the server answers.
  */
 @Injectable({ providedIn: 'root' })
 export class AppStatusService {
@@ -56,9 +60,25 @@ export class AppStatusService {
         this.stop();
       }
     });
+    const document = inject(DOCUMENT);
+    const resume = () => {
+      if (document.visibilityState === 'visible') this.retryNow();
+    };
+    document.addEventListener('visibilitychange', resume);
     // Root-scoped, so this normally lives for the whole page — but clean up the timer and any
     // in-flight request if the injector is torn down (SSR, tests).
-    inject(DestroyRef).onDestroy(() => this.stop());
+    inject(DestroyRef).onDestroy(() => {
+      document.removeEventListener('visibilitychange', resume);
+      this.stop();
+    });
+  }
+
+  /** Cuts a slow retry short. No timer means a request is already in flight, or polling is off. */
+  private retryNow(): void {
+    if (this.retries <= MAX_RETRIES || this.timer === null) return;
+
+    clearTimeout(this.timer);
+    this.poll();
   }
 
   private hasMonitoredApplications(): boolean {
@@ -89,6 +109,7 @@ export class AppStatusService {
   }
 
   private poll(): void {
+    this.timer = null;
     this.pollSubscription = this.http.get<StatusResponse>(STATUS_URL).subscribe({
       next: (response) => {
         this.statusesSignal.set(response.apps);
@@ -102,8 +123,10 @@ export class AppStatusService {
         this.retries += 1;
         if (this.retries <= MAX_RETRIES) {
           this.scheduleNext(RETRY_INTERVAL_MS);
+          return;
         }
-        // Retries exhausted: stop polling for this page load; badges keep their last known value.
+        this.statusesSignal.set({});
+        this.scheduleNext(SLOW_RETRY_INTERVAL_MS);
       },
     });
   }

@@ -31,6 +31,7 @@
 - **Applications with automatic initials each get their own icon**: they all showed the first one's. Names or initials with `&` or `<` no longer give a broken image.
 - **Background images with spaces or parentheses in their name are shown**.
 - **The configurator's dropdowns behave**: choosing with the mouse no longer reopens the list, and `Escape` closes only the list, not the row being edited.
+- **Status badges recover on their own**: after about a minute without an answer the dashboard gave up until reloaded and kept showing the last `UP` / `DOWN` as if current. Now the badges are hidden while there is no answer, and it asks again every 5 minutes and when you return to the tab.
 - **Renaming a category in the configurator keeps its applications**: they followed the old ID, so the draft stopped being valid until each one was reassigned.
 - **Saving no longer sorts your categories**: showing the dashboard reordered the loaded configuration, and a later save wrote the categories in A–Z order.
 - **Local image builds no longer include your configuration**: `docker build` from a working copy put `public/config/`, with `dashboard.yaml` and `backups/`, in the web root. If you published such an image, treat what was in that folder as seen.
