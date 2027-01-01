@@ -44,6 +44,19 @@ describe('CategoryService', () => {
       expect(service.categories()).toEqual([APP_CATEGORY]);
     });
 
+    it('lists the categories by name without reordering the configuration', () => {
+      const config = createConfig({
+        categories: [
+          { id: 'tools', name: 'Tools' },
+          { id: 'media', name: 'Media' },
+        ],
+      });
+      configSubject.set(config);
+
+      expect(service.categories().map(({ id }) => id)).toEqual(['apps', 'media', 'tools']);
+      expect(config.categories.map(({ id }) => id)).toEqual(['tools', 'media']);
+    });
+
     it('publishes no categories before config is available', () => {
       configSubject.set(undefined);
 

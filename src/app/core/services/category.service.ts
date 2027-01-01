@@ -32,7 +32,7 @@ export class CategoryService {
       categories.push(BOOKMARKS_CATEGORY);
     }
 
-    return [...categories, ...config.categories.sort((a, b) => a.name.localeCompare(b.name))];
+    return [...categories, ...[...config.categories].sort((a, b) => a.name.localeCompare(b.name))];
   });
 
   constructor() {
