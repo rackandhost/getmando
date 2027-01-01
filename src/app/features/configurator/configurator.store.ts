@@ -1,5 +1,5 @@
-import { formatDate } from '@angular/common';
-import { computed, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
+import { DOCUMENT, formatDate } from '@angular/common';
+import { computed, DestroyRef, inject, Injectable, LOCALE_ID, signal } from '@angular/core';
 
 import {
   Bookmark,
@@ -164,6 +164,14 @@ export class ConfiguratorStore {
   constructor() {
     // The draft starts from the saved configuration when there is a valid one, and empty otherwise.
     this.applySavedConfig();
+
+    // Here and not in the page: the draft outlives it, so a reload from the dashboard loses it too.
+    const view = inject(DOCUMENT).defaultView;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (this.isDirty()) event.preventDefault();
+    };
+    view?.addEventListener('beforeunload', warn);
+    inject(DestroyRef).onDestroy(() => view?.removeEventListener('beforeunload', warn));
   }
 
   startEmpty(): void {

@@ -117,7 +117,9 @@ through the `getmando.code-workspace` multi-root workspace.
   effects, such as selecting the configured background for the resolved theme, stay at this
   boundary. Nothing depends back into a view or a feature.
 - Feature-scoped services are provided at the route, not at root. `ConfiguratorStore` is registered
-  in `CONFIGURATOR_ROUTES` and lives only while the `configure` route is active.
+  in `CONFIGURATOR_ROUTES`. The route keeps its injector, so the store and its draft survive leaving
+  `configure` and coming back; while the draft has unsaved changes it asks the browser to confirm
+  before the page unloads.
 - `server/` is a separate npm package. It imports exactly one file from the app,
   [dashboard.models.ts](src/app/core/models/dashboard.models.ts), to share the Zod schema, and
   nothing else. Keep that file free of Angular and browser-only imports. `eslint.config.js` enforces

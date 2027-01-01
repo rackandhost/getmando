@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { computed, signal, type WritableSignal } from '@angular/core';
+import { computed, type Provider, signal, type WritableSignal } from '@angular/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { NEVER, Observable, of, Subject } from 'rxjs';
@@ -2156,7 +2156,7 @@ describe('ConfiguratorPageComponent', () => {
         return of(result);
       });
 
-    const setup = async () => {
+    const setup = async (storeProvider: Provider = ConfiguratorStore) => {
       configWrite.hasToken.mockReturnValue(true);
       const view = await render(ConfiguratorPageComponent, {
         providers: [
@@ -2173,7 +2173,7 @@ describe('ConfiguratorPageComponent', () => {
             },
           },
           ...exportProviders(),
-          ConfiguratorStore,
+          storeProvider,
         ],
       });
       return { view, user: userEvent.setup() };
@@ -2196,6 +2196,19 @@ describe('ConfiguratorPageComponent', () => {
       await setup();
 
       await waitFor(() => expect(title()).toHaveValue('Newer'));
+    });
+
+    it('keeps a draft with unsaved changes when the page is entered again', async () => {
+      serverNowHas(titled('Newer', 'v2'));
+      const dirtyStore = () => {
+        const store = new ConfiguratorStore();
+        store.updateMetadata({ title: 'Mine' });
+        return store;
+      };
+      // The route keeps its store while the user is on the dashboard: entering again finds it edited.
+      await setup({ provide: ConfiguratorStore, useFactory: dirtyStore });
+
+      expect(title()).toHaveValue('Mine');
     });
 
     it('keeps edits made before the file was read again', async () => {

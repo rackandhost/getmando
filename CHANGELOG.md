@@ -27,6 +27,7 @@
 ### Bug Fixes
 
 - **Saving no longer overwrites newer changes**: if `dashboard.yaml` changed since the configurator loaded it, Save writes nothing and asks whether to load the server's version or overwrite it. Scripts that post to `/api/config` work as before; they can send `If-Match` to get the same protection.
+- **Unsaved changes in the configurator are no longer lost without a warning**: reloading or closing the page now asks first, and going to the dashboard and back keeps your draft.
 - **Renaming a category in the configurator keeps its applications**: they followed the old ID, so the draft stopped being valid until each one was reassigned.
 - **Saving no longer sorts your categories**: showing the dashboard reordered the loaded configuration, and a later save wrote the categories in A–Z order.
 - **Local image builds no longer include your configuration**: `docker build` from a working copy put `public/config/`, with `dashboard.yaml` and `backups/`, in the web root. If you published such an image, treat what was in that folder as seen.
