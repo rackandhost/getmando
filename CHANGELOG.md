@@ -8,6 +8,8 @@
 
 ### New Features
 
+- **Install Mando as an app**: over HTTPS (or on `localhost`), your browser can install the dashboard on a phone or desktop, where it opens in its own window. The browser's bar takes the colour of the theme. No offline mode. See [Install as an app](README.md#-install-as-an-app).
+
 - **Dated backups**: every save from the configurator now keeps the previous file as `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` next to `dashboard.yaml`. How many to keep is the new `settings.backups` (default 5, up to 50; `0` makes none), also in the configurator's Settings. The sidecar lists, serves and deletes them under `/api/backups`, with the write token.
 
 - **An empty dashboard shows the way**: with no applications or bookmarks it welcomes you with links to the configurator, to import a YAML file and to restore a backup; an empty category says which one it is.

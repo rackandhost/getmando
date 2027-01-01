@@ -37,6 +37,16 @@ beforeAll(async () => {
 const tokensOf = (id: ThemeId) =>
   parseThemeTokens((themes.find((theme) => theme.id === id) as ThemeStylesheet).css, id);
 
+describe('theme swatches', () => {
+  // `swatch.bg` is also the browser's `theme-color`, so it must be the page background.
+  it.each(THEMES.map((theme) => [theme.id, theme.swatch.bg] as const))(
+    'declares the --bg of %s as its swatch background',
+    (id, bg) => {
+      expect(tokensOf(id)['--bg']?.toLowerCase()).toBe(bg.toLowerCase());
+    },
+  );
+});
+
 /** Appends later declarations, which win the cascade, to the named themes to simulate a changed token. */
 function withOverrides(overrides: Partial<Record<ThemeId, string>>): ThemeStylesheet[] {
   return themes.map(({ id, css }) => ({
