@@ -69,6 +69,12 @@ export class AppSelectComponent {
     }
   }
 
+  protected onOptionClick(event: Event, option: SelectOption): void {
+    // Inside a <label>, the click would go on to press the button and open the list again.
+    event.preventDefault();
+    this.select(option);
+  }
+
   protected select(option: SelectOption): void {
     if (option.value !== this.value()) this.valueChange.emit(option.value);
     this.isOpen.set(false);
@@ -85,6 +91,8 @@ export class AppSelectComponent {
   protected onTriggerKeydown(event: KeyboardEvent): void {
     if (event.key === 'Escape' && this.isOpen()) {
       event.preventDefault();
+      // It closed the list: whatever holds the control must not close too.
+      event.stopPropagation();
       this.isOpen.set(false);
       return;
     }
@@ -112,6 +120,7 @@ export class AppSelectComponent {
       this.focusOption(next);
     } else if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       this.isOpen.set(false);
       this.trigger().nativeElement.focus();
     }

@@ -169,6 +169,20 @@ describe('App', () => {
     );
   });
 
+  it('applies an image whose name has spaces and parentheses', async () => {
+    settingsState.set({
+      ...DEFAULT_DASHBOARD_CONFIG.settings,
+      theme: 'dark',
+      darkBackgroundImage: 'my wallpaper (1).jpg',
+    });
+
+    await render(App, { providers: shellProviders });
+
+    expect(document.getElementById('app-background')!.style.backgroundImage).toBe(
+      'url("/img/my wallpaper (1).jpg")',
+    );
+  });
+
   it('updates the background image when the theme is selected after render', async () => {
     settingsState.set({
       ...DEFAULT_DASHBOARD_CONFIG.settings,

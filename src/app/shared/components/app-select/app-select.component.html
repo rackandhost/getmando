@@ -39,7 +39,7 @@
         role="option"
         [attr.aria-selected]="option.value === value()"
         [tabindex]="activeIndex() === index ? 0 : -1"
-        (click)="select(option)"
+        (click)="onOptionClick($event, option)"
         (keydown)="onOptionKeydown($event, option)"
       >
         <span class="min-w-0 truncate">{{ option.label }}</span>

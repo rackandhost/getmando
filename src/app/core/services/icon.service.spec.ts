@@ -79,23 +79,31 @@ describe('IconService', () => {
       const url = service.getIconUrlFromConfig({ type: 'initials', value: 'A&B' }, 'Automation');
 
       expect(url).not.toContain('A&B');
-      expect(url).toContain('A%26B');
-      expect(decodeSvg(url)).toContain('A&B');
+      expect(url).toContain('A%26amp%3BB');
+    });
+
+    it.each([
+      ['A&B', 'Automation', 'A&B'],
+      ['', 'R&D', 'R&'],
+      ['<>', 'Automation', '<>'],
+    ])('keeps the SVG well formed for initials %j of %s', (value, name, shown) => {
+      const svg = decodeSvg(service.getIconUrlFromConfig({ type: 'initials', value }, name));
+      const parsed = new DOMParser().parseFromString(svg, 'image/svg+xml');
+
+      expect(parsed.querySelector('parsererror')).toBeNull();
+      expect(parsed.querySelector('text')?.textContent?.trim()).toBe(shown);
     });
   });
 
   describe('caching', () => {
-    it('reuses a resolved icon until the cache is cleared', () => {
+    it('gives applications that share an initials setting their own icon', () => {
       const config = { type: 'initials', value: '' } as const;
-      const firstUrl = service.getIconUrlFromConfig(config, 'Alpha');
 
-      expect(service.getIconUrlFromConfig(config, 'Beta')).toBe(firstUrl);
+      service.getIconUrlFromConfig(config, 'Alpha');
 
-      service.clearCache();
-
-      const refreshedUrl = service.getIconUrlFromConfig(config, 'Beta');
-      expect(refreshedUrl).not.toBe(firstUrl);
-      expect(decodeSvg(refreshedUrl)).toContain('>\n          BE\n        </text>');
+      expect(decodeSvg(service.getIconUrlFromConfig(config, 'Beta'))).toContain(
+        '>\n          BE\n        </text>',
+      );
     });
   });
 

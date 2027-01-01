@@ -171,6 +171,44 @@ describe('AppSelectComponent', () => {
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 
+  it('stays closed after a mouse choice inside a <label>', async () => {
+    const user = userEvent.setup();
+    await render(
+      `<label>Category
+        <app-select label="Category for Plex" value="tools" [options]="options" />
+      </label>`,
+      { imports: [AppSelectComponent], componentProperties: { options: CATEGORIES } },
+    );
+    await user.click(screen.getByRole('button', { name: 'Category for Plex' }));
+
+    await user.click(option('Media'));
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  });
+
+  it.each(['option', 'button'])(
+    'keeps the Escape that closes the list from the %s, and passes on the next one',
+    async (from) => {
+      const user = userEvent.setup();
+      const { trigger, container } = await setup();
+      const escaped = vi.fn();
+      container.addEventListener('keydown', (event) => {
+        if ((event as KeyboardEvent).key === 'Escape') escaped();
+      });
+      await user.click(trigger);
+      if (from === 'button') trigger.focus();
+
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+      expect(escaped).not.toHaveBeenCalled();
+
+      await user.keyboard('{Escape}');
+
+      expect(escaped).toHaveBeenCalledOnce();
+    },
+  );
+
   it('passes the invalid state and the description through to the button', async () => {
     const { trigger } = await setup({ invalid: true, describedBy: 'error-1' });
 
