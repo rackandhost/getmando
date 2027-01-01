@@ -70,7 +70,13 @@ export function buildApp({
         .code(400)
         .send({ status: 'invalid', errors: [{ path: [], message: error.message }] });
     }
-    return reply.code(error.statusCode ?? 500).send({ status: 'error', message: error.message });
+    const statusCode = error.statusCode ?? 500;
+    if (statusCode < 500) {
+      return reply.code(statusCode).send({ status: 'error', message: error.message });
+    }
+    // The message can carry server paths: it goes to the log only.
+    console.error('Request failed:', error);
+    return reply.code(statusCode).send({ status: 'error', message: 'Internal server error.' });
   });
 
   // Unauthenticated and read-only: exposes only { status, checkedAt } per app id — no URLs or
@@ -156,9 +162,10 @@ export function buildApp({
       const keep = result.data.settings.backups;
       await enqueue(() => writeConfigAtomically(targetPath, yamlContent, { keep }));
     } catch (error) {
+      console.error('Failed to save the configuration:', error);
       return reply.code(500).send({
         status: 'error',
-        message: error instanceof Error ? error.message : 'Unknown error',
+        message: 'The configuration could not be saved. Check the server log.',
       });
     }
 

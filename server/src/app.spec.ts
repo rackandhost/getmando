@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { load } from 'js-yaml';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 import { buildApp } from './app';
 import { CachedAppStatus, StatusPoller } from './status-poller';
@@ -502,6 +502,65 @@ describe('POST /api/config — body size limit and malformed JSON', () => {
     expect(body.status).toBe('invalid');
     expect(body.errors).toEqual([expect.objectContaining({ path: [] })]);
     await expect(readFile(targetPath, 'utf8')).rejects.toThrow(/ENOENT/);
+  });
+});
+
+describe('internal failures', () => {
+  let dir: string;
+  let logged: MockInstance<typeof console.error>;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'config-write-api-'));
+    logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  });
+
+  afterEach(async () => {
+    logged.mockRestore();
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('answers a failed save without server paths, and logs the cause', async () => {
+    const targetPath = join(dir, 'missing', 'dashboard.yaml');
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token },
+      payload: validConfig,
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({
+      status: 'error',
+      message: 'The configuration could not be saved. Check the server log.',
+    });
+    expect(logged).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: 'ENOENT' }),
+    );
+  });
+
+  it('answers an unexpected error of any route without its message', async () => {
+    const failure = new Error("ENOENT: open '/app/config/dashboard.yaml'");
+    const app = buildApp({
+      configWriteToken: token,
+      targetPath: join(dir, 'dashboard.yaml'),
+      statusPoller: {
+        start: vi.fn(),
+        stop: vi.fn(),
+        getIntervalMs: () => 30_000,
+        getStatuses: () => {
+          throw failure;
+        },
+      },
+    });
+
+    const response = await app.inject({ method: 'GET', url: '/api/status' });
+
+    expect(response.statusCode).toBe(500);
+    expect(response.json()).toEqual({ status: 'error', message: 'Internal server error.' });
+    expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
   });
 });
 

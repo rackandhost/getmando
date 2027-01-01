@@ -29,6 +29,7 @@
 - **Renaming a category in the configurator keeps its applications**: they followed the old ID, so the draft stopped being valid until each one was reassigned.
 - **Saving no longer sorts your categories**: showing the dashboard reordered the loaded configuration, and a later save wrote the categories in A–Z order.
 - **Local image builds no longer include your configuration**: `docker build` from a working copy put `public/config/`, with `dashboard.yaml` and `backups/`, in the web root. If you published such an image, treat what was in that folder as seen.
+- **A failed save no longer shows server paths**: the sidecar answers a fixed message and writes the cause to its log.
 - **The previous configuration is no longer public**: the web server answered `/config/dashboard.yaml.bak` (the copy made by every Save from the configurator) and `/config/dashboard.yaml.tmp` to anyone who asked, without the write token. Only `/config/dashboard.yaml` is served now. If the previous configuration held internal addresses you did not mean to expose, treat them as seen.
 
 ## v3.0.1
