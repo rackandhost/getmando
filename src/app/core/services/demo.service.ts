@@ -5,6 +5,13 @@ import { z } from 'zod';
 
 import type { DashboardConfig } from '../models/dashboard.models';
 
+import { type ConfigTarget, MISSING_BACKUP } from './config-target';
+import type {
+  BackupInfo,
+  BackupResult,
+  ConfigWriteResult,
+  ServerCapabilities,
+} from './config-write.service';
 import { LoggerService } from './logger.service';
 import { NotificationService } from './notification.service';
 import { YamlCodecService } from './yaml-codec.service';
@@ -43,7 +50,7 @@ function buildBackup(content: string, now: Date): DemoBackup {
  * a visitor saves, which stay in their browser. The mounted file is what they start from.
  */
 @Injectable({ providedIn: 'root' })
-export class DemoService {
+export class DemoService implements ConfigTarget {
   private readonly http = inject(HttpClient);
   private readonly yamlCodec = inject(YamlCodecService);
   private readonly logger = inject(LoggerService);
@@ -87,8 +94,18 @@ export class DemoService {
     return undefined;
   }
 
-  /** `false` when the browser refuses to keep it; what was there stays. */
-  save(config: DashboardConfig): boolean {
+  /** There is no write token: everything stays in the browser. */
+  hasToken(): boolean {
+    return true;
+  }
+
+  getCapabilities(): Observable<ServerCapabilities> {
+    const hasBackups = (this.readState()?.backups.length ?? 0) > 0;
+    return of({ reachable: true, write: true, hasBackups });
+  }
+
+  /** What was there stays when the browser refuses to keep it. */
+  save(config: DashboardConfig): Observable<ConfigWriteResult> {
     const content = this.yamlCodec.serialize(config);
     const state = this.readState();
     const previous = state?.config ?? (this.mounted && this.yamlCodec.serialize(this.mounted));
@@ -101,29 +118,37 @@ export class DemoService {
       }
       backups = backups.slice(0, keep);
     }
-    return this.write({ config: content, backups });
+    return of(
+      this.write({ config: content, backups })
+        ? { status: 'saved' }
+        : { status: 'error', message: 'Your changes could not be saved in this browser.' },
+    );
   }
 
-  /** Newest first. */
-  listBackups(): { id: string; createdAt: string; size: number }[] {
-    return (this.readState()?.backups ?? []).map(({ id, createdAt, content }) => ({
+  listBackups(): Observable<BackupResult<readonly BackupInfo[]>> {
+    const value = (this.readState()?.backups ?? []).map(({ id, createdAt, content }) => ({
       id,
       createdAt,
       size: content.length,
     }));
+    return of({ status: 'ok', value });
   }
 
-  readBackup(id: string): string | undefined {
-    return this.readState()?.backups.find((backup) => backup.id === id)?.content;
+  readBackup(id: string): Observable<BackupResult<string>> {
+    const value = this.readState()?.backups.find((backup) => backup.id === id)?.content;
+    return of(value === undefined ? MISSING_BACKUP : { status: 'ok', value });
   }
 
-  /** `false` when there is no such backup or the browser refuses the change. */
-  deleteBackup(id: string): boolean {
+  /** A change the browser refuses reads like a missing backup. */
+  deleteBackup(id: string): Observable<BackupResult<void>> {
     const state = this.readState();
     const backups = state?.backups.filter((backup) => backup.id !== id);
-    if (!state || !backups || backups.length === state.backups.length) return false;
-
-    return this.write({ config: state.config, backups });
+    const deleted =
+      state !== undefined &&
+      backups !== undefined &&
+      backups.length < state.backups.length &&
+      this.write({ config: state.config, backups });
+    return of(deleted ? { status: 'ok', value: undefined } : MISSING_BACKUP);
   }
 
   /** Back to the mounted configuration. The page reloads, so nothing keeps the old state. */

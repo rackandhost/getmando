@@ -54,7 +54,13 @@ describe('DemoService', () => {
     });
     return TestBed.inject(DemoService);
   };
-  const titleOf = (yaml: string | undefined) => TestBed.inject(YamlCodecService).parse(yaml ?? '');
+  const titleOf = (yaml: string) => TestBed.inject(YamlCodecService).parse(yaml);
+  const save = async (service: DemoService, config: DashboardConfig) =>
+    (await firstValueFrom(service.save(config))).status;
+  const list = async (service: DemoService) => {
+    const result = await firstValueFrom(service.listBackups());
+    return result.status === 'ok' ? result.value : [];
+  };
 
   beforeEach(() => {
     vi.resetAllMocks();
@@ -109,11 +115,11 @@ describe('DemoService', () => {
       expect(create().load(MOUNTED)).toBeUndefined();
     });
 
-    it('is kept for the next visit', () => {
+    it('is kept for the next visit', async () => {
       const service = create();
       service.load(MOUNTED);
 
-      expect(service.save(titled('Mine'))).toBe(true);
+      await expect(save(service, titled('Mine'))).resolves.toBe('saved');
 
       expect(create().load(MOUNTED)?.metadata.title).toBe('Mine');
     });
@@ -131,15 +137,18 @@ describe('DemoService', () => {
       expect(notifications.warning).toHaveBeenCalledOnce();
     });
 
-    it('reports a failed save and keeps what there was', () => {
+    it('reports a failed save and keeps what there was', async () => {
       const service = create();
       service.load(MOUNTED);
-      service.save(titled('First'));
+      await save(service, titled('First'));
       vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
         throw new Error('quota');
       });
 
-      expect(service.save(titled('Second'))).toBe(false);
+      await expect(firstValueFrom(service.save(titled('Second')))).resolves.toEqual({
+        status: 'error',
+        message: 'Your changes could not be saved in this browser.',
+      });
 
       expect(service.load(MOUNTED)?.metadata.title).toBe('First');
     });
@@ -155,80 +164,104 @@ describe('DemoService', () => {
   });
 
   describe('backups', () => {
-    const titles = (service: DemoService) =>
-      service.listBackups().map(({ id }) => {
-        const parsed = titleOf(service.readBackup(id));
+    const titles = async (service: DemoService) => {
+      const titled = (await list(service)).map(async ({ id }) => {
+        const result = await firstValueFrom(service.readBackup(id));
+        const parsed = titleOf(result.status === 'ok' ? result.value : '');
         return parsed.success ? parsed.config.metadata.title : 'invalid';
       });
+      return Promise.all(titled);
+    };
 
-    it('keeps the mounted configuration on the first save, then the newest first', () => {
+    it('needs no token, and says whether there are backups', async () => {
+      const service = create();
+      service.load(MOUNTED);
+      expect(service.hasToken()).toBe(true);
+      await expect(firstValueFrom(service.getCapabilities())).resolves.toEqual({
+        reachable: true,
+        write: true,
+        hasBackups: false,
+      });
+
+      await save(service, titled('One'));
+
+      await expect(firstValueFrom(service.getCapabilities())).resolves.toMatchObject({
+        hasBackups: true,
+      });
+      expect(http.get).not.toHaveBeenCalled();
+    });
+
+    it('keeps the mounted configuration on the first save, then the newest first', async () => {
       const service = create();
       service.load(MOUNTED);
 
-      service.save(titled('One'));
-      service.save(titled('Two'));
+      await save(service, titled('One'));
+      await save(service, titled('Two'));
 
-      expect(titles(service)).toEqual(['One', MOUNTED.metadata.title]);
-      expect(service.listBackups()[0].id).toMatch(/^dashboard-\d{8}-\d{6}-[0-9a-f]{6}\.yaml$/);
+      await expect(titles(service)).resolves.toEqual(['One', MOUNTED.metadata.title]);
+      expect((await list(service))[0].id).toMatch(/^dashboard-\d{8}-\d{6}-[0-9a-f]{6}\.yaml$/);
     });
 
-    it('adds none when nothing changed', () => {
+    it('adds none when nothing changed', async () => {
       const service = create();
       service.load(MOUNTED);
-      service.save(titled('One'));
+      await save(service, titled('One'));
 
-      service.save(titled('One'));
+      await save(service, titled('One'));
 
-      expect(service.listBackups()).toHaveLength(1);
+      await expect(list(service)).resolves.toHaveLength(1);
     });
 
-    it('drops the oldest beyond the retention', () => {
+    it('drops the oldest beyond the retention', async () => {
       const service = create();
       service.load(MOUNTED);
 
-      for (const title of ['One', 'Two', 'Three']) service.save(titled(title, 2));
+      for (const title of ['One', 'Two', 'Three']) await save(service, titled(title, 2));
 
-      expect(titles(service)).toEqual(['Two', 'One']);
+      await expect(titles(service)).resolves.toEqual(['Two', 'One']);
     });
 
-    it('with a retention of 0 adds none and deletes none', () => {
+    it('with a retention of 0 adds none and deletes none', async () => {
       const service = create();
       service.load(MOUNTED);
-      service.save(titled('One'));
+      await save(service, titled('One'));
 
-      service.save(titled('Two', 0));
+      await save(service, titled('Two', 0));
 
-      expect(titles(service)).toEqual([MOUNTED.metadata.title]);
+      await expect(titles(service)).resolves.toEqual([MOUNTED.metadata.title]);
     });
 
-    it('has nothing to keep when there was no configuration', () => {
+    it('has nothing to keep when there was no configuration', async () => {
       const service = create();
       service.load(undefined);
 
-      service.save(titled('One'));
+      await save(service, titled('One'));
 
-      expect(service.listBackups()).toEqual([]);
+      await expect(list(service)).resolves.toEqual([]);
     });
 
-    it('deletes one, and says when it is not there', () => {
+    it('deletes one, and says when it is not there', async () => {
       const service = create();
       service.load(MOUNTED);
-      service.save(titled('One'));
-      const [{ id }] = service.listBackups();
+      await save(service, titled('One'));
+      const [{ id }] = await list(service);
+      const missing = { status: 'error', message: 'That backup no longer exists.' };
 
-      expect(service.deleteBackup(id)).toBe(true);
+      await expect(firstValueFrom(service.deleteBackup(id))).resolves.toMatchObject({
+        status: 'ok',
+      });
 
-      expect(service.listBackups()).toEqual([]);
-      expect(service.readBackup(id)).toBeUndefined();
-      expect(service.deleteBackup(id)).toBe(false);
+      await expect(list(service)).resolves.toEqual([]);
+      await expect(firstValueFrom(service.readBackup(id))).resolves.toEqual(missing);
+      await expect(firstValueFrom(service.deleteBackup(id))).resolves.toEqual(missing);
     });
   });
 
   describe('reset', () => {
-    it('forgets the configuration and the backups, then reloads the page', () => {
+    it('forgets the configuration and the backups, then reloads the page', async () => {
       const service = create();
       service.load(MOUNTED);
-      service.save(titled('Mine'));
+      await save(service, titled('Mine'));
 
       service.reset();
 
