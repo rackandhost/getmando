@@ -14,7 +14,7 @@ direction, and choose the smallest verification scope for a change.
 
 For a first contribution:
 
-1. Read [README.md](README.md) for setup and user-facing configuration.
+1. Read [README.md](README.md) for setup and [docs/configuration.md](docs/configuration.md) for configuration.
 2. Read [AGENTS.md](AGENTS.md) for project coding, state, accessibility, and error conventions.
 3. For any non-trivial change, read the applicable capability spec in the separate
    [getmando-specs](https://github.com/rackandhost/getmando-specs) repository (see Repository
@@ -100,7 +100,8 @@ Root build and delivery files are [angular.json](angular.json), [proxy.conf.json
 [Dockerfile](Dockerfile), [entrypoint.sh](entrypoint.sh), and [nginx.conf](nginx.conf). Kubernetes
 deployment manifests (the Kustomize base) live in [deploy/kubernetes](deploy/kubernetes). CI
 workflows live in [.github/workflows](.github/workflows); the Forgejo-only beta workflow lives in
-[.forgejo/workflows](.forgejo/workflows).
+[.forgejo/workflows](.forgejo/workflows). The [README](README.md) is the entry point of the user
+documentation; the configuration, Kubernetes and development guides live in [docs](docs).
 
 The project's specifications live in a separate repository,
 [getmando-specs](https://github.com/rackandhost/getmando-specs) (`openspec/` layout: `specs/` for
@@ -777,7 +778,7 @@ repository itself.
 
 | Change                         | Start here                                                                 | Verify                                                                 |
 | ------------------------------ | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Config schema or defaults      | `dashboard.models.ts`, parser, example YAML                                | Parser and loader specs; fallback; sidecar validation; README          |
+| Config schema or defaults      | `dashboard.models.ts`, parser, example YAML                                | Parser and loader specs; fallback; sidecar validation; `docs/`         |
 | Mounted-config outcomes        | `YamlLoaderService`, `dashboard.initializer.ts`                            | Retry boundary, each `MountedConfigResult`, warning ownership          |
 | Configurator editing or export | `ConfiguratorStore`, `configurator-page.component`, `YamlCodecService`     | Draft validation, per-field errors, canonical YAML, empty-draft guard  |
 | Config write / Save            | `ConfiguratorSession`, `ConfigWriteService`, `SidecarConfigService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, conflicts, atomic write + backups and retention, proxy path |

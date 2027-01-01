@@ -240,7 +240,7 @@ When reviewing code, writing security documentation, or doing security research,
 - Keep `dashboard.models.ts` the single home of the config schema and cross-collection rules (IDs
   unique across categories, applications and bookmarks; `apps`, `bookmarks`, `favorites` reserved).
   When the schema changes, update in the same work unit: parser and loader specs, sidecar validation,
-  `config/dashboard.example.yaml`, and the README configuration reference. `dashboard.example.spec.ts`
+  `config/dashboard.example.yaml`, and `docs/configuration.md`. `dashboard.example.spec.ts`
   and `server/src/app.spec.ts` fail when the example misses a schema field or the sidecar rejects it.
 - Do not hand-edit generated or pinned output: `package-lock.json` (use `npm install`), `dist/`,
   `coverage/`, and the image digest in `deploy/kubernetes/` (pinned by CI).
@@ -283,7 +283,7 @@ Use the Change Map in [ARCHITECTURE.md](ARCHITECTURE.md#change-map) for the full
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | App logic, services          | the affected specs, then `npm run lint` and `npm run format:check`                  |
 | Templates, styles, tokens    | affected specs, the production build, `npm run test:e2e`; look in a real browser for a new design |
-| Config schema                | parser, loader and sidecar specs; keep the example YAML and README aligned          |
+| Config schema                | parser, loader, sidecar specs; keep example YAML and `docs/configuration.md` aligned |
 | `server/`                    | `npm --prefix server run typecheck` and `npm --prefix server test`                  |
 | Dockerfile, nginx, `deploy/` | `npm run verify:k8s` for manifests; CI builds and starts the image on every PR     |
 
@@ -299,8 +299,8 @@ UI changes are verified on the real surface: open the app in a browser, in both 
 - User-visible changes add an entry under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the
   existing sections (New Features, Changed, Bug Fixes, CI & Tooling, Testing & Quality,
   Documentation) and in user terms. Internal refactors and test-only changes do not.
-- Documentation changes follow the code: update `README.md` for user-facing behaviour and
-  `ARCHITECTURE.md` for ownership, flows or the change map in the same pull request.
+- Documentation follows the code in the same pull request: `README.md` or `docs/` for behaviour,
+  `ARCHITECTURE.md` for ownership and flows. Each release rebuilds and reruns `npm run screenshots`.
 - Never push to `main` or `develop` here directly, force-push, or list an agent as a commit
   co-author. The owner merges pull requests. Drafting a commit or PR does not authorize publishing.
 - Before working on an issue, check for an existing branch or pull request.
@@ -323,7 +323,7 @@ UI changes are verified on the real surface: open the app in a browser, in both 
 
 ## References
 
-- [`README.md`](README.md) — setup, user-facing configuration, deployment
+- [`README.md`](README.md) and [`docs/`](docs/) — setup, configuration, deployment, development
 - [`ARCHITECTURE.md`](ARCHITECTURE.md) — ownership, flows, change map
 - [`CHANGELOG.md`](CHANGELOG.md) — user-visible change log
 - [`config/dashboard.example.yaml`](config/dashboard.example.yaml) — configuration example
