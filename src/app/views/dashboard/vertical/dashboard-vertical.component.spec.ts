@@ -63,7 +63,7 @@ describe('DashboardVerticalComponent', () => {
         {
           provide: AppService,
           useValue: {
-            appVersion: '3.0.1',
+            appVersion: '3.1.0',
             filteredApps: signal(apps ?? undefined),
             apps: signal<SelfhostedApp[]>(apps ?? []),
             setSelectedCategory: vi.fn(),
@@ -252,7 +252,7 @@ describe('DashboardVerticalComponent', () => {
       // wide position of the actions, after the categories
       'Open configurator settings',
       'Change theme, current: Dark',
-      'Mando v3.0.1',
+      'Mando v3.1.0',
       'Rack&Host',
       // cards
       expect.stringContaining('Plex'),
@@ -267,7 +267,7 @@ describe('DashboardVerticalComponent', () => {
   it('closes the page with the footer content, which is not a landmark inside the grid', async () => {
     await setup();
 
-    expect(screen.getByRole('contentinfo')).toHaveTextContent('Powered by Mando v3.0.1');
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Powered by Mando v3.1.0');
     expect(within(screen.getByRole('main')).queryByRole('contentinfo')).not.toBeInTheDocument();
   });
 
