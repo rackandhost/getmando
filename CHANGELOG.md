@@ -26,6 +26,7 @@
 
 ### Bug Fixes
 
+- **A backup that failed to load is read again**: after a network blip its row kept saying it could not be read until you left the page. Opening the row again, or the next save or deletion, now retries.
 - **Saving no longer overwrites newer changes**: if `dashboard.yaml` changed since the configurator loaded it, Save writes nothing and asks whether to load the server's version or overwrite it. Scripts that post to `/api/config` work as before; they can send `If-Match` to get the same protection.
 - **Unsaved changes in the configurator are no longer lost without a warning**: reloading or closing the page now asks first, and going to the dashboard and back keeps your draft.
 - **Applications with automatic initials each get their own icon**: they all showed the first one's. Names or initials with `&` or `<` no longer give a broken image.

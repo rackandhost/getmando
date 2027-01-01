@@ -1,3 +1,5 @@
+import type { DashboardConfig } from '../../core/models/dashboard.models';
+import type { BackupContent } from './configurator.backups';
 import type { ConfiguratorDraft } from './configurator.store';
 
 /** One line of a comparison: `head` names what changes and `detail`, if any, says how. */
@@ -33,6 +35,41 @@ function describeSection<T extends object>(head: string, from: T, to: T): Config
     (key) => `${toWords(key)} (${describeValue(from[key])} → ${describeValue(to[key])})`,
   );
   return fields.length > 0 ? [{ kind: 'change', head, detail: fields.join(', ') }] : [];
+}
+
+/**
+ * `config` with the retention of `from`. Restoring a backup never changes how many copies are kept: an
+ * old file saying `backups: 1` must not delete the other copies on the next save.
+ */
+export function keepRetention<T extends ConfiguratorDraft>(config: T, from: ConfiguratorDraft): T {
+  return { ...config, settings: { ...config.settings, backups: from.settings.backups } };
+}
+
+/** What restoring a backup would change in the saved configuration, or why that cannot be said. */
+export interface BackupComparison {
+  readonly summary: string;
+  readonly changes: readonly ConfigChange[];
+  readonly note: string | null;
+}
+
+export function compareBackup(
+  saved: DashboardConfig | undefined,
+  content: BackupContent | undefined,
+): BackupComparison {
+  const none = (summary: string, note: string) => ({ summary, note, changes: [] });
+  if (content === 'unreadable') return none('', 'This backup could not be read.');
+  if (content === null) return none('Not valid', 'This backup is not a valid configuration.');
+  if (!saved) {
+    return none('', 'The saved configuration cannot be read, so there is nothing to compare with.');
+  }
+  if (content === undefined) return none('', 'Reading the backup…');
+
+  const changes = describeChanges(saved, keepRetention(content, saved));
+  if (changes.length === 0) {
+    return none('No changes', 'Restoring it would change nothing in the saved configuration.');
+  }
+  const summary = changes.length === 1 ? '1 change' : `${changes.length} changes`;
+  return { summary, changes, note: null };
 }
 
 /**
