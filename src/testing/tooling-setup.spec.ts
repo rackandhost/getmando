@@ -176,6 +176,14 @@ describe('repository tooling setup', () => {
     expect(targets).toHaveLength(ecosystems.length);
   });
 
+  // `public/` is copied into the web root, and `public/config/` holds the developer's own
+  // configuration and backups.
+  it('keeps the local runtime config out of the Docker build context', async () => {
+    const ignored = (await readRepositoryFile('.dockerignore')).split('\n');
+
+    expect(ignored).toContain('public/config');
+  });
+
   it('creates a husky pre-commit hook that runs lint-staged', async () => {
     const preCommitHook = await readRepositoryFile('.husky/pre-commit');
 

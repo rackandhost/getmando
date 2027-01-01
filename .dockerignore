@@ -1,4 +1,6 @@
 node_modules
+# The developer's own dashboard.yaml and backups: `public/` is served to anyone.
+public/config
 server/node_modules
 server/dist
 dist
