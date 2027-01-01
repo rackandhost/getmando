@@ -86,6 +86,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-report
+          overwrite: true
           path: coverage/
           if-no-files-found: error
 
@@ -133,6 +134,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-coverage-report
+          overwrite: true
           path: server/coverage/
           if-no-files-found: error
 
@@ -270,6 +272,8 @@ jobs:
   # sidecar. It runs in the official Playwright image because the screenshot baselines are generated
   # in it (`npm run test:e2e:update:docker` reads this `image:` line); the tag must equal the
   # installed @playwright/test version, which a unit spec checks.
+  # Every upload in this file sets `overwrite`: a re-run of a job would otherwise leave two artifacts
+  # with one name, and the report would read the first attempt's.
   browser:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
@@ -317,6 +321,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verify-evidence
+          overwrite: true
           path: verify-evidence/
           if-no-files-found: warn
 
@@ -337,6 +342,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pr-screenshots
+          overwrite: true
           path: pr-screenshots/
           if-no-files-found: warn
 
@@ -345,6 +351,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
+          overwrite: true
           path: |
             playwright-report/
             test-results/
@@ -355,6 +362,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-reports
+          overwrite: true
           path: .lighthouseci/
           # upload-artifact skips dot-directories unless told otherwise.
           include-hidden-files: true

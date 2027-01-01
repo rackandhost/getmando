@@ -60,7 +60,7 @@ export default async function ({ page, context, expect, shot, run }) {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Mando Verify');
   await shot('home'); // screenshot + ARIA snapshot
-  // run.url, run.token, run.evidence, run.configPath, await run.readConfig() / readConfig('.bak')
+  // run.url, run.token, run.evidence, run.configPath, await run.readConfig() / run.readBackups()
 }
 ```
 
@@ -83,7 +83,7 @@ Proof standards:
 - Drive the path a user takes. Do not set signals or storage, and do not replace the sidecar with
   `page.route`: the real one is running.
 - `shot` the action and the resulting state, and look at the screenshots for visual changes.
-- For a write, assert the file (`run.readConfig()`, `.bak`), not only the toast, then reload.
+- For a write, assert the file (`run.readConfig()`, `run.readBackups()`), not only the toast, then reload.
 - `PASSED` with unread `consoleErrors` is not clean: a 401 is expected only where a scenario provokes it.
 - State what was not covered (see below).
 

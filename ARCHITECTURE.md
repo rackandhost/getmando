@@ -354,7 +354,8 @@ deployment switch of that site, deliberately absent from `README.md` and `CHANGE
   that happens on the demo itself, Save asks for a token that the sidecar rejects.
 - **Load**: `YamlLoaderService` hands the mounted result to `DemoService.load`, and what the browser
   saved replaces it. Everything downstream, `mountedConfigResult` included, sees that.
-- **Save and backups**: `ConfigWriteService` delegates to `DemoService`, which keeps the
+- **Save and backups**: `ConfigWriteService` sends every operation to one `ConfigTarget`, chosen on
+  each call: `SidecarConfigService` (HTTP and the write token) or, here, `DemoService`, which keeps the
   configuration and its backups under one `localStorage` key (`dashboard-demo`), so a save is a
   single write. Retention follows the sidecar, `0` included.
 - **UI**: `AppShellComponent` shows `DemoNoticeComponent`, whose reset removes the key and reloads;
@@ -776,7 +777,7 @@ repository itself.
 | Config schema or defaults      | `dashboard.models.ts`, parser, example YAML                                | Parser and loader specs; fallback; sidecar validation; README          |
 | Mounted-config outcomes        | `YamlLoaderService`, `dashboard.initializer.ts`                            | Retry boundary, each `MountedConfigResult`, warning ownership          |
 | Configurator editing or export | `ConfiguratorStore`, `configurator-page.component`, `YamlCodecService`     | Draft validation, per-field errors, canonical YAML, empty-draft guard  |
-| Config write / Save            | `ConfiguratorSession`, `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, conflicts, atomic write + backups and retention, proxy path |
+| Config write / Save            | `ConfiguratorSession`, `ConfigWriteService`, `SidecarConfigService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, conflicts, atomic write + backups and retention, proxy path |
 | App status badges              | `AppStatusService`, `app-card`, `status-poller.ts`, `status-checker.ts`    | Opt-in default, any response is up, polls only while monitored         |
 | Sticky dock or header behavior | `ScrollStateService`, `StickyDockDirective`, the page's dock markup        | Pure-core specs, loop-free eligibility, breaker, reduced motion, short viewports |
 | Layout, rail or page chrome   | `SettingsService.layout`, `DashboardComponent`, `AppShellComponent`, `rail/`, `ConfiguratorChrome` | Both layouts at 1920, 834 and 390 px, layout swap keeps place, axe, keyboard walk, horizontal pixel diff |
@@ -784,7 +785,7 @@ repository itself.
 | Theme or backgrounds           | `theme.registry.ts`, `ThemeService`, `ThemePickerComponent`, `SettingsService`, dashboard view | Registry-derived lists, precedence and unknown stored values, preview vs commit, storage failures, auto media changes, Save clearing the device choice, background slots, first paint |
 | Search or categories           | `SearchService`, `CategoryService`, `AppService`                           | Local UI state, computed filtering, keyboard behavior                  |
 | Notifications or errors        | Producer, `NotificationService`, `GlobalErrorHandler`                      | One notification owner, safe copy, diagnostics, root toast             |
-| Demo mode                      | `DemoService`, `YamlLoaderService`, `ConfigWriteService`, `server/src/app.ts` | Sidecar rejects with a token set, detection timeout, unusable or blocked storage, retention, `e2e/demo.spec.ts` |
+| Demo mode                      | `DemoService`, `YamlLoaderService`, `ConfigTarget`, `server/src/app.ts` | Sidecar rejects with a token set, detection timeout, unusable or blocked storage, retention, `e2e/demo.spec.ts` |
 | Install (PWA) metadata or icons | `public/manifest.webmanifest`, `public/img/icons/`, `index.html`, `nginx.conf` | `pwa.spec.ts` (unit and browser), container MIME type and cache headers |
 | Deployment or config mount     | `angular.json`, Dockerfile, nginx config, `entrypoint.sh`                  | Output path, cache rules, mount path, `/api` proxy, health, multi-arch |
 | Kubernetes manifests           | `deploy/kubernetes/`, `docker-publish.yml`, `scripts/verify-k8s.mjs`       | `kubectl kustomize` + kubeconform, `npm run verify:k8s`, digest pin    |
