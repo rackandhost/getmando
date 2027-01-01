@@ -85,9 +85,9 @@ Single-repo, two npm packages (app at the root, sidecar in `server/`). Key paths
 before a non-trivial change and update it in the same work unit when ownership or a flow changes.
 
 Specifications live in the **separate** [getmando-specs](https://github.com/rackandhost/getmando-specs)
-repository (`openspec/specs/` = shipped behaviour, `openspec/changes/` = active proposals; usually
-`specs/` in `getmando.code-workspace`). Read the applicable spec before a non-trivial change; spec
-updates go there, never into this one.
+repository (`openspec/specs/` = shipped, `openspec/changes/` = proposals; usually `specs/` in
+`getmando.code-workspace`). Read the applicable spec before a non-trivial change. Spec updates go
+there, never here, as a direct commit to its `main`, without a pull request.
 
 ## Architecture Boundaries
 
@@ -301,8 +301,8 @@ UI changes are verified on the real surface: open the app in a browser, in both 
   Documentation) and in user terms. Internal refactors and test-only changes do not.
 - Documentation changes follow the code: update `README.md` for user-facing behaviour and
   `ARCHITECTURE.md` for ownership, flows or the change map in the same pull request.
-- Never push to `main` or `develop` directly, never force-push, and never list an agent as a
-  commit co-author. Drafting a commit or PR does not authorize publishing it.
+- Never push to `main` or `develop` here directly, force-push, or list an agent as a commit
+  co-author. The owner merges pull requests. Drafting a commit or PR does not authorize publishing.
 - Before working on an issue, check for an existing branch or pull request.
 
 ## Boundaries
