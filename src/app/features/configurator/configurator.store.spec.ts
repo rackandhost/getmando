@@ -412,6 +412,24 @@ describe('ConfiguratorStore', () => {
     });
   });
 
+  describe('leaving the page', () => {
+    const asksBeforeUnload = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('asks for confirmation only while there are unsaved changes', () => {
+      expect(asksBeforeUnload()).toBe(false);
+
+      store.updateMetadata({ title: 'Edited' });
+      expect(asksBeforeUnload()).toBe(true);
+
+      store.markSaved();
+      expect(asksBeforeUnload()).toBe(false);
+    });
+  });
+
   describe('renaming a category', () => {
     const twoCategories: DashboardConfig = {
       ...validConfig,

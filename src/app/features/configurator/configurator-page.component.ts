@@ -512,13 +512,15 @@ export class ConfiguratorPageComponent {
   }
 
   /**
-   * The file may have changed since the app loaded it. The draft follows it unless it was touched
-   * while the file was being read.
+   * The file may have changed since the app loaded it. The draft follows it unless it has unsaved
+   * changes, which the route keeps while the user is away, or it was touched while the file was read.
    */
   private async loadSavedConfigAgain(): Promise<void> {
     const entered = this.draft();
     const result = await firstValueFrom(this.yamlLoader.rereadMountedConfig());
-    if (result.status === 'valid' && this.draft() === entered) this.store.discard();
+    if (result.status === 'valid' && !this.store.isDirty() && this.draft() === entered) {
+      this.store.discard();
+    }
   }
 
   protected async confirmToken(token: string): Promise<void> {
