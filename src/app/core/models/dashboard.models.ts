@@ -199,6 +199,19 @@ export function omitBlankBackgroundImages(settings: DashboardSettings): Canonica
 }
 
 /**
+ * Identifies the text of a config file, so a save can name the one it was made from. It detects
+ * accidental changes, not tampering: SHA-256 needs a secure context, which Mando over HTTP on a LAN
+ * is not. A BOM is skipped: the browser drops it when it decodes the file, Node does not.
+ */
+export function computeConfigVersion(content: string): string {
+  let hash = 0x811c9dc5;
+  for (let index = content.startsWith('\uFEFF') ? 1 : 0; index < content.length; index++) {
+    hash = Math.imul(hash ^ content.charCodeAt(index), 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+/**
  * Type inference from schemas
  */
 export type IconConfig = z.infer<typeof IconConfigSchema>;

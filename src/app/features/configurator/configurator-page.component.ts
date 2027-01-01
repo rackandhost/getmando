@@ -173,6 +173,7 @@ export class ConfiguratorPageComponent {
   constructor() {
     const destroyRef = inject(DestroyRef);
     void this.loadCapabilities();
+    void this.loadSavedConfigAgain();
 
     afterNextRender(() => {
       const stops = [
@@ -490,6 +491,36 @@ export class ConfiguratorPageComponent {
     await this.performSave(config);
   }
 
+  protected async overwriteServer(): Promise<void> {
+    const conflict = this.store.conflict();
+    if (!conflict) return;
+
+    this.store.rebase(conflict.version);
+    await this.saveToServer();
+  }
+
+  protected async loadServerVersion(): Promise<void> {
+    const result = await firstValueFrom(this.yamlLoader.rereadMountedConfig());
+    if (result.status === 'valid') {
+      this.store.reloadSavedConfig();
+      return;
+    }
+
+    this.notifications.error(
+      'The configuration on the server could not be loaded. Your draft is unchanged.',
+    );
+  }
+
+  /**
+   * The file may have changed since the app loaded it. The draft follows it unless it was touched
+   * while the file was being read.
+   */
+  private async loadSavedConfigAgain(): Promise<void> {
+    const entered = this.draft();
+    const result = await firstValueFrom(this.yamlLoader.rereadMountedConfig());
+    if (result.status === 'valid' && this.draft() === entered) this.store.discard();
+  }
+
   protected async confirmToken(token: string): Promise<void> {
     this.configWrite.setToken(token);
     this.tokenNeeded.set(false);
@@ -502,13 +533,16 @@ export class ConfiguratorPageComponent {
 
   private async performSave(config: DashboardConfig): Promise<void> {
     this.isSavingToServer.set(true);
+    this.store.conflict.set(null);
     const sent = this.draft();
     // Read before `markSaved` changes what counts as the saved configuration.
     const keepsBackup = this.makesBackup();
-    const result = await firstValueFrom(this.configWrite.save(config));
+    const result = await firstValueFrom(this.configWrite.save(config, this.store.baseVersion));
     this.isSavingToServer.set(false);
 
     if (result.status === 'saved') {
+      // Also when edits arrived meanwhile: the next save replaces what this one wrote.
+      this.store.rebase(result.version);
       // Edits made while the request was in flight were not sent.
       if (this.draft() === sent) this.store.markSaved();
       const saved = this.isDemo()
@@ -525,6 +559,13 @@ export class ConfiguratorPageComponent {
       // Not awaited: the live dashboard must not wait for it.
       void this.loadCapabilities();
       await this.refreshLiveConfig();
+      return;
+    }
+
+    if (result.status === 'conflict') {
+      this.store.conflict.set({ version: result.version });
+      // So that the saved configuration the page compares with, and Discard, are the server's.
+      await firstValueFrom(this.yamlLoader.rereadMountedConfig());
       return;
     }
 

@@ -31,6 +31,30 @@ import { TokenPromptComponent } from './token-prompt.component';
     <div
       class="glass-chrome rounded-[18px] py-3 pr-3 pl-[18px] shadow-[var(--glass-shadow),0_18px_40px_rgba(0,0,0,0.28)]! max-[601px]:py-2.5 max-[601px]:pr-2.5 max-[601px]:pl-3.5"
     >
+      @if (conflict()) {
+        <div class="mb-3 border-b border-line pt-1 pb-3.5" role="alert">
+          <p class="text-sm font-semibold text-text">
+            Not saved: the configuration on the server is not the one you loaded.
+          </p>
+          <p class="text-xs text-muted">Loading it discards your edits. {{ overwriteEffect() }}</p>
+          <div class="mt-2.5 flex flex-wrap gap-2.5">
+            <button
+              class="flex h-11 items-center rounded-[10px] bg-accent px-4 text-sm font-semibold text-accent-ink transition-[filter] duration-200 hover:brightness-110"
+              type="button"
+              (click)="loadServer.emit(); saveButton.focus()"
+            >
+              Load the server version
+            </button>
+            <button
+              class="flex h-11 items-center rounded-[10px] border border-line-strong px-3.5 text-sm font-medium text-text transition-colors duration-200 hover:bg-surface-2"
+              type="button"
+              (click)="saveButton.focus(); overwrite.emit()"
+            >
+              Overwrite
+            </button>
+          </div>
+        </div>
+      }
       @if (tokenNeeded()) {
         <app-token-prompt
           class="mb-3 border-b border-line pt-1 pb-3.5"
@@ -114,12 +138,25 @@ export class SaveBarComponent {
   readonly restoredFrom = input<RestoredBackup | null>(null);
   /** Whether the next save keeps the current file as a backup. */
   readonly makesBackup = input(false);
+  /** Set when a save was refused; `version` is `null` when the server's file is gone. */
+  readonly conflict = input<{ readonly version: string | null } | null>(null);
+  /** Whether a save keeps the file it replaces. */
+  readonly keepsBackups = input(true);
   /** In the public demo saves stay in the browser, and the texts say so. */
   readonly demo = input(false);
   readonly save = output<void>();
   readonly discard = output<void>();
   readonly confirmToken = output<string>();
   readonly cancelToken = output<void>();
+  readonly loadServer = output<void>();
+  readonly overwrite = output<void>();
+
+  protected readonly overwriteEffect = computed(() => {
+    if (this.conflict()?.version === null) return 'Overwriting creates the file again.';
+    return this.keepsBackups()
+      ? 'If you overwrite it, that version is kept as a backup.'
+      : 'If you overwrite it, that version is lost: no backups are kept.';
+  });
 
   protected readonly title = computed(() => {
     if (this.restoredFrom()) return 'Backup loaded into the editor';

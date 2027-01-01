@@ -2,12 +2,13 @@ import Fastify, { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } 
 import { dump } from 'js-yaml';
 
 import {
+  computeConfigVersion,
   DashboardConfigSchema,
   omitBlankBackgroundImages,
 } from '../../src/app/core/models/dashboard.models';
 
 import { deleteBackup, listBackups, readBackup } from './backups';
-import { writeConfigAtomically } from './write-config';
+import { readConfigVersion, writeConfigAtomically } from './write-config';
 import { DEFAULT_STATUS_CHECK_INTERVAL_MS, StatusPoller } from './status-poller';
 
 export interface AppOptions {
@@ -158,9 +159,22 @@ export function buildApp({
     };
     const yamlContent = dump(canonicalConfig, { lineWidth: -1, noRefs: true, sortKeys: false });
 
+    const ifMatch = request.headers['if-match'];
+    const createOnly = request.headers['if-none-match'] === '*';
+    let conflict: { version: string | null } | undefined;
+
     try {
       const keep = result.data.settings.backups;
-      await enqueue(() => writeConfigAtomically(targetPath, yamlContent, { keep }));
+      // The check runs in the queue with the write, so no other save can land between them.
+      conflict = await enqueue(async () => {
+        if (ifMatch !== undefined || createOnly) {
+          const version = await readConfigVersion(targetPath);
+          const unchanged = createOnly ? version === null : ifMatch === `"${version}"`;
+          if (!unchanged) return { version };
+        }
+        await writeConfigAtomically(targetPath, yamlContent, { keep });
+        return undefined;
+      });
     } catch (error) {
       console.error('Failed to save the configuration:', error);
       return reply.code(500).send({
@@ -169,7 +183,8 @@ export function buildApp({
       });
     }
 
-    return reply.code(200).send({ status: 'saved' });
+    if (conflict) return reply.code(412).send({ status: 'conflict', ...conflict });
+    return reply.code(200).send({ status: 'saved', version: computeConfigVersion(yamlContent) });
   });
 
   return app;
