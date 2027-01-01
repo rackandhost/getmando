@@ -33,7 +33,6 @@ const DEFAULT_DOCK_COMPACT_HEIGHT = 228;
 
 @Component({
   selector: 'app-dashboard-horizontal',
-  standalone: true,
   imports: [
     CommonModule,
     AppEmptyStateComponent,

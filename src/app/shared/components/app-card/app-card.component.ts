@@ -10,7 +10,6 @@ let nextCardId = 0;
 
 @Component({
   selector: 'app-card',
-  standalone: true,
   templateUrl: 'app-card.component.html',
   host: {
     class: 'block h-full',

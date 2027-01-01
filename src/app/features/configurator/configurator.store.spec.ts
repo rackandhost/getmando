@@ -298,6 +298,35 @@ describe('ConfiguratorStore', () => {
     expect(store.validate()).toBe(true);
   });
 
+  it('gives a new item an ID no other item has after one was deleted', () => {
+    store.replaceDraft(validConfig);
+    store.addCategory();
+    store.addApplication();
+    store.addBookmark();
+    store.addBookmark();
+    store.removeCategory(0);
+    store.removeApplication(0);
+    store.removeBookmark(0);
+
+    store.addCategory();
+    store.addApplication();
+    store.addBookmark();
+
+    const { categories, applications, bookmarks } = store.draft();
+    const ids = [...categories, ...applications, ...bookmarks].map(({ id }) => id);
+    expect(ids).toEqual([...new Set(ids)]);
+  });
+
+  it('skips an ID that an item of another kind took from its name', () => {
+    store.replaceDraft(validConfig);
+    store.updateCategory(0, { name: 'Application 2' });
+
+    store.addApplication();
+
+    expect(store.draft().applications[1].id).toBe('application-3');
+    expect(store.validate()).toBe(true);
+  });
+
   it.each([
     ['Café Déjà Vu!', 'cafe-deja-vu'],
     ['  Home --- Lab  ', 'home-lab'],
