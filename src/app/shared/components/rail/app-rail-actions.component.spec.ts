@@ -19,7 +19,7 @@ describe('AppRailActionsComponent', () => {
           { path: '', children: [] },
           { path: 'configure', children: [] },
         ]),
-        { provide: AppService, useValue: { appVersion: '3.0.1' } },
+        { provide: AppService, useValue: { appVersion: '3.1.0' } },
         { provide: ThemeService, useValue: themeServiceStub('dark') },
       ],
     });
@@ -86,7 +86,7 @@ describe('AppRailActionsComponent', () => {
     it('shows the version as a link to the project site', async () => {
       await setup('wide');
 
-      const link = screen.getByRole('link', { name: 'Mando v3.0.1' });
+      const link = screen.getByRole('link', { name: 'Mando v3.1.0' });
       expect(link).toHaveAttribute('href', 'https://getmando.rackandhost.com');
       expect(link).toHaveAttribute('target', '_blank');
     });
