@@ -16,6 +16,7 @@ import {
   ConfigWriteService,
   type ConfigWriteResult,
 } from '../../core/services/config-write.service';
+import { DemoService } from '../../core/services/demo.service';
 import { LoggerService } from '../../core/services/logger.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { SettingsService } from '../../core/services/settings.service';
@@ -343,6 +344,29 @@ describe('ConfiguratorPageComponent', () => {
 
     expect(configWrite.save).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
+  });
+
+  it('speaks of this browser, not the server, in the demo', async () => {
+    const user = userEvent.setup();
+    store.toDashboardConfig.mockReturnValue(draft());
+    configWrite.hasToken.mockReturnValue(true);
+    configWrite.save.mockReturnValue(of({ status: 'saved' }));
+    await render(ConfiguratorPageComponent, {
+      providers: [
+        ...defaultProviders(),
+        ...exportProviders(),
+        { provide: DemoService, useValue: { isDemo: signal(true) } },
+      ],
+    });
+
+    expect(document.body).toHaveTextContent('Previous versions kept in this browser when you save');
+    expect(document.body).not.toHaveTextContent(/the server/);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() =>
+      expect(notifications.success).toHaveBeenCalledWith('Configuration saved in this browser.'),
+    );
   });
 
   describe('when the server has no write token', () => {

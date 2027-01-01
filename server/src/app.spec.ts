@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -173,7 +173,7 @@ describe('GET /api/capabilities', () => {
     const response = await app.inject({ method: 'GET', url: '/api/capabilities' });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ write: true, hasBackups: false });
+    expect(response.json()).toEqual({ write: true, hasBackups: false, demo: false });
     expect(response.body).not.toContain(token);
   });
 
@@ -183,7 +183,47 @@ describe('GET /api/capabilities', () => {
     const response = await app.inject({ method: 'GET', url: '/api/capabilities' });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ write: false, hasBackups: false });
+    expect(response.json()).toEqual({ write: false, hasBackups: false, demo: false });
+  });
+});
+
+describe('demo mode', () => {
+  let dir: string;
+  let targetPath: string;
+  const headers = { 'x-config-token': token };
+  const backup = 'dashboard-20260101-000000-aaaaaa.yaml';
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'config-write-api-'));
+    targetPath = join(dir, 'dashboard.yaml');
+    await writeFile(targetPath, '# demo\n', 'utf8');
+    await mkdir(join(dir, 'backups'));
+    await writeFile(join(dir, 'backups', backup), '# old\n', 'utf8');
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const start = () => buildApp({ configWriteToken: token, targetPath, demoMode: true });
+
+  it.each([
+    ['POST', '/api/config'],
+    ['GET', '/api/backups'],
+    ['GET', `/api/backups/${backup}`],
+    ['DELETE', `/api/backups/${backup}`],
+  ] as const)('rejects %s %s even with the configured token', async (method, url) => {
+    const response = await start().inject({ method, url, headers, payload: validConfig });
+
+    expect(response.statusCode).toBe(401);
+    expect(await readFile(targetPath, 'utf8')).toBe('# demo\n');
+    expect(await readFile(join(dir, 'backups', backup), 'utf8')).toBe('# old\n');
+  });
+
+  it('reports demo, no writing and no backups', async () => {
+    const response = await start().inject({ method: 'GET', url: '/api/capabilities' });
+
+    expect(response.json()).toEqual({ write: false, hasBackups: false, demo: true });
   });
 });
 
@@ -503,7 +543,7 @@ describe('backups through the API', () => {
 
     expect(content.body).toBe('# by hand\n');
     expect(content.headers['content-type']).toBe('text/yaml; charset=utf-8');
-    expect(capabilities.json()).toEqual({ write: true, hasBackups: true });
+    expect(capabilities.json()).toEqual({ write: true, hasBackups: true, demo: false });
     expect(capabilities.body).not.toContain(id);
 
     const deleted = await app.inject({ method: 'DELETE', url: `/api/backups/${id}`, headers });

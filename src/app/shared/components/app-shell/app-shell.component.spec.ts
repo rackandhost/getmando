@@ -4,6 +4,7 @@ import { render, screen } from '@testing-library/angular';
 import { AppShellComponent } from './app-shell.component';
 
 import { AppService } from '../../../core/services/app.service';
+import { DemoService } from '../../../core/services/demo.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import type { DashboardLayout } from '../../../core/models/dashboard.models';
 import { expectNoAxeViolations } from '../../../../testing/a11y';
@@ -50,6 +51,21 @@ describe('AppShell', () => {
     const { container } = await setup();
 
     await expectNoAxeViolations(container);
+  });
+
+  it.each([
+    ['shows', true],
+    ['does not show', false],
+  ])('%s the demo notice when demo mode is %s', async (_verb, isDemo) => {
+    await render('<app-shell></app-shell>', {
+      imports: [AppShellComponent],
+      providers: [
+        { provide: AppService, useValue: { appVersion: '9.9.9' } },
+        { provide: DemoService, useValue: { isDemo: signal(isDemo) } },
+      ],
+    });
+
+    expect(screen.queryAllByRole('region', { name: 'Demo' })).toHaveLength(isDemo ? 1 : 0);
   });
 
   describe('layout', () => {

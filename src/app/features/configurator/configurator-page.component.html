@@ -167,7 +167,8 @@
             }
           </label>
           <p id="hint-settings-backups" class="text-[13px] text-muted">
-            Previous versions kept on the server when you save. 0 keeps none.
+            Previous versions kept {{ isDemo() ? 'in this browser' : 'on the server' }} when you
+            save. 0 keeps none.
           </p>
         </div>
         <label class="flex flex-col gap-2 text-[13px] font-medium text-text">
@@ -275,7 +276,9 @@
         <div class="flex flex-col gap-3">
           <div>
             <p class="text-sm font-semibold text-text">Replace the draft</p>
-            <p class="mt-0.5 text-[13px] text-muted">Nothing reaches the server until you save.</p>
+            <p class="mt-0.5 text-[13px] text-muted">
+              {{ isDemo() ? 'Nothing is kept' : 'Nothing reaches the server' }} until you save.
+            </p>
           </div>
           <div class="flex flex-wrap gap-2">
             <button [class]="secondaryActionClass" type="button" (click)="store.startEmpty()">
@@ -342,6 +345,7 @@
 
     <app-save-bar
       [changes]="store.unsavedCount()"
+      [demo]="isDemo()"
       [dirty]="store.isDirty()"
       [justSaved]="store.justSaved()"
       [makesBackup]="makesBackup()"

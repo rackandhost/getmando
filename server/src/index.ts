@@ -10,10 +10,12 @@ const port = Number(process.env['PORT'] ?? 3000);
 const host = process.env['HOST'] ?? '0.0.0.0';
 const statusCheckIntervalMs = resolveStatusCheckIntervalMs(process.env['STATUS_CHECK_INTERVAL_MS']);
 
+const demoMode = process.env['DEMO_MODE'] === 'true';
+
 const statusPoller = createStatusPoller({ configPath: targetPath });
 statusPoller.start(statusCheckIntervalMs);
 
-const app = buildApp({ configWriteToken, targetPath, statusPoller });
+const app = buildApp({ configWriteToken, targetPath, statusPoller, demoMode });
 
 app
   .listen({ port, host })

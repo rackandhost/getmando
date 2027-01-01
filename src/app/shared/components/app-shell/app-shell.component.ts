@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
+import { DemoService } from '../../../core/services/demo.service';
 import { SettingsService } from '../../../core/services/settings.service';
 import { AppFooterComponent } from '../app-footer/app-footer.component';
+import { DemoNoticeComponent } from '../demo-notice/demo-notice.component';
 
 const CONTAINER_BASE = 'overflow-anchor-none flex min-h-dvh w-full flex-col';
 const CONTAINER_TEXT = 'text-text';
@@ -17,12 +19,13 @@ const VERTICAL_CONTAINER = `${CONTAINER_BASE} p-5 max-[1024px]:p-3 ${CONTAINER_T
  */
 @Component({
   selector: 'app-shell',
-  imports: [AppFooterComponent],
+  imports: [AppFooterComponent, DemoNoticeComponent],
   templateUrl: 'app-shell.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppShellComponent {
   private readonly layout = inject(SettingsService).layout;
+  protected readonly isDemo = inject(DemoService).isDemo;
 
   protected readonly vertical = computed(() => this.layout() === 'vertical');
   protected readonly containerClass = computed(() =>

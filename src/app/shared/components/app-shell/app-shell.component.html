@@ -1,4 +1,7 @@
 <div [class]="containerClass()">
+  @if (isDemo()) {
+    <app-demo-notice [class]="vertical() ? 'mb-3' : 'mt-3'" />
+  }
   <ng-content />
   @if (!vertical()) {
     <app-footer />

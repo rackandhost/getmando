@@ -17,6 +17,8 @@ export interface AppOptions {
   bodyLimit?: number;
   /** Owns the cached app statuses served by GET /api/status. Optional for tests of other routes. */
   statusPoller?: StatusPoller;
+  /** A public demo: nothing here can be written, and visitors' changes stay in their browsers. */
+  demoMode?: boolean;
 }
 
 const DEFAULT_BODY_LIMIT = 256 * 1024;
@@ -36,6 +38,7 @@ export function buildApp({
   targetPath,
   bodyLimit = DEFAULT_BODY_LIMIT,
   statusPoller,
+  demoMode = false,
 }: AppOptions): FastifyInstance {
   const app = Fastify({ logger: false, bodyLimit });
 
@@ -43,7 +46,7 @@ export function buildApp({
   // unset token never matches, so a token-less sidecar 401s everything instead of becoming writable.
   const requireToken = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
     const provided = request.headers[CONFIG_TOKEN_HEADER];
-    if (!configWriteToken || provided !== configWriteToken) {
+    if (demoMode || !configWriteToken || provided !== configWriteToken) {
       await reply.code(401).send({ status: 'unauthorized' });
     }
   };
@@ -79,14 +82,17 @@ export function buildApp({
     });
   });
 
-  // Unauthenticated and read-only: two booleans, so the editor can disable Save and Restore up
-  // front. Never the token, nor any backup name, date or content.
+  // Unauthenticated and read-only: three booleans, so the app knows where to save and the editor can
+  // disable Save and Restore up front. Never the token, nor any backup name, date or content.
   app.get('/api/capabilities', async (_request, reply) => {
-    const hasBackups = await listBackups(targetPath).then(
-      (backups) => backups.length > 0,
-      () => false,
-    );
-    return reply.code(200).send({ write: configWriteToken !== '', hasBackups });
+    const hasBackups =
+      !demoMode &&
+      (await listBackups(targetPath).then(
+        (backups) => backups.length > 0,
+        () => false,
+      ));
+    const write = !demoMode && configWriteToken !== '';
+    return reply.code(200).send({ write, hasBackups, demo: demoMode });
   });
 
   // These routes answer fixed messages: `fs` errors carry server paths.

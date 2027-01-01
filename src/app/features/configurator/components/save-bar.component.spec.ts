@@ -49,6 +49,17 @@ describe('SaveBarComponent', () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [{ dirty: true }, 'Nothing is kept until you save'],
+    [{ dirty: false }, 'Everything matches what this browser has saved'],
+    [{ dirty: false, justSaved: true }, 'Saved in this browser'],
+  ])('speaks of this browser in the demo (%o)', async (state, detail) => {
+    await render(SaveBarComponent, { inputs: { ...inputs, ...state, demo: true } });
+
+    expect(screen.getByRole('status')).toHaveTextContent(detail);
+    expect(screen.getByRole('status')).not.toHaveTextContent(/server|dashboard\.yaml/);
+  });
+
   it('disables Save without a write token on the server, and says why', async () => {
     await render(SaveBarComponent, { inputs: { ...inputs, writeEnabled: false } });
 

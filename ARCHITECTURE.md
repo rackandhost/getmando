@@ -176,7 +176,7 @@ The exact ownership sequence is:
 
 `AppService` has no constructor and performs no I/O. The initializer is the only installation
 owner; services expose state and transformations rather than independently starting configuration
-loads.
+loads. In [Demo Mode](#demo-mode) the loaded outcome may come from the browser instead of the file.
 
 ### Mounted Configuration Outcomes
 
@@ -314,6 +314,28 @@ Without `CONFIG_WRITE_TOKEN` the editor disables Save (the sidecar's `GET /api/c
 `{write: false}`, a boolean that never carries the token) while the dashboard still serves normally,
 Copy/Download remain available, and status checks keep working. With the config mounted read-only
 Save stays enabled and fails when used.
+
+## Demo Mode
+
+The public demo runs the same image with `DEMO_MODE=true` (only that exact value). It is a
+deployment switch of that site, deliberately absent from `README.md` and `CHANGELOG.md`.
+
+- **Sidecar**: every route that needs the token answers `401`, whatever `CONFIG_WRITE_TOKEN` holds,
+  so the mounted file and its `backups/` never change. `GET /api/capabilities` reports
+  `{write: false, hasBackups: false, demo: true}`.
+- **Detection**: `DemoService.detect` asks `/api/capabilities` once, alongside the startup YAML
+  request, in every installation. Anything but `demo: true` within 2 s is a normal installation; if
+  that happens on the demo itself, Save asks for a token that the sidecar rejects.
+- **Load**: `YamlLoaderService` hands the mounted result to `DemoService.load`, and what the browser
+  saved replaces it. Everything downstream, `mountedConfigResult` included, sees that.
+- **Save and backups**: `ConfigWriteService` delegates to `DemoService`, which keeps the
+  configuration and its backups under one `localStorage` key (`dashboard-demo`), so a save is a
+  single write. Retention follows the sidecar, `0` included.
+- **UI**: `AppShellComponent` shows `DemoNoticeComponent`, whose reset removes the key and reloads;
+  configurator texts that mention the server say "this browser".
+
+Status badges only cover the applications of the mounted file: the sidecar does not know what a
+visitor adds.
 
 ## App Status Checks
 
@@ -734,6 +756,7 @@ repository itself.
 | Theme or backgrounds           | `theme.registry.ts`, `ThemeService`, `ThemePickerComponent`, `SettingsService`, dashboard view | Registry-derived lists, precedence and unknown stored values, preview vs commit, storage failures, auto media changes, Save clearing the device choice, background slots, first paint |
 | Search or categories           | `SearchService`, `CategoryService`, `AppService`                           | Local UI state, computed filtering, keyboard behavior                  |
 | Notifications or errors        | Producer, `NotificationService`, `GlobalErrorHandler`                      | One notification owner, safe copy, diagnostics, root toast             |
+| Demo mode                      | `DemoService`, `YamlLoaderService`, `ConfigWriteService`, `server/src/app.ts` | Sidecar rejects with a token set, detection timeout, unusable or blocked storage, retention, `e2e/demo.spec.ts` |
 | Install (PWA) metadata or icons | `public/manifest.webmanifest`, `public/img/icons/`, `index.html`, `nginx.conf` | `pwa.spec.ts` (unit and browser), container MIME type and cache headers |
 | Deployment or config mount     | `angular.json`, Dockerfile, nginx config, `entrypoint.sh`                  | Output path, cache rules, mount path, `/api` proxy, health, multi-arch |
 | Kubernetes manifests           | `deploy/kubernetes/`, `docker-publish.yml`, `scripts/verify-k8s.mjs`       | `kubectl kustomize` + kubeconform, `npm run verify:k8s`, digest pin    |

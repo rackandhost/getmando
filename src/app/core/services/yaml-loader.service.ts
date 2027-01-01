@@ -1,9 +1,21 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { inject, Injectable, signal } from '@angular/core';
-import { catchError, map, Observable, of, retry, shareReplay, tap, throwError, timer } from 'rxjs';
+import {
+  catchError,
+  forkJoin,
+  map,
+  Observable,
+  of,
+  retry,
+  shareReplay,
+  tap,
+  throwError,
+  timer,
+} from 'rxjs';
 
 import { DashboardConfig } from '../models/dashboard.models';
 
+import { DemoService } from './demo.service';
 import { LoggerService } from './logger.service';
 import { NotificationService } from './notification.service';
 import { ParseError, YamlParserService } from './yaml-parser.service';
@@ -21,6 +33,7 @@ export class YamlLoaderService {
   private readonly yamlParser = inject(YamlParserService);
   private readonly logger = inject(LoggerService);
   private readonly notifications = inject(NotificationService);
+  private readonly demo = inject(DemoService);
   /** Where the mounted dashboard YAML is served from. */
   readonly mountedPath = '/config/dashboard.yaml';
   private readonly mountedResultState = signal<MountedConfigResult | undefined>(undefined);
@@ -42,7 +55,21 @@ export class YamlLoaderService {
     return this.mountedRequest;
   }
 
+  /** In the public demo, what this browser saved stands for the mounted file. */
   private fetchMountedConfig(): Observable<MountedConfigResult> {
+    return forkJoin([this.demo.detect(), this.requestMountedFile()]).pipe(
+      map(([isDemo, mounted]): MountedConfigResult => {
+        if (!isDemo) return mounted;
+
+        const saved = this.demo.load(mounted.status === 'valid' ? mounted.config : undefined);
+        return saved ? { status: 'valid', config: saved } : mounted;
+      }),
+      tap((result) => this.mountedResultState.set(result)),
+      shareReplay({ bufferSize: 1, refCount: false }),
+    );
+  }
+
+  private requestMountedFile(): Observable<MountedConfigResult> {
     return this.http.get(this.mountedPath, { responseType: 'text' }).pipe(
       retry({
         count: 3,
@@ -70,8 +97,6 @@ export class YamlLoaderService {
         }
         return of(result);
       }),
-      tap((result) => this.mountedResultState.set(result)),
-      shareReplay({ bufferSize: 1, refCount: false }),
     );
   }
 
