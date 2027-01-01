@@ -180,6 +180,18 @@ describe('BackupListComponent', () => {
     expect(button(/^Restore backup/)).toBeEnabled();
   });
 
+  it('reads a backup again when it is opened after failing to', async () => {
+    service.readBackup.mockReturnValueOnce(of({ status: 'error', message: 'Offline.' }));
+    const { user } = await setup();
+    const newest = () => button(/^31 Dec 2026/);
+    expect(rows()[0]).toHaveTextContent('could not be read');
+
+    await user.click(newest());
+    await user.click(newest());
+
+    await waitFor(() => expect(rows()[0]).toHaveTextContent('1 change'));
+  });
+
   it('marks the backup the draft came from', async () => {
     await setup(READY, SAVED, OLDER);
 

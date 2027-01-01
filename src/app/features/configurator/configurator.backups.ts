@@ -29,7 +29,7 @@ export class ConfiguratorBackups {
   private readonly yamlCodec = inject(YamlCodecService);
 
   private readonly list = signal<readonly BackupInfo[] | null>(null);
-  /** Backup files never change, so each one is read once. */
+  /** Backup files never change, so each one is read once; a failed read is tried again. */
   private readonly contents = signal<ReadonlyMap<string, BackupContent>>(new Map());
   private readonly lockedState = signal(!this.configWrite.hasToken());
 
@@ -52,6 +52,11 @@ export class ConfiguratorBackups {
     this.configWrite.setToken(token);
     this.lockedState.set(false);
     return this.load();
+  }
+
+  /** Reads a file again if it could not be read. */
+  async retry(id: string): Promise<void> {
+    if (this.contents().get(id) === 'unreadable') await this.fetch(id);
   }
 
   /** The file exactly as it was kept, or `undefined` when it cannot be read. */
@@ -82,7 +87,10 @@ export class ConfiguratorBackups {
     }
     this.list.set(result.value);
 
-    const unread = result.value.filter((backup) => !this.contents().has(backup.id));
+    const contents = this.contents();
+    const unread = result.value.filter(
+      ({ id }) => !contents.has(id) || contents.get(id) === 'unreadable',
+    );
     await Promise.all(unread.map((backup) => this.fetch(backup.id)));
   }
 

@@ -85,6 +85,16 @@ describe('ConfiguratorBackups', () => {
     expect(backups.entries()?.map((entry) => entry.content)).toEqual([null, 'unreadable']);
   });
 
+  it('reads again a backup it could not read, on the next listing', async () => {
+    service.readBackup.mockReturnValueOnce(of({ status: 'error', message: 'Offline.' }));
+    const backups = setup();
+
+    await backups.refresh();
+    await backups.refresh();
+
+    expect(backups.entries()?.[0].content).toMatchObject({ categories: [{ id: 'media' }] });
+  });
+
   it('asks the server for nothing without a token, and lists once given one', async () => {
     service.hasToken.mockReturnValue(false);
     const backups = setup();

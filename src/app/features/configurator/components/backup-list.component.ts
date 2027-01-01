@@ -160,7 +160,9 @@ export class BackupListComponent {
   }
 
   protected toggle(id: string): void {
-    this.opened.set(this.openId() === id ? null : id);
+    const opening = this.openId() !== id;
+    this.opened.set(opening ? id : null);
+    if (opening) void this.backups.retry(id);
   }
 
   protected unlock(event: Event): void {
