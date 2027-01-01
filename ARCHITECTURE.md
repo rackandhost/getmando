@@ -377,8 +377,9 @@ or mixed content.
   without `CONFIG_WRITE_TOKEN`, and nginx forwards it with the rest of `/api/`.
 - `AppStatusService` polls that endpoint only while the loaded configuration has at least one
   monitored application, starting and stopping reactively. It learns the cadence from `intervalMs`
-  (floor of 5 seconds), retries a failed poll every 15 seconds up to four times, then stops until
-  the page reloads, keeping the last known statuses.
+  (floor of 5 seconds) and retries a failed poll every 15 seconds up to four times, keeping the last
+  known statuses. After that it clears them, so the badges disappear instead of passing for current,
+  and asks every 5 minutes, and also when the tab is shown again, until the server answers.
 - `AppCardComponent` renders the badge when `healthCheck` is true and a status exists. The badge is
   decorative: the state is part of the card's accessible name, and a check mark versus a cross keeps
   it distinguishable without colour.
