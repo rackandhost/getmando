@@ -26,6 +26,8 @@ export interface OpenOptions {
   theme: string;
   width: number;
   height?: number;
+  /** The sidecar answers as a public demo (`DEMO_MODE`). */
+  demo?: boolean;
   /** Replaces parts of the example configuration before the app loads it. */
   override?: (config: Record<string, unknown>) => void;
 }
@@ -33,7 +35,7 @@ export interface OpenOptions {
 class Dashboard {
   constructor(readonly page: Page) {}
 
-  async open({ route = '/', layout, theme, width, height = 900, override }: OpenOptions) {
+  async open({ route = '/', layout, theme, width, height = 900, demo, override }: OpenOptions) {
     const config = yaml.load(await fs.readFile(EXAMPLE_PATH, 'utf8')) as Record<string, unknown>;
     const settings = config['settings'] as Record<string, unknown>;
     settings['layout'] = layout;
@@ -55,7 +57,9 @@ class Dashboard {
       handler.fulfill({ contentType: 'image/png', body: PIXEL_PNG }),
     );
     await this.page.route('**/api/capabilities', (handler) =>
-      handler.fulfill({ json: { write: true } }),
+      handler.fulfill({
+        json: demo ? { write: false, hasBackups: false, demo: true } : { write: true },
+      }),
     );
     await this.page.route('**/api/status', (handler) =>
       handler.fulfill({ json: { intervalMs: 60_000, apps: {} } }),

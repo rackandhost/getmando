@@ -13,6 +13,7 @@ import {
   ConfigWriteService,
   type ServerCapabilities,
 } from '../../../core/services/config-write.service';
+import { DemoService } from '../../../core/services/demo.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { BackupListComponent } from './backup-list.component';
 
@@ -91,6 +92,20 @@ describe('BackupListComponent', () => {
   const changes = () =>
     within(screen.getByRole('list', { name: 'What restoring changes' })).getAllByRole('listitem');
   const button = (name: RegExp, row = 0) => within(rows()[row]).getByRole('button', { name });
+
+  it('says the backups are in this browser in the demo', async () => {
+    await render(BackupListComponent, {
+      inputs: { capabilities: { ...READY, hasBackups: false }, saved: SAVED },
+      providers: [
+        { provide: ConfigWriteService, useValue: service },
+        { provide: DemoService, useValue: { isDemo: () => true } },
+      ],
+    });
+
+    expect(screen.getByText(/Every save keeps the previous version/)).toHaveTextContent(
+      'in this browser',
+    );
+  });
 
   it.each<[string, ServerCapabilities, RegExp]>([
     ['there are none', { ...READY, hasBackups: false }, /No backups yet/],

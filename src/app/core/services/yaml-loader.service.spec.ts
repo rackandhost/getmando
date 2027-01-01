@@ -3,12 +3,15 @@ import { HttpClient } from '@angular/common/http';
 import { HttpErrorResponse } from '@angular/common/http';
 import { defer, firstValueFrom, of, throwError } from 'rxjs';
 
+import { DemoService } from './demo.service';
 import { YamlLoaderService } from './yaml-loader.service';
 import { YamlParserService } from './yaml-parser.service';
 import { LoggerService } from './logger.service';
 import { NotificationService } from './notification.service';
 
 import { DEFAULT_DASHBOARD_CONFIG } from '../models/dashboard.models';
+
+const demo = { detect: vi.fn(), load: vi.fn() };
 
 describe('YamlLoaderService', () => {
   let service: YamlLoaderService;
@@ -26,6 +29,8 @@ describe('YamlLoaderService', () => {
   let notifications: { warning: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    demo.detect.mockReset().mockReturnValue(of(false));
+    demo.load.mockReset();
     httpClient = {
       get: vi.fn(),
       head: vi.fn(),
@@ -49,6 +54,7 @@ describe('YamlLoaderService', () => {
         { provide: YamlParserService, useValue: yamlParser },
         { provide: LoggerService, useValue: logger },
         { provide: NotificationService, useValue: notifications },
+        { provide: DemoService, useValue: demo },
       ],
     });
 
@@ -214,11 +220,21 @@ describe('YamlLoaderService', () => {
 describe('YamlLoaderService mounted configuration outcome', () => {
   let service: YamlLoaderService;
   let httpClient: { get: ReturnType<typeof vi.fn> };
-  let yamlParser: { parseYamlOrThrow: ReturnType<typeof vi.fn> };
+  let yamlParser: {
+    parseYamlOrThrow: ReturnType<typeof vi.fn>;
+    getDefaultConfig: ReturnType<typeof vi.fn>;
+  };
+  let notifications: { warning: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    demo.detect.mockReset().mockReturnValue(of(false));
+    demo.load.mockReset();
     httpClient = { get: vi.fn() };
-    yamlParser = { parseYamlOrThrow: vi.fn() };
+    yamlParser = {
+      parseYamlOrThrow: vi.fn(),
+      getDefaultConfig: vi.fn(() => DEFAULT_DASHBOARD_CONFIG),
+    };
+    notifications = { warning: vi.fn() };
     TestBed.configureTestingModule({
       providers: [
         YamlLoaderService,
@@ -228,7 +244,8 @@ describe('YamlLoaderService mounted configuration outcome', () => {
           provide: LoggerService,
           useValue: { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
         },
-        { provide: NotificationService, useValue: { warning: vi.fn() } },
+        { provide: NotificationService, useValue: notifications },
+        { provide: DemoService, useValue: demo },
       ],
     });
     service = TestBed.inject(YamlLoaderService);
@@ -303,5 +320,59 @@ describe('YamlLoaderService mounted configuration outcome', () => {
       config: { metadata: { title: 'v2' } },
     });
     expect(httpClient.get).toHaveBeenCalledTimes(2);
+  });
+
+  describe('demo mode', () => {
+    const titled = (title: string) => ({
+      ...DEFAULT_DASHBOARD_CONFIG,
+      metadata: { ...DEFAULT_DASHBOARD_CONFIG.metadata, title },
+    });
+
+    beforeEach(() => {
+      demo.detect.mockReturnValue(of(true));
+      httpClient.get.mockReturnValue(of('yaml-content'));
+      yamlParser.parseYamlOrThrow.mockReturnValue(titled('Mounted'));
+    });
+
+    it('prefers what this browser saved, on the first load and on a refresh', async () => {
+      demo.load.mockReturnValue(titled('Saved here'));
+
+      await expect(firstValueFrom(service.loadDashboardConfig())).resolves.toEqual(
+        titled('Saved here'),
+      );
+      await expect(firstValueFrom(service.refreshMountedConfig())).resolves.toEqual({
+        status: 'valid',
+        config: titled('Saved here'),
+      });
+      expect(demo.load).toHaveBeenCalledWith(titled('Mounted'));
+    });
+
+    it('shows the mounted configuration when nothing is saved', async () => {
+      await expect(firstValueFrom(service.loadDashboardConfig())).resolves.toEqual(
+        titled('Mounted'),
+      );
+    });
+
+    it('shows what was saved even if the mounted file is unavailable', async () => {
+      httpClient.get.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 403, statusText: 'Forbidden' })),
+      );
+      demo.load.mockReturnValue(titled('Saved here'));
+
+      await expect(firstValueFrom(service.loadDashboardConfig())).resolves.toEqual(
+        titled('Saved here'),
+      );
+      expect(notifications.warning).not.toHaveBeenCalled();
+    });
+
+    it('ignores what is saved outside demo mode', async () => {
+      demo.detect.mockReturnValue(of(false));
+      demo.load.mockReturnValue(titled('Saved here'));
+
+      await expect(firstValueFrom(service.loadDashboardConfig())).resolves.toEqual(
+        titled('Mounted'),
+      );
+      expect(demo.load).not.toHaveBeenCalled();
+    });
   });
 });

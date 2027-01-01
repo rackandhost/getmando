@@ -37,6 +37,7 @@ H1, one paragraph, then exactly: `Sub-features`, `How to get to it (user POV)`,
 - [Themes](./theme.md): picker, preview, cancel, persistence.
 - [Configurator](./configurator.md): editing, layout, Save with token, export, read-only.
 - [App status](./app-status.md): UP/DOWN badges from the sidecar.
+- [Demo mode](./demo.md): the public demo, where saves and backups stay in the browser.
 
 Not mapped yet: sticky dock and rail while scrolling (`e2e/dock.spec.ts`), import and download of a
 local YAML, adding, removing and reordering items in the configurator.

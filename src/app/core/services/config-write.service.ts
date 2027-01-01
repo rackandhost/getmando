@@ -4,6 +4,7 @@ import { catchError, map, Observable, of } from 'rxjs';
 
 import { DashboardConfig } from '../models/dashboard.models';
 
+import { DemoService } from './demo.service';
 import { ParseError } from './yaml-parser.service';
 
 export type ConfigWriteResult =
@@ -36,18 +37,22 @@ const TOKEN_STORAGE_KEY = 'config-write-token';
 const CONFIG_WRITE_URL = '/api/config';
 const TOKEN_HEADER = 'X-Config-Token';
 const CAPABILITIES_URL = '/api/capabilities';
+const MISSING_BACKUP: BackupFailure = { status: 'error', message: 'That backup no longer exists.' };
 
 /**
  * POSTs the configurator draft to the write-api sidecar. The shared-secret token has no
  * server-side session to live in, so it's entered once client-side and kept in localStorage; a
  * 401 clears it so the next save prompts for it again (see design.md § Decisions/Auth).
+ *
+ * In the public demo nothing is sent: saves and backups go to `DemoService`, and there is no token.
  */
 @Injectable({ providedIn: 'root' })
 export class ConfigWriteService {
   private readonly http = inject(HttpClient);
+  private readonly demo = inject(DemoService);
 
   hasToken(): boolean {
-    return this.readToken() !== null;
+    return this.demo.isDemo() || this.readToken() !== null;
   }
 
   setToken(token: string): void {
@@ -60,6 +65,11 @@ export class ConfigWriteService {
    * nothing about the token, and Save then reports the real error itself.
    */
   getCapabilities(): Observable<ServerCapabilities> {
+    if (this.demo.isDemo()) {
+      const hasBackups = this.demo.listBackups().length > 0;
+      return of({ reachable: true, write: true, hasBackups });
+    }
+
     return this.http.get<{ write?: unknown; hasBackups?: unknown }>(CAPABILITIES_URL).pipe(
       map((body) => ({
         reachable: typeof body?.hasBackups === 'boolean',
@@ -72,6 +82,8 @@ export class ConfigWriteService {
 
   /** Newest first, as the server orders them. */
   listBackups(): Observable<BackupResult<readonly BackupInfo[]>> {
+    if (this.demo.isDemo()) return of({ status: 'ok', value: this.demo.listBackups() });
+
     return this.withToken((headers) =>
       this.http
         .get<{ backups?: unknown }>(BACKUPS_URL, { headers })
@@ -87,6 +99,11 @@ export class ConfigWriteService {
 
   /** The file exactly as it was kept. */
   readBackup(id: string): Observable<BackupResult<string>> {
+    if (this.demo.isDemo()) {
+      const value = this.demo.readBackup(id);
+      return of(value === undefined ? MISSING_BACKUP : { status: 'ok', value });
+    }
+
     return this.withToken((headers) =>
       this.http
         .get(`${BACKUPS_URL}/${encodeURIComponent(id)}`, { headers, responseType: 'text' })
@@ -95,6 +112,10 @@ export class ConfigWriteService {
   }
 
   deleteBackup(id: string): Observable<BackupResult<void>> {
+    if (this.demo.isDemo()) {
+      return of(this.demo.deleteBackup(id) ? { status: 'ok', value: undefined } : MISSING_BACKUP);
+    }
+
     return this.withToken((headers) =>
       this.http
         .delete(`${BACKUPS_URL}/${encodeURIComponent(id)}`, { headers })
@@ -121,11 +142,19 @@ export class ConfigWriteService {
     }
     return {
       status: 'error',
-      message: status === 404 ? 'That backup no longer exists.' : 'Unable to reach the backups.',
+      message: status === 404 ? MISSING_BACKUP.message : 'Unable to reach the backups.',
     };
   }
 
   save(config: DashboardConfig): Observable<ConfigWriteResult> {
+    if (this.demo.isDemo()) {
+      return of(
+        this.demo.save(config)
+          ? { status: 'saved' }
+          : { status: 'error', message: 'Your changes could not be saved in this browser.' },
+      );
+    }
+
     const token = this.readToken();
     if (!token) {
       return of({ status: 'unauthorized', message: 'No write token is set.' });

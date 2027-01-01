@@ -29,6 +29,7 @@ import { firstValueFrom } from 'rxjs';
 
 import type { DashboardConfig } from '../../../core/models/dashboard.models';
 import { ConfigExportService } from '../../../core/services/config-export.service';
+import { DemoService } from '../../../core/services/demo.service';
 import {
   ConfigWriteService,
   type BackupFailure,
@@ -104,6 +105,7 @@ export class BackupListComponent {
   private readonly injector = inject(Injector);
   private readonly locale = inject(LOCALE_ID);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  protected readonly isDemo = inject(DemoService).isDemo;
 
   /** `undefined` until the server has answered. */
   readonly capabilities = input.required<ServerCapabilities | undefined>();

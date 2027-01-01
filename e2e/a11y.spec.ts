@@ -3,7 +3,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures';
 import { LAYOUTS, ROUTES, THEME_IDS, VIEWPORTS } from './states';
 
-type Overlay = 'none' | 'search' | 'theme-picker';
+/** `demo-reset` opens the app as the public demo, with its notice asking to confirm the reset. */
+type Overlay = 'none' | 'search' | 'theme-picker' | 'demo-reset';
 
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
 
@@ -13,8 +14,8 @@ const cases = ROUTES.flatMap((route) =>
       VIEWPORTS.flatMap((viewport) =>
         // The overlays belong to the dashboard; the configurator has its own, other controls.
         (route === '/'
-          ? (['none', 'search', 'theme-picker'] as Overlay[])
-          : (['none'] as Overlay[])
+          ? (['none', 'search', 'theme-picker', 'demo-reset'] as Overlay[])
+          : (['none', 'demo-reset'] as Overlay[])
         ).map((overlay) => ({ route, layout, theme, viewport, overlay })),
       ),
     ),
@@ -25,7 +26,11 @@ for (const { route, layout, theme, viewport, overlay } of cases) {
   const state = `${route} / ${layout} / ${theme} / ${viewport.width} / ${overlay}`;
 
   test(`has no accessibility violations: ${state}`, async ({ dashboard }) => {
-    await dashboard.open({ route, layout, theme, width: viewport.width, height: viewport.height });
+    const { width, height } = viewport;
+    const demo = overlay === 'demo-reset';
+    await dashboard.open({ route, layout, theme, width, height, demo });
+
+    if (demo) await dashboard.page.getByRole('button', { name: 'Reset demo' }).click();
 
     if (overlay === 'search') {
       await dashboard.page.keyboard.press('/');

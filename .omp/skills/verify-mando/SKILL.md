@@ -24,6 +24,7 @@ Prerequisites, once: `npm install`, `npm --prefix server install`, and a Chromiu
 $h launch                # seeded config, Save enabled (token `verify-token`)
 $h launch --no-token     # read-only deployment: Save disabled, every write 401
 $h launch --no-config    # first run: no dashboard.yaml mounted
+$h launch --demo         # public demo (DEMO_MODE): writes stay in the browser, token rejected
 ```
 
 It builds (into the run's own directory, not `dist/`), picks two free ports and returns once the
@@ -48,8 +49,8 @@ $h run <id> /tmp/my-check.mjs             # your own, for the change at hand
 $h all                                    # every shipped scenario, as CI does; evidence in .verify/all/
 ```
 
-`all` launches what each scenario needs: a first line `// launch: --no-token` or `--no-config` asks for
-that instance. A new shipped scenario needs nothing else to run in CI.
+`all` launches what each scenario needs: a first line `// launch: --no-token`, `--no-config` or `--demo`
+asks for that instance. A new shipped scenario needs nothing else to run in CI.
 
 `run` first restores the seed config (`e2e/verify/seed.yaml`), opens a fresh browser (1440x900, dark
 system scheme, reduced motion, empty storage) and calls the file's default export:

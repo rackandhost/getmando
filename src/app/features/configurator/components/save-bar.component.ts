@@ -114,6 +114,8 @@ export class SaveBarComponent {
   readonly restoredFrom = input<RestoredBackup | null>(null);
   /** Whether the next save keeps the current file as a backup. */
   readonly makesBackup = input(false);
+  /** In the public demo saves stay in the browser, and the texts say so. */
+  readonly demo = input(false);
   readonly save = output<void>();
   readonly discard = output<void>();
   readonly confirmToken = output<string>();
@@ -128,15 +130,18 @@ export class SaveBarComponent {
   });
 
   protected readonly detail = computed(() => {
+    const demo = this.demo();
     if (this.dirty()) {
-      return this.makesBackup()
-        ? 'Saving keeps the current file as a backup'
-        : 'Nothing reaches the server until you save';
+      if (this.makesBackup()) {
+        return `Saving keeps the current ${demo ? 'version' : 'file'} as a backup`;
+      }
+      return demo ? 'Nothing is kept until you save' : 'Nothing reaches the server until you save';
     }
-    if (!this.justSaved()) return 'Everything matches dashboard.yaml';
-    return this.makesBackup()
-      ? 'The previous version is now the latest backup'
-      : 'dashboard.yaml is up to date';
+    if (!this.justSaved()) {
+      return `Everything matches ${demo ? 'what this browser has saved' : 'dashboard.yaml'}`;
+    }
+    if (this.makesBackup()) return 'The previous version is now the latest backup';
+    return demo ? 'Saved in this browser' : 'dashboard.yaml is up to date';
   });
 
   private readonly saveButton = viewChild.required<ElementRef<HTMLButtonElement>>('saveButton');

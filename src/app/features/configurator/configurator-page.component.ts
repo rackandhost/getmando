@@ -36,6 +36,7 @@ import {
   ConfigWriteService,
   type ServerCapabilities,
 } from '../../core/services/config-write.service';
+import { DemoService } from '../../core/services/demo.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { ThemeService } from '../../core/services/theme.service';
@@ -135,6 +136,7 @@ export class ConfiguratorPageComponent {
   private readonly appService = inject(AppService);
   private readonly configExport = inject(ConfigExportService);
   private readonly configWrite = inject(ConfigWriteService);
+  protected readonly isDemo = inject(DemoService).isDemo;
   private readonly settingsService = inject(SettingsService);
   private readonly themeService = inject(ThemeService);
   private readonly notifications = inject(NotificationService);
@@ -509,10 +511,11 @@ export class ConfiguratorPageComponent {
     if (result.status === 'saved') {
       // Edits made while the request was in flight were not sent.
       if (this.draft() === sent) this.store.markSaved();
+      const saved = this.isDemo()
+        ? 'Configuration saved in this browser.'
+        : 'Configuration saved to the server.';
       this.notifications.success(
-        keepsBackup
-          ? 'Configuration saved. The previous version is now the latest backup.'
-          : 'Configuration saved to the server.',
+        keepsBackup ? 'Configuration saved. The previous version is now the latest backup.' : saved,
       );
       // A saved default that differs from the live one replaces this device's own choice, so the page
       // shows what was just saved. The choice goes before the refresh, which then delivers the new default.

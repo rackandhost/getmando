@@ -6,6 +6,7 @@ import { DEFAULT_DASHBOARD_CONFIG } from '../models/dashboard.models';
 
 import type { Mock } from 'vitest';
 import { ConfigWriteService } from './config-write.service';
+import { DemoService } from './demo.service';
 
 describe('ConfigWriteService', () => {
   let service: ConfigWriteService;
@@ -176,5 +177,84 @@ describe('ConfigWriteService', () => {
         });
       },
     );
+  });
+
+  describe('demo mode', () => {
+    const config = {
+      ...DEFAULT_DASHBOARD_CONFIG,
+      categories: [{ id: 'media', name: 'Media' }],
+      applications: [
+        {
+          id: 'plex',
+          name: 'Plex',
+          description: '',
+          url: 'https://plex.example.test',
+          icon: { type: 'name' as const, value: 'plex' },
+          category: 'media',
+          openNewTab: true,
+          tags: [],
+          favorite: false,
+          healthCheck: false,
+        },
+      ],
+    };
+    const renamed = { ...config, metadata: { ...config.metadata, title: 'Mine' } };
+
+    beforeEach(async () => {
+      httpClient.get.mockReturnValue(of({ demo: true }));
+      const demo = TestBed.inject(DemoService);
+      await firstValueFrom(demo.detect());
+      demo.load(config);
+      httpClient.get.mockClear();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('saves in the browser, with no token and no request', async () => {
+      expect(service.hasToken()).toBe(true);
+
+      await expect(firstValueFrom(service.save(renamed))).resolves.toEqual({ status: 'saved' });
+
+      expect(TestBed.inject(DemoService).load(config)?.metadata.title).toBe('Mine');
+      expect(httpClient.post).not.toHaveBeenCalled();
+    });
+
+    it('says when the browser refuses to keep it', async () => {
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('quota');
+      });
+
+      await expect(firstValueFrom(service.save(renamed))).resolves.toEqual({
+        status: 'error',
+        message: 'Your changes could not be saved in this browser.',
+      });
+    });
+
+    it('lists, reads and deletes the browser backups without requests', async () => {
+      await firstValueFrom(service.save(renamed));
+
+      await expect(firstValueFrom(service.getCapabilities())).resolves.toEqual({
+        reachable: true,
+        write: true,
+        hasBackups: true,
+      });
+      const listed = await firstValueFrom(service.listBackups());
+      const id = listed.status === 'ok' ? listed.value[0].id : '';
+      await expect(firstValueFrom(service.readBackup(id))).resolves.toMatchObject({
+        status: 'ok',
+        value: expect.stringContaining('Plex'),
+      });
+      await expect(firstValueFrom(service.deleteBackup(id))).resolves.toMatchObject({
+        status: 'ok',
+      });
+      await expect(firstValueFrom(service.readBackup(id))).resolves.toMatchObject({
+        status: 'error',
+      });
+      await expect(firstValueFrom(service.deleteBackup(id))).resolves.toMatchObject({
+        status: 'error',
+      });
+      expect(httpClient.get).not.toHaveBeenCalled();
+      expect(httpClient.delete).not.toHaveBeenCalled();
+    });
   });
 });
