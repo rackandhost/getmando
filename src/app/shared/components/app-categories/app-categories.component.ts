@@ -11,7 +11,6 @@ import { SearchTriggerComponent } from '../search-trigger/search-trigger.compone
 
 @Component({
   selector: 'app-categories',
-  standalone: true,
   imports: [CommonModule, HorizontalNavDirective, NgIcon, SearchTriggerComponent],
   viewProviders: [provideIcons({ heroStarSolid })],
   templateUrl: 'app-categories.component.html',

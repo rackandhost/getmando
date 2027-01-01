@@ -2,13 +2,7 @@ import { computed, Injectable, inject } from '@angular/core';
 
 import { version } from '../../../../package.json';
 
-import {
-  DashboardConfig,
-  SelfhostedApp,
-  APP_CATEGORY,
-  BOOKMARKS_CATEGORY,
-  FAVORITES_CATEGORY,
-} from '../models/dashboard.models';
+import { DashboardConfig, SelfhostedApp, BOOKMARKS_CATEGORY } from '../models/dashboard.models';
 
 import { ConfigService } from './config.service';
 import { SearchService } from './search.service';
@@ -80,35 +74,5 @@ export class AppService {
    */
   setSelectedCategory(categoryId: string): void {
     this.categoryService.setSelectedCategory(categoryId);
-  }
-
-  /**
-   * Get app by ID
-   * @param appId - Application ID
-   * @returns Application or undefined
-   */
-  getAppById(appId: string): SelfhostedApp | undefined {
-    if (!this.config) return;
-
-    return this.config.applications.find((app) => app.id === appId);
-  }
-
-  /**
-   * Get apps by category
-   * @param categoryId - Category ID
-   * @returns Array of applications
-   */
-  getAppsByCategory(categoryId: string): SelfhostedApp[] {
-    if (!this.config) return [];
-
-    if (categoryId === APP_CATEGORY.id) {
-      return this.config.applications;
-    }
-
-    if (categoryId === FAVORITES_CATEGORY.id) {
-      return this.config.applications.filter((app) => app.favorite);
-    }
-
-    return this.config.applications.filter((app) => app.category === categoryId);
   }
 }

@@ -55,6 +55,16 @@ export function normalizeNameToId(name: string): string {
     .replace(ID_SEPARATORS_PATTERN, '-');
 }
 
+/** `prefix-N` for a new item: IDs are unique across the whole dashboard, and deleting leaves gaps. */
+function freeId(draft: ConfiguratorDraft, prefix: string, size: number): string {
+  const used = new Set(
+    [...draft.categories, ...draft.applications, ...draft.bookmarks].map(({ id }) => id),
+  );
+  let number = size + 1;
+  while (used.has(`${prefix}-${number}`)) number++;
+  return `${prefix}-${number}`;
+}
+
 function cloneConfig(config: ConfiguratorDraft): ConfiguratorDraft {
   return {
     metadata: { ...config.metadata },
@@ -296,7 +306,7 @@ export class ConfiguratorStore {
       ...draft,
       categories: [
         ...draft.categories,
-        { id: `category-${draft.categories.length + 1}`, name: 'New category' },
+        { id: freeId(draft, 'category', draft.categories.length), name: 'New category' },
       ],
     }));
   }
@@ -307,7 +317,7 @@ export class ConfiguratorStore {
       applications: [
         ...draft.applications,
         {
-          id: `application-${draft.applications.length + 1}`,
+          id: freeId(draft, 'application', draft.applications.length),
           name: 'New application',
           description: '',
           url: 'https://example.com',
@@ -328,7 +338,7 @@ export class ConfiguratorStore {
       bookmarks: [
         ...draft.bookmarks,
         {
-          id: `bookmark-${draft.bookmarks.length + 1}`,
+          id: freeId(draft, 'bookmark', draft.bookmarks.length),
           name: 'New bookmark',
           description: '',
           url: 'https://example.com',
