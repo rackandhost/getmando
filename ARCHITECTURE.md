@@ -597,7 +597,7 @@ workflow runs `npm audit --omit=dev --audit-level=critical` for the app and for 
 The `docker` job builds the whole `Dockerfile` for `linux/amd64` (nothing is pushed; the multi-arch
 build stays in `docker-publish.yml` on `main`), starts the container without a write token or a config
 mount, and requires `/health` and then `/api/capabilities` through nginx to answer
-`{"write":false,"hasBackups":false}` within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
+`{"write":false,"hasBackups":false,"demo":false}` within 30 seconds each, which proves the sidecar bundle exists and starts. It then writes `.bak` and
 `.tmp` files beside a `dashboard.yaml` in the container and requires nginx to serve only the YAML. It
 prints the container logs on failure.
 The `changes` job runs first and `scripts/ci-scope.mjs` decides whether `test`, `docker` and `browser`

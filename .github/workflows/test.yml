@@ -216,10 +216,10 @@ jobs:
         run: |
           for attempt in $(seq 1 30); do
             body=$(curl -fsS http://localhost:8080/api/capabilities || true)
-            if [ "$body" = '{"write":false,"hasBackups":false}' ]; then exit 0; fi
+            if [ "$body" = '{"write":false,"hasBackups":false,"demo":false}' ]; then exit 0; fi
             sleep 1
           done
-          echo "expected {\"write\":false,\"hasBackups\":false} from /api/capabilities, got: ${body}" >&2
+          echo "expected {\"write\":false,\"hasBackups\":false,\"demo\":false} from /api/capabilities, got: ${body}" >&2
           exit 1
 
       # The config directory also holds files next to the YAML (backups/, .tmp, an old .bak): only
