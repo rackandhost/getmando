@@ -6,6 +6,7 @@ import {
   DashboardConfigSchema,
   DashboardSettingsSchema,
   DEFAULT_DASHBOARD_CONFIG,
+  toCanonicalYaml,
 } from './dashboard.models';
 
 const validConfig = (): DashboardConfig => ({
@@ -26,6 +27,15 @@ const validConfig = (): DashboardConfig => ({
       healthCheck: false,
     },
   ],
+});
+
+describe('toCanonicalYaml', () => {
+  it('writes a field the schema outputs without being told about it', () => {
+    const config = DashboardConfigSchema.parse(validConfig());
+    const extended = { ...config, metadata: { ...config.metadata, subtitle: 'New field' } };
+
+    expect(toCanonicalYaml(extended)).toContain('  subtitle: New field\n');
+  });
 });
 
 describe('DashboardConfigSchema semantic validation', () => {

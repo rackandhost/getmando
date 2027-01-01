@@ -1,10 +1,9 @@
 import Fastify, { FastifyError, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { dump } from 'js-yaml';
 
 import {
   computeConfigVersion,
   DashboardConfigSchema,
-  omitBlankBackgroundImages,
+  toCanonicalYaml,
 } from '../../src/app/core/models/dashboard.models';
 
 import { deleteBackup, listBackups, readBackup } from './backups';
@@ -153,11 +152,7 @@ export function buildApp({
       return reply.code(400).send({ status: 'invalid', errors });
     }
 
-    const canonicalConfig = {
-      ...result.data,
-      settings: omitBlankBackgroundImages(result.data.settings),
-    };
-    const yamlContent = dump(canonicalConfig, { lineWidth: -1, noRefs: true, sortKeys: false });
+    const yamlContent = toCanonicalYaml(result.data);
 
     const ifMatch = request.headers['if-match'];
     const createOnly = request.headers['if-none-match'] === '*';

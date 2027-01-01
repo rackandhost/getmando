@@ -312,8 +312,8 @@ nginx. It exposes three routes; `POST /api/config` writes the configuration:
 2. The body is validated with the shared `DashboardConfigSchema`. Failures return
    `400 {status: 'invalid', errors}` in the same `ParseError` shape the browser uses; an oversized
    body returns `413`.
-3. A valid config is normalized with `omitBlankBackgroundImages` (shared with the browser export so
-   Save and Copy/Download never disagree) and dumped to YAML. An `If-Match: "<version>"` header
+3. A valid config is turned into YAML by `toCanonicalYaml`, the same function the browser export
+   calls, so Save and Copy/Download write the same text. An `If-Match: "<version>"` header
    (or `If-None-Match: *`, for no file) is checked against the file in the same queued step as the
    write; when it does not hold, the answer is `412 {status: 'conflict', version}` (`null` without a
    file) and nothing changes. A request with neither header overwrites. A `200` carries the new

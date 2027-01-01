@@ -227,8 +227,9 @@ module.exports = tseslint.config(
     },
   },
   {
-    // The sidecar bundles this one file to share the schema; it must stay free of Angular, rxjs and
-    // the rest of the app. The theme registry is the only app file it may import besides zod.
+    // The sidecar bundles this one file to share the schema and the YAML format; it must stay free of
+    // Angular, rxjs and the rest of the app. The theme registry is the only app file it may import;
+    // zod and js-yaml are sidecar dependencies too.
     files: ['src/app/core/models/dashboard.models.ts'],
     rules: {
       'no-restricted-imports': [
@@ -236,9 +237,9 @@ module.exports = tseslint.config(
         {
           patterns: [
             {
-              regex: '^(?!zod$|\\.\\./themes/theme\\.registry$)',
+              regex: '^(?!zod$|js-yaml$|\\.\\./themes/theme\\.registry$)',
               message:
-                'dashboard.models.ts is bundled by the sidecar: import only zod and the theme registry.',
+                'dashboard.models.ts is bundled by the sidecar: import only zod, js-yaml and the theme registry.',
             },
           ],
         },

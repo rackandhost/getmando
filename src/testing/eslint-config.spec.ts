@@ -183,10 +183,10 @@ describe('eslint configuration', () => {
       }
     });
 
-    it('accepts the shared schema importing zod and the theme registry', async () => {
+    it('accepts the shared schema importing zod, js-yaml and the theme registry', async () => {
       expect(
         await lintRuleIds(
-          "import { z } from 'zod';\nimport { DEFAULT_THEME } from '../themes/theme.registry';\n",
+          "import { dump } from 'js-yaml';\nimport { z } from 'zod';\nimport { DEFAULT_THEME } from '../themes/theme.registry';\n",
           'src/app/core/models/dashboard.models.ts',
         ),
       ).not.toContain(restricted);
