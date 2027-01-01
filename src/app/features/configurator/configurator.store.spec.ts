@@ -375,6 +375,43 @@ describe('ConfiguratorStore', () => {
     );
   });
 
+  describe('the version the draft was made from', () => {
+    const loaded: MountedConfigResult = { status: 'valid', config: validConfig, version: 'v1' };
+    const enter = (result: MountedConfigResult) => {
+      mountedConfigResult.set(result);
+      return TestBed.runInInjectionContext(() => new ConfiguratorStore());
+    };
+
+    it('stays with the draft when the file is read again or the content is replaced', () => {
+      const entered = enter(loaded);
+      mountedConfigResult.set({ status: 'valid', config: validConfig, version: 'v2' });
+      entered.replaceDraft(validConfig);
+
+      expect(entered.baseVersion).toBe('v1');
+
+      entered.discard();
+      expect(entered.baseVersion).toBe('v2');
+    });
+
+    it.each<[MountedConfigResult, string | null]>([
+      [{ status: 'missing' }, null],
+      [{ status: 'unavailable', message: 'down' }, null],
+      [{ status: 'invalid', errors: [], version: 'bad1' }, 'bad1'],
+    ])('is the one of the file, or none, when it is %j', (result, version) => {
+      expect(enter(result).baseVersion).toBe(version);
+    });
+
+    it('follows a conflict until the draft is rebased on the server version', () => {
+      const entered = enter(loaded);
+      entered.conflict.set({ version: 'v2' });
+
+      entered.rebase('v2');
+
+      expect(entered.baseVersion).toBe('v2');
+      expect(entered.conflict()).toBeNull();
+    });
+  });
+
   describe('renaming a category', () => {
     const twoCategories: DashboardConfig = {
       ...validConfig,

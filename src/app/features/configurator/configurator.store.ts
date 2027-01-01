@@ -15,7 +15,10 @@ import {
 import { NotificationService } from '../../core/services/notification.service';
 import { ParseError } from '../../core/services/yaml-parser.service';
 import { YamlCodecService } from '../../core/services/yaml-codec.service';
-import { YamlLoaderService } from '../../core/services/yaml-loader.service';
+import {
+  type MountedConfigResult,
+  YamlLoaderService,
+} from '../../core/services/yaml-loader.service';
 
 import { describeChanges } from './config-diff';
 
@@ -35,6 +38,11 @@ const ITEMS_PER_ROW_SCHEMA = DashboardSettingsSchema.shape.itemsPerRow;
 export interface RestoredBackup {
   readonly id: string;
   readonly createdAt: string;
+}
+
+/** What the server's file has to be for this result's draft to replace it (see `ConfigWriteService.save`). */
+function findBaseVersion(result: MountedConfigResult | undefined): string | null | undefined {
+  return result?.status === 'valid' || result?.status === 'invalid' ? result.version : null;
 }
 
 export function normalizeNameToId(name: string): string {
@@ -140,6 +148,9 @@ export class ConfiguratorStore {
   readonly restoredFrom = signal<RestoredBackup | null>(null);
   /** The draft was just saved and nothing has touched it since. */
   readonly justSaved = signal(false);
+  /** The last save was refused because the server's file had changed; `version` is the new one. */
+  readonly conflict = signal<{ readonly version: string | null } | null>(null);
+  private draftBaseVersion?: string | null;
   /**
    * The applications of the category being renamed. While its name is typed the ID passes through
    * empty and other categories' IDs, so it cannot find them again. Valid until another edit.
@@ -180,8 +191,20 @@ export class ConfiguratorStore {
     }
   }
 
+  /** The version of the file the draft was made from, which a save may replace. */
+  get baseVersion(): string | null | undefined {
+    return this.draftBaseVersion;
+  }
+
+  /** The draft now replaces `version`: after a save, or when the user chooses to overwrite it. */
+  rebase(version: string | null | undefined): void {
+    this.draftBaseVersion = version;
+    this.conflict.set(null);
+  }
+
   private applySavedConfig(): boolean {
     const mountedConfig = this.yamlLoader.mountedConfigResult();
+    this.rebase(findBaseVersion(mountedConfig));
     if (mountedConfig?.status !== 'valid') return false;
 
     this.draftState.set(cloneConfig(blankDefaultBackgroundImages(mountedConfig.config)));

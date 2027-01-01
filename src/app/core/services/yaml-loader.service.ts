@@ -13,7 +13,7 @@ import {
   timer,
 } from 'rxjs';
 
-import { DashboardConfig } from '../models/dashboard.models';
+import { computeConfigVersion, type DashboardConfig } from '../models/dashboard.models';
 
 import { DemoService } from './demo.service';
 import { LoggerService } from './logger.service';
@@ -21,9 +21,14 @@ import { NotificationService } from './notification.service';
 import { ParseError, YamlParserService } from './yaml-parser.service';
 
 export type MountedConfigResult =
-  | { readonly status: 'valid'; readonly config: DashboardConfig }
+  /** `version` identifies the file that was read (see `computeConfigVersion`); the demo's saves have none. */
+  | { readonly status: 'valid'; readonly config: DashboardConfig; readonly version?: string }
   | { readonly status: 'missing' }
-  | { readonly status: 'invalid'; readonly errors: readonly ParseError[] }
+  | {
+      readonly status: 'invalid';
+      readonly errors: readonly ParseError[];
+      readonly version?: string;
+    }
   | { readonly status: 'unavailable'; readonly message: string };
 
 /** Loads the mounted dashboard YAML while preserving its startup outcome for the configurator. */
@@ -55,8 +60,16 @@ export class YamlLoaderService {
     return this.mountedRequest;
   }
 
+  /** Like a refresh, but a file that cannot be fetched this time keeps the previous outcome. */
+  rereadMountedConfig(): Observable<MountedConfigResult> {
+    this.mountedRequest = this.fetchMountedConfig({ keepWhenUnavailable: true });
+    return this.mountedRequest;
+  }
+
   /** In the public demo, what this browser saved stands for the mounted file. */
-  private fetchMountedConfig(): Observable<MountedConfigResult> {
+  private fetchMountedConfig({
+    keepWhenUnavailable = false,
+  } = {}): Observable<MountedConfigResult> {
     return forkJoin([this.demo.detect(), this.requestMountedFile()]).pipe(
       map(([isDemo, mounted]): MountedConfigResult => {
         if (!isDemo) return mounted;
@@ -64,12 +77,16 @@ export class YamlLoaderService {
         const saved = this.demo.load(mounted.status === 'valid' ? mounted.config : undefined);
         return saved ? { status: 'valid', config: saved } : mounted;
       }),
-      tap((result) => this.mountedResultState.set(result)),
+      tap((result) => {
+        const keep = keepWhenUnavailable && result.status === 'unavailable';
+        if (!keep || !this.mountedResultState()) this.mountedResultState.set(result);
+      }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
   }
 
   private requestMountedFile(): Observable<MountedConfigResult> {
+    let version: string | undefined;
     return this.http.get(this.mountedPath, { responseType: 'text' }).pipe(
       retry({
         count: 3,
@@ -79,10 +96,15 @@ export class YamlLoaderService {
             : throwError(() => error),
       }),
       tap(() => this.logger.debug('[YamlLoader] YAML content loaded successfully')),
-      map((content) => ({
-        status: 'valid' as const,
-        config: this.yamlParser.parseYamlOrThrow(content),
-      })),
+      map((content) => {
+        // Before parsing: an invalid file has a version too, and saving over it must name it.
+        version = computeConfigVersion(content);
+        return {
+          status: 'valid' as const,
+          config: this.yamlParser.parseYamlOrThrow(content),
+          version,
+        };
+      }),
       tap(({ config }) =>
         this.logger.info('[YamlLoader] Dashboard config loaded:', {
           title: config.metadata.title,
@@ -91,7 +113,7 @@ export class YamlLoaderService {
         }),
       ),
       catchError((error: unknown) => {
-        const result = this.toMountedResult(error);
+        const result = this.toMountedResult(error, version);
         if (result.status !== 'missing') {
           this.logger.error('[YamlLoader] Failed to load dashboard config:', error);
         }
@@ -123,7 +145,7 @@ export class YamlLoaderService {
     );
   }
 
-  private toMountedResult(error: unknown): MountedConfigResult {
+  private toMountedResult(error: unknown, version: string | undefined): MountedConfigResult {
     if (error instanceof HttpErrorResponse && error.status === 404) return { status: 'missing' };
     if (error instanceof HttpErrorResponse) {
       return { status: 'unavailable', message: 'The saved configuration is unavailable.' };
@@ -131,6 +153,7 @@ export class YamlLoaderService {
     return {
       status: 'invalid',
       errors: [{ path: [], message: error instanceof Error ? error.message : 'Invalid YAML.' }],
+      version,
     };
   }
 

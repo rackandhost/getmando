@@ -49,6 +49,47 @@ describe('ConfigWriteService', () => {
     });
   });
 
+  it.each([
+    ['the version it was loaded from', 'abc12345', { 'If-Match': '"abc12345"' }],
+    ['no file at all', null, { 'If-None-Match': '*' }],
+  ])('asks the server to replace only %s', async (_case, baseVersion, precondition) => {
+    service.setToken('shared-secret');
+    httpClient.post.mockReturnValue(of({ status: 'saved' }));
+
+    await firstValueFrom(service.save(DEFAULT_DASHBOARD_CONFIG, baseVersion));
+
+    expect(httpClient.post).toHaveBeenCalledWith('/api/config', DEFAULT_DASHBOARD_CONFIG, {
+      headers: { 'X-Config-Token': 'shared-secret', ...precondition },
+    });
+  });
+
+  it('reports the version the server now has after a save', async () => {
+    service.setToken('shared-secret');
+    httpClient.post.mockReturnValue(of({ status: 'saved', version: 'def67890' }));
+
+    await expect(firstValueFrom(service.save(DEFAULT_DASHBOARD_CONFIG))).resolves.toEqual({
+      status: 'saved',
+      version: 'def67890',
+    });
+  });
+
+  it.each(['def67890', null])(
+    'maps a 412 response to a conflict with version %s',
+    async (version) => {
+      service.setToken('shared-secret');
+      httpClient.post.mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ status: 412, error: { status: 'conflict', version } }),
+        ),
+      );
+
+      await expect(
+        firstValueFrom(service.save(DEFAULT_DASHBOARD_CONFIG, 'abc12345')),
+      ).resolves.toEqual({ status: 'conflict', version });
+      expect(service.hasToken()).toBe(true);
+    },
+  );
+
   it('maps a successful response to saved', async () => {
     service.setToken('shared-secret');
     httpClient.post.mockReturnValue(of({ status: 'saved' }));

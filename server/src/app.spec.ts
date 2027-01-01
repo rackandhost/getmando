@@ -1,10 +1,12 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { load } from 'js-yaml';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+
+import { computeConfigVersion } from '../../src/app/core/models/dashboard.models';
 
 import { buildApp } from './app';
 import { CachedAppStatus, StatusPoller } from './status-poller';
@@ -251,7 +253,7 @@ describe('POST /api/config — schema validation and write', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ status: 'saved' });
+    expect(response.json()).toEqual({ status: 'saved', version: expect.any(String) });
 
     const written = load(await readFile(targetPath, 'utf8'));
     expect(written).toMatchObject({
@@ -502,6 +504,107 @@ describe('POST /api/config — body size limit and malformed JSON', () => {
     expect(body.status).toBe('invalid');
     expect(body.errors).toEqual([expect.objectContaining({ path: [] })]);
     await expect(readFile(targetPath, 'utf8')).rejects.toThrow(/ENOENT/);
+  });
+});
+
+describe('POST /api/config — saving over the version that was loaded', () => {
+  let dir: string;
+  let targetPath: string;
+
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'config-write-api-'));
+    targetPath = join(dir, 'dashboard.yaml');
+  });
+
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  const save = (app: ReturnType<typeof buildApp>, precondition: Record<string, string> = {}) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/config',
+      headers: { 'x-config-token': token, ...precondition },
+      payload: validConfig,
+    });
+  const onDisk = 'metadata:\n  title: Café\n';
+  const ifMatches = (content: string) => ({ 'if-match': `"${computeConfigVersion(content)}"` });
+
+  it('writes when the file is still the one that was loaded, and names the new version', async () => {
+    await writeFile(targetPath, onDisk);
+
+    const response = await save(
+      buildApp({ configWriteToken: token, targetPath }),
+      ifMatches(onDisk),
+    );
+
+    expect(response.statusCode).toBe(200);
+    const written = await readFile(targetPath, 'utf8');
+    expect(response.json()).toEqual({ status: 'saved', version: computeConfigVersion(written) });
+  });
+
+  it('accepts a file with a BOM, which the browser drops when it reads it', async () => {
+    await writeFile(targetPath, `\uFEFF${onDisk}`);
+
+    const response = await save(
+      buildApp({ configWriteToken: token, targetPath }),
+      ifMatches(onDisk),
+    );
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it.each([
+    ['the file changed', () => ifMatches('metadata:\n  title: Older\n')],
+    ['a file appeared', () => ({ 'if-none-match': '*' })],
+  ])('refuses when %s, keeping the file and making no backup', async (_case, precondition) => {
+    await writeFile(targetPath, onDisk);
+
+    const response = await save(buildApp({ configWriteToken: token, targetPath }), precondition());
+
+    expect(response.statusCode).toBe(412);
+    expect(response.json()).toEqual({ status: 'conflict', version: computeConfigVersion(onDisk) });
+    await expect(readFile(targetPath, 'utf8')).resolves.toBe(onDisk);
+    await expect(readdir(dir)).resolves.toEqual(['dashboard.yaml']);
+  });
+
+  it('refuses a save made from a file that is gone', async () => {
+    const response = await save(
+      buildApp({ configWriteToken: token, targetPath }),
+      ifMatches(onDisk),
+    );
+
+    expect(response.statusCode).toBe(412);
+    expect(response.json()).toEqual({ status: 'conflict', version: null });
+    await expect(readdir(dir)).resolves.toEqual([]);
+  });
+
+  it('creates the file when none was loaded and none exists', async () => {
+    const response = await save(buildApp({ configWriteToken: token, targetPath }), {
+      'if-none-match': '*',
+    });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('lets only one of two saves made from the same version through', async () => {
+    await writeFile(targetPath, onDisk);
+    const app = buildApp({ configWriteToken: token, targetPath });
+
+    const responses = await Promise.all([
+      save(app, ifMatches(onDisk)),
+      save(app, ifMatches(onDisk)),
+    ]);
+
+    expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 412]);
+  });
+
+  it('still overwrites for a request without a precondition', async () => {
+    await writeFile(targetPath, onDisk);
+
+    const response = await save(buildApp({ configWriteToken: token, targetPath }));
+
+    expect(response.statusCode).toBe(200);
   });
 });
 

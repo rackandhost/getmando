@@ -1,6 +1,7 @@
 import { THEME_SETTINGS } from '../themes/theme.registry';
 
 import {
+  computeConfigVersion,
   DashboardConfig,
   DashboardConfigSchema,
   DashboardSettingsSchema,
@@ -285,6 +286,16 @@ describe('DashboardSettingsSchema theme', () => {
     for (const theme of THEME_SETTINGS) {
       expect(DashboardConfigSchema.safeParse(withSettings({ theme })).success).toBe(true);
     }
+  });
+});
+
+describe('computeConfigVersion', () => {
+  it('tells two texts apart and ignores a byte order mark', () => {
+    const text = 'metadata:\n  title: Café\n';
+
+    expect(computeConfigVersion(text)).toMatch(/^[0-9a-f]{8}$/);
+    expect(computeConfigVersion(`\uFEFF${text}`)).toBe(computeConfigVersion(text));
+    expect(computeConfigVersion(`${text} `)).not.toBe(computeConfigVersion(text));
   });
 });
 

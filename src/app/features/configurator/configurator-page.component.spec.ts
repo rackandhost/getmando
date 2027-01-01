@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { computed, signal, type WritableSignal } from '@angular/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { NEVER, Observable, of } from 'rxjs';
+import { NEVER, Observable, of, Subject } from 'rxjs';
 
 import {
   DashboardConfig,
@@ -105,12 +105,16 @@ describe('ConfiguratorPageComponent', () => {
   const yamlLoader = {
     mountedPath: '/config/dashboard.yaml',
     refreshMountedConfig: vi.fn<() => Observable<MountedConfigResult>>(),
+    rereadMountedConfig: vi.fn<() => Observable<MountedConfigResult>>(),
   };
   const isDirty = signal(false);
   const canReloadSavedConfig = signal(false);
   const savedConfig = signal<DashboardConfig | undefined>(undefined);
 
   const store = {
+    baseVersion: 'v1' as string | null | undefined,
+    conflict: signal<{ version: string | null } | null>(null),
+    rebase: vi.fn(),
     draft,
     isDirty,
     canReloadSavedConfig,
@@ -175,6 +179,7 @@ describe('ConfiguratorPageComponent', () => {
       of({ reachable: true, write: true, hasBackups: false }),
     );
     yamlLoader.refreshMountedConfig.mockReturnValue(of({ status: 'unavailable', message: 'n/a' }));
+    yamlLoader.rereadMountedConfig.mockReturnValue(of({ status: 'unavailable', message: 'n/a' }));
   });
 
   function defaultProviders() {
@@ -637,7 +642,7 @@ describe('ConfiguratorPageComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Save token & save' }));
 
     expect(configWrite.setToken).toHaveBeenCalledWith('shared-secret');
-    expect(configWrite.save).toHaveBeenCalledWith(draft());
+    expect(configWrite.save).toHaveBeenCalledWith(draft(), 'v1');
     await waitFor(() => expect(store.markSaved).toHaveBeenCalledOnce());
     expect(notifications.success).toHaveBeenCalledWith('Configuration saved to the server.');
     expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
@@ -656,7 +661,7 @@ describe('ConfiguratorPageComponent', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
-    await waitFor(() => expect(configWrite.save).toHaveBeenCalledWith(draft()));
+    await waitFor(() => expect(configWrite.save).toHaveBeenCalledWith(draft(), 'v1'));
     await waitFor(() => expect(store.markSaved).toHaveBeenCalledOnce());
     expect(appService.initializeConfig).not.toHaveBeenCalled();
   });
@@ -1683,6 +1688,7 @@ describe('ConfiguratorPageComponent', () => {
                 },
               }),
               refreshMountedConfig: yamlLoader.refreshMountedConfig,
+              rereadMountedConfig: yamlLoader.rereadMountedConfig,
             },
           },
           { provide: LoggerService, useValue: logger },
@@ -1810,6 +1816,7 @@ describe('ConfiguratorPageComponent', () => {
                 },
               }),
               refreshMountedConfig: yamlLoader.refreshMountedConfig,
+              rereadMountedConfig: yamlLoader.rereadMountedConfig,
             },
           },
           { provide: LoggerService, useValue: logger },
@@ -1864,6 +1871,7 @@ describe('ConfiguratorPageComponent', () => {
                 config: { ...draft(), settings: { ...draft().settings, theme } },
               }),
               refreshMountedConfig: yamlLoader.refreshMountedConfig,
+              rereadMountedConfig: yamlLoader.rereadMountedConfig,
             },
           },
           { provide: LoggerService, useValue: logger },
@@ -2131,6 +2139,128 @@ describe('ConfiguratorPageComponent', () => {
       expect(clearPreference).toHaveBeenCalledOnce();
       expect(clearPreference.mock.invocationCallOrder[0]).toBeLessThan(
         appService.initializeConfig.mock.invocationCallOrder[0],
+      );
+    });
+  });
+
+  describe('when the server configuration changed since it was loaded', () => {
+    const titled = (title: string, version: string): MountedConfigResult => ({
+      status: 'valid',
+      config: { ...draft(), metadata: { ...draft().metadata, title } },
+      version,
+    });
+    const mounted = signal<MountedConfigResult>(titled('Loaded', 'v1'));
+    const serverNowHas = (result: MountedConfigResult) =>
+      yamlLoader.rereadMountedConfig.mockImplementation(() => {
+        mounted.set(result);
+        return of(result);
+      });
+
+    const setup = async () => {
+      configWrite.hasToken.mockReturnValue(true);
+      const view = await render(ConfiguratorPageComponent, {
+        providers: [
+          ...defaultProviders().filter(
+            ({ provide }) => provide !== ConfiguratorStore && provide !== YamlLoaderService,
+          ),
+          {
+            provide: YamlLoaderService,
+            useValue: {
+              mountedPath: '/config/dashboard.yaml',
+              mountedConfigResult: mounted,
+              refreshMountedConfig: yamlLoader.refreshMountedConfig,
+              rereadMountedConfig: yamlLoader.rereadMountedConfig,
+            },
+          },
+          ...exportProviders(),
+          ConfiguratorStore,
+        ],
+      });
+      return { view, user: userEvent.setup() };
+    };
+    const title = () => screen.getByRole('textbox', { name: 'Dashboard title' });
+    const edit = async (user: UserEvent, value: string) => {
+      await user.clear(title());
+      await user.type(title(), value);
+    };
+    const save = (user: UserEvent) => user.click(screen.getByRole('button', { name: 'Save' }));
+
+    beforeEach(() => {
+      mounted.set(titled('Loaded', 'v1'));
+      yamlCodec.serialize.mockReturnValue('');
+    });
+
+    it('starts from what the server has when it is entered', async () => {
+      serverNowHas(titled('Newer', 'v2'));
+
+      await setup();
+
+      await waitFor(() => expect(title()).toHaveValue('Newer'));
+    });
+
+    it('keeps edits made before the file was read again', async () => {
+      const reread = new Subject<MountedConfigResult>();
+      yamlLoader.rereadMountedConfig.mockReturnValue(reread);
+      const { view, user } = await setup();
+      await edit(user, 'Mine');
+
+      mounted.set(titled('Newer', 'v2'));
+      reread.next(titled('Newer', 'v2'));
+      reread.complete();
+      await view.fixture.whenStable();
+
+      expect(title()).toHaveValue('Mine');
+    });
+
+    it('saves nothing and offers both ways out, then overwrites from the server version', async () => {
+      const { view, user } = await setup();
+      await edit(user, 'Mine');
+      serverNowHas(titled('Theirs', 'v2'));
+      configWrite.save.mockReturnValueOnce(of({ status: 'conflict', version: 'v2' }));
+
+      await save(user);
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent('Not saved');
+      expect(alert).toHaveTextContent('kept as a backup');
+      expect(title()).toHaveValue('Mine');
+      await expectNoAxeViolations(view.container);
+      configWrite.save.mockReturnValueOnce(of({ status: 'saved', version: 'v3' }));
+
+      await user.click(screen.getByRole('button', { name: 'Overwrite' }));
+
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+      expect(configWrite.save.mock.lastCall?.[1]).toBe('v2');
+      await edit(user, 'Mine again');
+      configWrite.save.mockReturnValueOnce(of({ status: 'saved', version: 'v4' }));
+      await save(user);
+      expect(configWrite.save.mock.lastCall?.[1]).toBe('v3');
+    });
+
+    it('drops the edits for the server version when asked to', async () => {
+      const { user } = await setup();
+      await edit(user, 'Mine');
+      serverNowHas(titled('Theirs', 'v2'));
+      configWrite.save.mockReturnValueOnce(of({ status: 'conflict', version: 'v2' }));
+      await save(user);
+
+      await user.click(await screen.findByRole('button', { name: 'Load the server version' }));
+
+      await waitFor(() => expect(title()).toHaveValue('Theirs'));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('keeps the draft when the server version cannot be loaded', async () => {
+      const { user } = await setup();
+      await edit(user, 'Mine');
+      configWrite.save.mockReturnValueOnce(of({ status: 'conflict', version: 'v2' }));
+      await save(user);
+
+      await user.click(await screen.findByRole('button', { name: 'Load the server version' }));
+
+      expect(title()).toHaveValue('Mine');
+      expect(notifications.error).toHaveBeenLastCalledWith(
+        'The configuration on the server could not be loaded. Your draft is unchanged.',
       );
     });
   });

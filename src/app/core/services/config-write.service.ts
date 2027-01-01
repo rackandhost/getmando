@@ -8,7 +8,10 @@ import { DemoService } from './demo.service';
 import { ParseError } from './yaml-parser.service';
 
 export type ConfigWriteResult =
-  | { readonly status: 'saved' }
+  /** `version` names what the server now holds; the demo has none. */
+  | { readonly status: 'saved'; readonly version?: string }
+  /** The server's file is not the one the draft was made from; `null` when it is gone. */
+  | { readonly status: 'conflict'; readonly version: string | null }
   | { readonly status: 'invalid'; readonly errors: readonly ParseError[] }
   | { readonly status: 'unauthorized' | 'error'; readonly message: string };
 
@@ -146,7 +149,11 @@ export class ConfigWriteService {
     };
   }
 
-  save(config: DashboardConfig): Observable<ConfigWriteResult> {
+  /**
+   * `baseVersion` is what the server's file must still be for the save to replace it: that version,
+   * `null` for no file at all, or `undefined` to replace whatever is there.
+   */
+  save(config: DashboardConfig, baseVersion?: string | null): Observable<ConfigWriteResult> {
     if (this.demo.isDemo()) {
       return of(
         this.demo.save(config)
@@ -160,8 +167,15 @@ export class ConfigWriteService {
       return of({ status: 'unauthorized', message: 'No write token is set.' });
     }
 
-    return this.http.post(CONFIG_WRITE_URL, config, { headers: { [TOKEN_HEADER]: token } }).pipe(
-      map((): ConfigWriteResult => ({ status: 'saved' })),
+    const headers: Record<string, string> = { [TOKEN_HEADER]: token };
+    if (baseVersion === null) headers['If-None-Match'] = '*';
+    else if (baseVersion !== undefined) headers['If-Match'] = `"${baseVersion}"`;
+
+    return this.http.post<{ version?: unknown }>(CONFIG_WRITE_URL, config, { headers }).pipe(
+      map((body): ConfigWriteResult => {
+        const version = typeof body?.version === 'string' ? body.version : undefined;
+        return { status: 'saved', version };
+      }),
       catchError((error: unknown) => of(this.toResult(error))),
     );
   }
@@ -174,6 +188,11 @@ export class ConfigWriteService {
     if (error.status === 401) {
       this.clearToken();
       return { status: 'unauthorized', message: 'The write token was rejected.' };
+    }
+
+    if (error.status === 412) {
+      const version = typeof error.error?.version === 'string' ? error.error.version : null;
+      return { status: 'conflict', version };
     }
 
     if (error.status === 400 && Array.isArray(error.error?.errors)) {

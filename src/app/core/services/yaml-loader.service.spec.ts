@@ -9,7 +9,7 @@ import { YamlParserService } from './yaml-parser.service';
 import { LoggerService } from './logger.service';
 import { NotificationService } from './notification.service';
 
-import { DEFAULT_DASHBOARD_CONFIG } from '../models/dashboard.models';
+import { computeConfigVersion, DEFAULT_DASHBOARD_CONFIG } from '../models/dashboard.models';
 
 const demo = { detect: vi.fn(), load: vi.fn() };
 
@@ -257,10 +257,12 @@ describe('YamlLoaderService mounted configuration outcome', () => {
     await expect(firstValueFrom(service.loadMountedConfig())).resolves.toEqual({
       status: 'valid',
       config: DEFAULT_DASHBOARD_CONFIG,
+      version: computeConfigVersion('yaml-content'),
     });
     expect(service.mountedConfigResult()).toEqual({
       status: 'valid',
       config: DEFAULT_DASHBOARD_CONFIG,
+      version: computeConfigVersion('yaml-content'),
     });
   });
 
@@ -282,6 +284,7 @@ describe('YamlLoaderService mounted configuration outcome', () => {
     await expect(firstValueFrom(service.loadMountedConfig())).resolves.toEqual({
       status: 'invalid',
       errors: [{ path: [], message: 'invalid YAML' }],
+      version: computeConfigVersion('invalid-content'),
     });
   });
 
@@ -320,6 +323,39 @@ describe('YamlLoaderService mounted configuration outcome', () => {
       config: { metadata: { title: 'v2' } },
     });
     expect(httpClient.get).toHaveBeenCalledTimes(2);
+  });
+
+  describe('the version of the file', () => {
+    it('comes with a valid configuration and with an invalid one', async () => {
+      httpClient.get.mockReturnValue(of('yaml-content'));
+      yamlParser.parseYamlOrThrow.mockReturnValueOnce(DEFAULT_DASHBOARD_CONFIG);
+
+      await expect(firstValueFrom(service.refreshMountedConfig())).resolves.toMatchObject({
+        status: 'valid',
+        version: computeConfigVersion('yaml-content'),
+      });
+
+      yamlParser.parseYamlOrThrow.mockImplementationOnce(() => {
+        throw new Error('bad');
+      });
+
+      await expect(firstValueFrom(service.refreshMountedConfig())).resolves.toMatchObject({
+        status: 'invalid',
+        version: computeConfigVersion('yaml-content'),
+      });
+    });
+
+    it('keeps the previous outcome when reading it again fails', async () => {
+      httpClient.get.mockReturnValueOnce(of('yaml-content'));
+      yamlParser.parseYamlOrThrow.mockReturnValueOnce(DEFAULT_DASHBOARD_CONFIG);
+      await firstValueFrom(service.loadMountedConfig());
+      httpClient.get.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })));
+
+      await expect(firstValueFrom(service.rereadMountedConfig())).resolves.toMatchObject({
+        status: 'unavailable',
+      });
+      expect(service.mountedConfigResult()).toMatchObject({ status: 'valid' });
+    });
   });
 
   describe('demo mode', () => {

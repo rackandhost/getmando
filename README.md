@@ -347,6 +347,9 @@ a user account — anyone who knows it (or who already has write access to your 
 changes, and it's not a substitute for keeping the dashboard off the public internet or behind your
 own access control.
 
+If `dashboard.yaml` changed since the editor loaded it (another tab, another device or an edit by
+hand), Save writes nothing and asks whether to load the server's version or overwrite it.
+
 Valid configurations must use IDs that are unique across categories, applications, and bookmarks.
 Application `category` values must refer to an existing category ID, and category IDs must not be
 `apps`, `bookmarks`, or `favorites` because those are reserved virtual categories. Exported YAML is

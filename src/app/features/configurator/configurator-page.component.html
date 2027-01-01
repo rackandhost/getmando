@@ -345,6 +345,8 @@
 
     <app-save-bar
       [changes]="store.unsavedCount()"
+      [conflict]="store.conflict()"
+      [keepsBackups]="draft().settings.backups > 0"
       [demo]="isDemo()"
       [dirty]="store.isDirty()"
       [justSaved]="store.justSaved()"
@@ -354,6 +356,8 @@
       [tokenNeeded]="tokenNeeded()"
       [writeEnabled]="writeEnabled()"
       (cancelToken)="tokenNeeded.set(false)"
+      (loadServer)="loadServerVersion()"
+      (overwrite)="overwriteServer()"
       (confirmToken)="confirmToken($event)"
       (discard)="discardChanges()"
       (save)="saveToServer()"

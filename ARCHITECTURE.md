@@ -222,7 +222,17 @@ consumes. It changes nothing on its own; the only write path is the explicit Sav
 
 `ConfiguratorStore` (provided per route) holds a `ConfiguratorDraft` signal plus `isDirty` and
 `validationErrors`. The draft starts from the saved configuration when `mountedConfigResult()` is
-`valid`, and empty otherwise. The `Data` section replaces it:
+`valid`, and empty otherwise. The app may have loaded that long ago, so on entering the page calls
+`YamlLoaderService.rereadMountedConfig()` and the draft follows the file unless it was already
+edited; a file that cannot be fetched keeps the previous outcome.
+
+**Saving over what was loaded.** The loader names each file it reads with `computeConfigVersion`
+(`dashboard.models.ts`, shared with the sidecar; a change detector, not a security measure). The
+store keeps the version its draft was made from (`baseVersion`), which Import and restoring a backup
+do not change, and Save sends it. If the file is another one by then, nothing is written: the save bar
+offers to load the server's version or to overwrite it (`ConfiguratorStore.conflict` and `rebase`).
+
+The `Data` section replaces the draft:
 
 - **Start empty** — a blank draft, unsaved if it replaces a saved configuration.
 - **Reload saved** — offered only when there is a valid saved configuration; discards the edits.
@@ -294,7 +304,11 @@ nginx. It exposes three routes; `POST /api/config` writes the configuration:
    `400 {status: 'invalid', errors}` in the same `ParseError` shape the browser uses; an oversized
    body returns `413`.
 3. A valid config is normalized with `omitBlankBackgroundImages` (shared with the browser export so
-   Save and Copy/Download never disagree) and dumped to YAML.
+   Save and Copy/Download never disagree) and dumped to YAML. An `If-Match: "<version>"` header
+   (or `If-None-Match: *`, for no file) is checked against the file in the same queued step as the
+   write; when it does not hold, the answer is `412 {status: 'conflict', version}` (`null` without a
+   file) and nothing changes. A request with neither header overwrites. A `200` carries the new
+   `version`.
 4. `writeConfigAtomically` writes `dashboard.yaml.tmp`, fsyncs it, copies an existing and different
    file to `backups/dashboard-YYYYMMDD-HHMMSS-<hash>.yaml` (UTC), renames the temp file into place
    and prunes the oldest copies beyond `settings.backups` (`0` makes and deletes none). Saves and
@@ -621,7 +635,7 @@ failed, and uploads `verify-evidence/` (screenshots, ARIA snapshots, traces, log
 Unlike the rest of `e2e/` nothing is stubbed: each instance is the production build, the real sidecar
 writing a throwaway `dashboard.yaml`, and `serve.mjs` standing in for nginx. Each file of
 `e2e/verify/scenarios/` is a user journey (dashboard, first run, search, theme, configurator Save and
-rejected token, read-only, status badges); its first line `// launch: …` picks the instance it needs.
+rejected token, save conflict, read-only, status badges); its first line `// launch: …` picks the instance it needs.
 `browser` is a required status check on `develop` and `main`, so a failing scenario blocks the merge.
 A console error fails a scenario unless the scenario provokes it and says so with
 `run.expectConsoleError(pattern)`, which also fails if the error never appears.

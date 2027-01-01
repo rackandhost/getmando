@@ -1,5 +1,7 @@
 import * as fsp from 'node:fs/promises';
 
+import { computeConfigVersion } from '../../src/app/core/models/dashboard.models';
+
 import { createBackup, isFsError, pruneBackups } from './backups';
 
 export interface WriteOptions {
@@ -14,6 +16,12 @@ async function readIfExists(path: string): Promise<Buffer | undefined> {
     if (isFsError(error, 'ENOENT')) return undefined;
     throw error;
   }
+}
+
+/** The version of the file on disk, or `null` when there is none. */
+export async function readConfigVersion(targetPath: string): Promise<string | null> {
+  const current = await readIfExists(targetPath);
+  return current ? computeConfigVersion(current.toString('utf8')) : null;
 }
 
 /**
