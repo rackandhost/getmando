@@ -61,6 +61,8 @@ COPY --from=server-builder /server/node_modules /app/node_modules
 
 # Copy nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# Outside conf.d: nginx would load it there as a configuration of its own.
+COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
 
 # Starts the sidecar in the background, then execs nginx as the foreground process
 COPY entrypoint.sh /entrypoint.sh

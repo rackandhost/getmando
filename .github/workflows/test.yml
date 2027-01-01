@@ -240,6 +240,23 @@ jobs:
             fi
           done
 
+      # A `location` with its own `add_header` inherits none from `server`, so each one is asked.
+      - name: Check the security headers
+        run: |
+          failed=0
+          for url in / /configure /index.html /manifest.webmanifest /favicon.ico \
+            /config/dashboard.yaml /health /api/capabilities; do
+            headers=$(curl -sS -D - -o /dev/null "http://localhost:8080${url}" | tr -d '\r')
+            for header in 'X-Frame-Options: SAMEORIGIN' 'X-Content-Type-Options: nosniff' \
+              'Referrer-Policy: no-referrer-when-downgrade'; do
+              if ! grep -qixF "$header" <<< "$headers"; then
+                echo "${url} does not send ${header}" >&2
+                failed=1
+              fi
+            done
+          done
+          exit "$failed"
+
       - name: Container logs
         if: failure()
         run: docker logs getmando-smoke

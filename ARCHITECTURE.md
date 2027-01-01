@@ -723,7 +723,8 @@ manifest (served as `application/manifest+json`) are not cached. `/config/dashbo
 match, so no other file of the config directory is served) aliases `/app/config/dashboard.yaml`,
 `/api/` is proxied to the sidecar on `127.0.0.1:3000`, `/health` returns HTTP 200, and hidden files are denied. The default
 public YAML is part of a local Angular build, but the container location expects the mounted
-runtime file. `ENTRYPOINT` is `tini -- /entrypoint.sh`, which backgrounds the sidecar and execs
+runtime file. The security headers live in [security-headers.conf](security-headers.conf): a
+`location` with its own `add_header` inherits none, so each of those includes it again. `ENTRYPOINT` is `tini -- /entrypoint.sh`, which backgrounds the sidecar and execs
 nginx as the foreground process.
 
 On pushes to `main`, the Docker workflow builds `linux/amd64` and `linux/arm64` images and publishes
