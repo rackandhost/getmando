@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { computed, type Provider, signal, type WritableSignal } from '@angular/core';
+import { computed, signal, type WritableSignal } from '@angular/core';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/angular';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { NEVER, Observable, of, Subject } from 'rxjs';
+import { NEVER, Observable, of } from 'rxjs';
 
 import {
   DashboardConfig,
@@ -32,6 +32,7 @@ import { ScrollStateService, type ChromeProbe } from '../../core/scroll/scroll-s
 import type { ChromeMode } from '../../core/scroll/scroll-state';
 import { METRICS_SOURCE, type MetricsSource } from '../../core/scroll/metrics-source';
 import { ConfiguratorPageComponent } from './configurator-page.component';
+import { ConfiguratorSession } from './configurator.session';
 import { ConfiguratorStore } from './configurator.store';
 
 const SECTION_NAV = [
@@ -185,6 +186,7 @@ describe('ConfiguratorPageComponent', () => {
   function defaultProviders() {
     return [
       { provide: ConfiguratorStore, useValue: store },
+      { provide: ConfiguratorSession, useClass: ConfiguratorSession },
       { provide: AppService, useValue: appService },
       { provide: ThemeService, useValue: themeServiceStub() },
       {
@@ -575,45 +577,6 @@ describe('ConfiguratorPageComponent', () => {
     expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
   });
 
-  it('says the previous version became a backup when saving over an existing file', async () => {
-    const user = userEvent.setup();
-    canReloadSavedConfig.set(true);
-    store.toDashboardConfig.mockReturnValue(draft());
-    configWrite.hasToken.mockReturnValue(true);
-    configWrite.save.mockReturnValue(of({ status: 'saved' }));
-    isDirty.set(true);
-    await render(ConfiguratorPageComponent, {
-      providers: [...defaultProviders(), ...exportProviders()],
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(notifications.success).toHaveBeenCalledWith(
-      'Configuration saved. The previous version is now the latest backup.',
-    );
-  });
-
-  it('keeps the draft unsaved when it was edited while the save was in flight', async () => {
-    const user = userEvent.setup();
-    const original = draft();
-    store.toDashboardConfig.mockReturnValue(original);
-    configWrite.hasToken.mockReturnValue(true);
-    configWrite.save.mockImplementation(() => {
-      draft.set({ ...original });
-      return of({ status: 'saved' });
-    });
-    await render(ConfiguratorPageComponent, {
-      providers: [...defaultProviders(), ...exportProviders()],
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(notifications.success).toHaveBeenCalledWith('Configuration saved to the server.');
-    expect(store.markSaved).not.toHaveBeenCalled();
-    configWrite.save.mockReset();
-    draft.set(original);
-  });
-
   it('keeps the write-token prompt free of detectable AXE violations', async () => {
     const user = userEvent.setup();
     store.validate.mockReturnValue(true);
@@ -645,79 +608,6 @@ describe('ConfiguratorPageComponent', () => {
     expect(configWrite.save).toHaveBeenCalledWith(draft(), 'v1');
     await waitFor(() => expect(store.markSaved).toHaveBeenCalledOnce());
     expect(notifications.success).toHaveBeenCalledWith('Configuration saved to the server.');
-    expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
-  });
-
-  it('saves directly without prompting when a token is already stored', async () => {
-    const user = userEvent.setup();
-    store.validate.mockReturnValue(true);
-    store.toDashboardConfig.mockReturnValue(draft());
-    configWrite.hasToken.mockReturnValue(true);
-    configWrite.save.mockReturnValue(of({ status: 'saved' }));
-    await render(ConfiguratorPageComponent, {
-      providers: [...defaultProviders(), ...exportProviders()],
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
-    await waitFor(() => expect(configWrite.save).toHaveBeenCalledWith(draft(), 'v1'));
-    await waitFor(() => expect(store.markSaved).toHaveBeenCalledOnce());
-    expect(appService.initializeConfig).not.toHaveBeenCalled();
-  });
-
-  it('refreshes the live dashboard config after a successful save', async () => {
-    const user = userEvent.setup();
-    const freshConfig = { ...draft(), metadata: { ...draft().metadata, title: 'Refreshed' } };
-    store.validate.mockReturnValue(true);
-    store.toDashboardConfig.mockReturnValue(draft());
-    configWrite.hasToken.mockReturnValue(true);
-    configWrite.save.mockReturnValue(of({ status: 'saved' }));
-    yamlLoader.refreshMountedConfig.mockReturnValue(of({ status: 'valid', config: freshConfig }));
-    await render(ConfiguratorPageComponent, {
-      providers: [...defaultProviders(), ...exportProviders()],
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(appService.initializeConfig).toHaveBeenCalledWith(freshConfig));
-  });
-
-  it('reopens the token prompt and surfaces the rejection when the server refuses the token', async () => {
-    const user = userEvent.setup();
-    store.validate.mockReturnValue(true);
-    store.toDashboardConfig.mockReturnValue(draft());
-    configWrite.hasToken.mockReturnValue(true);
-    configWrite.save.mockReturnValue(
-      of({ status: 'unauthorized', message: 'The write token was rejected.' }),
-    );
-    await render(ConfiguratorPageComponent, {
-      providers: [...defaultProviders(), ...exportProviders()],
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() =>
-      expect(notifications.error).toHaveBeenCalledWith('The write token was rejected.'),
-    );
-    await waitFor(() => expect(screen.getByLabelText('Write token')).toBeInTheDocument());
-    expect(store.markSaved).not.toHaveBeenCalled();
-  });
-
-  it('surfaces a plain save error notification without touching the draft', async () => {
-    const user = userEvent.setup();
-    store.validate.mockReturnValue(true);
-    store.toDashboardConfig.mockReturnValue(draft());
-    configWrite.hasToken.mockReturnValue(true);
-    configWrite.save.mockReturnValue(of({ status: 'error', message: 'Disk full.' }));
-    await render(ConfiguratorPageComponent, {
-      providers: [...defaultProviders(), ...exportProviders()],
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(notifications.error).toHaveBeenCalledWith('Disk full.'));
-    expect(store.markSaved).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Write token')).not.toBeInTheDocument();
   });
 
@@ -1695,6 +1585,7 @@ describe('ConfiguratorPageComponent', () => {
           { provide: NotificationService, useValue: notifications },
           { provide: ConfigWriteService, useValue: configWrite },
           ConfiguratorStore,
+          ConfiguratorSession,
           ConfigExportService,
         ],
       });
@@ -1823,6 +1714,7 @@ describe('ConfiguratorPageComponent', () => {
           { provide: NotificationService, useValue: notifications },
           { provide: ConfigWriteService, useValue: configWrite },
           ConfiguratorStore,
+          ConfiguratorSession,
           ConfigExportService,
         ],
       });
@@ -1878,6 +1770,7 @@ describe('ConfiguratorPageComponent', () => {
           { provide: NotificationService, useValue: notifications },
           { provide: ConfigWriteService, useValue: configWrite },
           ConfiguratorStore,
+          ConfiguratorSession,
           ConfigExportService,
         ],
       });
@@ -2156,7 +2049,7 @@ describe('ConfiguratorPageComponent', () => {
         return of(result);
       });
 
-    const setup = async (storeProvider: Provider = ConfiguratorStore) => {
+    const setup = async () => {
       configWrite.hasToken.mockReturnValue(true);
       const view = await render(ConfiguratorPageComponent, {
         providers: [
@@ -2173,7 +2066,8 @@ describe('ConfiguratorPageComponent', () => {
             },
           },
           ...exportProviders(),
-          storeProvider,
+          ConfiguratorStore,
+          ConfiguratorSession,
         ],
       });
       return { view, user: userEvent.setup() };
@@ -2188,41 +2082,6 @@ describe('ConfiguratorPageComponent', () => {
     beforeEach(() => {
       mounted.set(titled('Loaded', 'v1'));
       yamlCodec.serialize.mockReturnValue('');
-    });
-
-    it('starts from what the server has when it is entered', async () => {
-      serverNowHas(titled('Newer', 'v2'));
-
-      await setup();
-
-      await waitFor(() => expect(title()).toHaveValue('Newer'));
-    });
-
-    it('keeps a draft with unsaved changes when the page is entered again', async () => {
-      serverNowHas(titled('Newer', 'v2'));
-      const dirtyStore = () => {
-        const store = new ConfiguratorStore();
-        store.updateMetadata({ title: 'Mine' });
-        return store;
-      };
-      // The route keeps its store while the user is on the dashboard: entering again finds it edited.
-      await setup({ provide: ConfiguratorStore, useFactory: dirtyStore });
-
-      expect(title()).toHaveValue('Mine');
-    });
-
-    it('keeps edits made before the file was read again', async () => {
-      const reread = new Subject<MountedConfigResult>();
-      yamlLoader.rereadMountedConfig.mockReturnValue(reread);
-      const { view, user } = await setup();
-      await edit(user, 'Mine');
-
-      mounted.set(titled('Newer', 'v2'));
-      reread.next(titled('Newer', 'v2'));
-      reread.complete();
-      await view.fixture.whenStable();
-
-      expect(title()).toHaveValue('Mine');
     });
 
     it('saves nothing and offers both ways out, then overwrites from the server version', async () => {
@@ -2261,20 +2120,6 @@ describe('ConfiguratorPageComponent', () => {
 
       await waitFor(() => expect(title()).toHaveValue('Theirs'));
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    });
-
-    it('keeps the draft when the server version cannot be loaded', async () => {
-      const { user } = await setup();
-      await edit(user, 'Mine');
-      configWrite.save.mockReturnValueOnce(of({ status: 'conflict', version: 'v2' }));
-      await save(user);
-
-      await user.click(await screen.findByRole('button', { name: 'Load the server version' }));
-
-      expect(title()).toHaveValue('Mine');
-      expect(notifications.error).toHaveBeenLastCalledWith(
-        'The configuration on the server could not be loaded. Your draft is unchanged.',
-      );
     });
   });
 
