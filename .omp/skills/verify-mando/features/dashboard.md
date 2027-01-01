@@ -10,6 +10,8 @@ category, favorites or bookmarks. With no configuration file it shows built-in d
 - `dash-virtual` `Favorites`, `Apps` and `Bookmarks` appear according to config.
 - `dash-links` each card is a link to its app, in a new tab when configured.
 - `dash-first-run` no mounted YAML: defaults, no warning.
+- `dash-icons` applications with automatic initials each get their own icon.
+- `dash-background` a background image whose name has spaces or parentheses is applied.
 
 ## How to get to it (user POV)
 
@@ -25,7 +27,11 @@ Preconditions:
 - **Identity and filters.** Run `$h run <id> scenarios/dashboard.mjs`. Heading `Mando Verify`; category
   buttons in order Favorites, Apps, Bookmarks, Media, Network; the pressed one shows only its cards.
 - **First run.** Run `$h run <id> scenarios/first-run.mjs`. `GET /config/dashboard.yaml` is 404, the
-  heading is `Mando`, no toast, and the configurator offers no `Load mounted YAML`.
+  heading is `Mando`, no toast, the dashboard says it is empty, and the configurator offers `Start empty`
+  but no `Reload saved`.
+- **Icons and background.** No shipped scenario: rewrite `run.configPath` before `page.goto` (empty
+  `initials` values, a `darkBackgroundImage` with spaces) and compare the `<img>` sources and the
+  `#app-background` style.
 
 ## Gotchas
 

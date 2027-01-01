@@ -9,6 +9,8 @@ browser only reads `GET /api/status`.
 - `status-down` a network failure or timeout is DOWN.
 - `status-name` the state is part of the card link and search option names.
 - `status-private` `/api/status` carries only status and time per app id.
+- `status-recovery` after four failed retries the badges are hidden; it asks every 5 minutes and when
+  the tab is shown again, until an answer brings them back.
 
 ## How to get to it (user POV)
 
@@ -24,6 +26,8 @@ Preconditions:
 - **Badges.** Run `$h run <id> scenarios/app-status.mjs`. Links `Up Service, online` and `Down Service,
   offline`, the same states in search, and an API body with only `up` and `down`, each with `status`
   and `checkedAt`. Proof: `api-status.json`.
+- **Recovery.** No shipped scenario; the timings are in `app-status.service.spec.ts`. By hand it takes
+  over a minute of failing `/api/status`; intercepting that request is a stand-in, so say you did.
 
 ## Gotchas
 
