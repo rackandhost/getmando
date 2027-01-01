@@ -9,7 +9,6 @@ import {
   inject,
   Injector,
   input,
-  linkedSignal,
   LOCALE_ID,
   output,
   signal,
@@ -25,33 +24,20 @@ import {
   heroLockClosed,
   heroTrash,
 } from '@ng-icons/heroicons/outline';
-import { firstValueFrom } from 'rxjs';
 
 import type { DashboardConfig } from '../../../core/models/dashboard.models';
 import { ConfigExportService } from '../../../core/services/config-export.service';
+import type { BackupInfo, ServerCapabilities } from '../../../core/services/config-write.service';
 import { DemoService } from '../../../core/services/demo.service';
-import {
-  ConfigWriteService,
-  type BackupFailure,
-  type BackupInfo,
-  type ServerCapabilities,
-} from '../../../core/services/config-write.service';
-import { NotificationService } from '../../../core/services/notification.service';
-import { YamlCodecService } from '../../../core/services/yaml-codec.service';
-import { describeChanges, type ConfigChange } from '../config-diff';
+import { compareBackup, type BackupComparison } from '../config-diff';
+import { ConfiguratorBackups } from '../configurator.backups';
 import type { RestoredBackup } from '../configurator.store';
 import { BackupChangesComponent } from './backup-changes.component';
 
-/** A backup as read: its configuration, `null` when it is not valid, or `unreadable`. */
-type Content = DashboardConfig | null | 'unreadable';
-
-interface Row extends BackupInfo {
+interface Row extends BackupInfo, BackupComparison {
   /** `30 Dec 2026, 18:42:12`, which tells rows apart in the buttons' names. */
   readonly label: string;
   readonly ago: string;
-  readonly summary: string;
-  readonly changes: readonly ConfigChange[];
-  readonly note: string | null;
 }
 
 const MINUTE = 60_000;
@@ -93,15 +79,15 @@ function ago(createdAt: string, now: Date): string {
       heroTrash,
     }),
   ],
+  // Its own instance: what the server holds is asked again on every visit to the page.
+  providers: [ConfiguratorBackups],
   templateUrl: 'backup-list.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
 })
 export class BackupListComponent {
-  private readonly configWrite = inject(ConfigWriteService);
+  private readonly backups = inject(ConfiguratorBackups);
   private readonly configExport = inject(ConfigExportService);
-  private readonly notifications = inject(NotificationService);
-  private readonly yamlCodec = inject(YamlCodecService);
   private readonly injector = inject(Injector);
   private readonly locale = inject(LOCALE_ID);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -119,14 +105,6 @@ export class BackupListComponent {
   readonly restored = output<RestoredBackup & { readonly content: string }>();
   readonly deleted = output<void>();
 
-  /** The token may arrive from Save: it is looked at again whenever the server is asked again. */
-  protected readonly unlocked = linkedSignal({
-    source: this.capabilities,
-    computation: () => this.configWrite.hasToken(),
-  });
-  private readonly list = signal<readonly BackupInfo[] | null>(null);
-  /** Backup files never change, so each one is read once. */
-  private readonly contents = signal<ReadonlyMap<string, Content>>(new Map());
   /** `undefined` leaves the newest open, `null` none. */
   private readonly opened = signal<string | null | undefined>(undefined);
   protected readonly confirming = signal<string | null>(null);
@@ -138,20 +116,19 @@ export class BackupListComponent {
     if (!server.reachable) return 'unreachable';
     if (!server.write) return 'off';
     if (!server.hasBackups) return 'empty';
-    if (!this.unlocked()) return 'locked';
-    return this.list()?.length === 0 ? 'empty' : 'list';
+    if (this.backups.locked()) return 'locked';
+    return this.backups.entries()?.length === 0 ? 'empty' : 'list';
   });
 
   protected readonly rows = computed<readonly Row[]>(() => {
     const saved = this.saved();
-    const contents = this.contents();
     const now = new Date();
 
-    return (this.list() ?? []).map((backup) => ({
+    return (this.backups.entries() ?? []).map(({ content, ...backup }) => ({
       ...backup,
       label: formatDate(backup.createdAt, 'd MMM y, HH:mm:ss', this.locale),
       ago: ago(backup.createdAt, now),
-      ...this.compare(saved, contents.get(backup.id)),
+      ...compareBackup(saved, content),
     }));
   });
 
@@ -163,7 +140,7 @@ export class BackupListComponent {
   /** How full the retention is, or `null` when nothing limits it. */
   protected readonly meter = computed(() => {
     const keep = this.saved()?.settings.backups;
-    const count = this.list()?.length;
+    const count = this.backups.entries()?.length;
     if (this.view() !== 'list' || !keep || count === undefined) return null;
 
     const slots = keep > MAX_SLOTS ? [] : Array.from({ length: keep }, (_, index) => index < count);
@@ -176,8 +153,8 @@ export class BackupListComponent {
     // A save or a deletion changes what the server holds, and a token may have arrived: follow.
     effect(() => {
       const server = this.capabilities();
-      if (server?.reachable && server.write && server.hasBackups && this.unlocked()) {
-        void untracked(() => this.load());
+      if (server?.reachable && server.write && server.hasBackups) {
+        void untracked(() => this.backups.refresh());
       }
     });
   }
@@ -192,23 +169,17 @@ export class BackupListComponent {
     if (!token) return;
 
     this.token.set('');
-    this.configWrite.setToken(token);
-    this.unlocked.set(true);
+    void this.backups.unlock(token);
   }
 
-  protected async restore(backup: BackupInfo): Promise<void> {
-    const result = await firstValueFrom(this.configWrite.readBackup(backup.id));
-    if (result.status === 'ok') {
-      this.restored.emit({ id: backup.id, createdAt: backup.createdAt, content: result.value });
-    } else {
-      this.fail(result);
-    }
+  protected async restore({ id, createdAt }: BackupInfo): Promise<void> {
+    const content = await this.backups.read(id);
+    if (content !== undefined) this.restored.emit({ id, createdAt, content });
   }
 
   protected async download(id: string): Promise<void> {
-    const result = await firstValueFrom(this.configWrite.readBackup(id));
-    if (result.status === 'ok') this.configExport.download(result.value, id);
-    else this.fail(result);
+    const content = await this.backups.read(id);
+    if (content !== undefined) this.configExport.download(content, id);
   }
 
   protected askToDelete(id: string): void {
@@ -222,81 +193,15 @@ export class BackupListComponent {
   }
 
   protected async remove(id: string): Promise<void> {
-    const result = await firstValueFrom(this.configWrite.deleteBackup(id));
+    const index = this.rows().findIndex((backup) => backup.id === id);
+    const removed = await this.backups.remove(id);
     this.confirming.set(null);
-    if (result.status !== 'ok') {
-      this.fail(result);
-      return;
-    }
+    if (!removed) return;
 
-    const list = this.list() ?? [];
-    const index = list.findIndex((backup) => backup.id === id);
-    const rest = list.filter((backup) => backup.id !== id);
-    this.list.set(rest);
+    const rest = this.rows();
     const neighbour = rest[Math.min(index, rest.length - 1)];
     this.focusAfterRender(neighbour ? `[data-restore="${neighbour.id}"]` : 'h3');
-    this.notifications.success('Backup deleted.');
     this.deleted.emit();
-  }
-
-  private compare(
-    saved: DashboardConfig | undefined,
-    content: Content | undefined,
-  ): Pick<Row, 'summary' | 'changes' | 'note'> {
-    const none = (summary: string, note: string) => ({ summary, note, changes: [] });
-    if (content === 'unreadable') return none('', 'This backup could not be read.');
-    if (content === null) return none('Not valid', 'This backup is not a valid configuration.');
-    if (!saved) {
-      return none(
-        '',
-        'The saved configuration cannot be read, so there is nothing to compare with.',
-      );
-    }
-    if (content === undefined) return none('', 'Reading the backup…');
-
-    // Restore keeps the retention, so it is not a difference.
-    const changes = describeChanges(saved, {
-      ...content,
-      settings: { ...content.settings, backups: saved.settings.backups },
-    });
-    if (changes.length === 0) {
-      return none('No changes', 'Restoring it would change nothing in the saved configuration.');
-    }
-    const summary = changes.length === 1 ? '1 change' : `${changes.length} changes`;
-    return { summary, changes, note: null };
-  }
-
-  private async load(): Promise<void> {
-    const result = await firstValueFrom(this.configWrite.listBackups());
-    if (result.status !== 'ok') {
-      this.fail(result);
-      return;
-    }
-    this.list.set(result.value);
-
-    const unread = result.value.filter((backup) => !this.contents().has(backup.id));
-    await Promise.all(unread.map((backup) => this.read(backup.id)));
-  }
-
-  private async read(id: string): Promise<void> {
-    const result = await firstValueFrom(this.configWrite.readBackup(id));
-    let content: Content = 'unreadable';
-    if (result.status === 'ok') {
-      const parsed = this.yamlCodec.parse(result.value);
-      content = parsed.success ? parsed.config : null;
-    } else if (result.status === 'unauthorized') {
-      this.fail(result);
-      return;
-    }
-    this.contents.update((contents) => new Map(contents).set(id, content));
-  }
-
-  private fail(failure: BackupFailure): void {
-    this.notifications.error(failure.message);
-    if (failure.status === 'unauthorized') {
-      this.list.set(null);
-      this.unlocked.set(false);
-    }
   }
 
   private focusAfterRender(selector: string): void {

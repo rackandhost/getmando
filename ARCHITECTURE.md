@@ -247,13 +247,16 @@ The `Data` section replaces the draft:
 - **Import YAML** — parses a picked file through `YamlCodecService`; failures populate
   `validationErrors` instead of replacing the draft.
 
-`BackupListComponent`, also in `Data`, lists, restores, downloads and deletes the server's backups
-through `ConfigWriteService`, and asks for the write token in place when there is none. It reads each
-backup once, parses it like the saved file and shows what `describeChanges` (`config-diff.ts`) finds
-against `ConfiguratorStore.savedConfig`; the sidecar is not involved beyond serving the files.
-`ConfiguratorStore.restoreBackup` puts one into the draft, keeping the draft's `settings.backups`, and
-remembers it in `restoredFrom`; an invalid one leaves the draft alone. The session asks
-`GET /api/capabilities` again after a save and after a deletion.
+`BackupListComponent`, also in `Data`, shows the server's backups and restores, downloads and deletes
+them; without a write token it asks for one in place. What there is to show comes from
+`ConfiguratorBackups` (`configurator.backups.ts`), which the component provides for itself: it lists
+through `ConfigWriteService`, reads each backup once, parses it like the saved file and reports every
+failure, locking again when the token is rejected. `compareBackup` (`config-diff.ts`) says what
+restoring one would change in `ConfiguratorStore.savedConfig`; the sidecar is not involved beyond
+serving the files. `ConfiguratorStore.restoreBackup` puts one into the draft and remembers it in
+`restoredFrom`; an invalid one leaves the draft alone. Both go through `keepRetention`, so a file
+never changes how many copies are kept. The session asks `GET /api/capabilities` again after a save
+and after a deletion.
 
 The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
 the write-token prompt (`TokenPromptComponent`), Discard, and a status built from the store's

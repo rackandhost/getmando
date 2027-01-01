@@ -20,7 +20,7 @@ import {
   YamlLoaderService,
 } from '../../core/services/yaml-loader.service';
 
-import { describeChanges } from './config-diff';
+import { describeChanges, keepRetention } from './config-diff';
 
 export interface ConfiguratorDraft {
   readonly metadata: DashboardMetadata;
@@ -233,16 +233,12 @@ export class ConfiguratorStore {
     this.notifications.success('Imported the local YAML file into the draft.');
   }
 
-  /**
-   * Loads a backup into the draft, keeping the draft's retention: an old file saying `backups: 1` must
-   * not delete the other copies on the next save.
-   */
+  /** Loads a backup into the draft, which keeps its own retention. */
   restoreBackup(content: string, from: RestoredBackup): void {
     const config = this.parseYaml(content, 'The backup is invalid. The errors are listed below.');
     if (!config) return;
 
-    const { backups } = this.draftState().settings;
-    this.replaceDraft({ ...config, settings: { ...config.settings, backups } });
+    this.replaceDraft(keepRetention(config, this.draftState()));
     this.restoredFrom.set(from);
     const date = formatDate(from.createdAt, 'd MMM y, HH:mm', this.locale);
     this.notifications.info(`Backup from ${date} loaded into the editor. Save to apply it.`);

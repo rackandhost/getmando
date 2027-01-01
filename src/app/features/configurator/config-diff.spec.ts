@@ -3,7 +3,25 @@ import {
   type DashboardConfig,
   type SelfhostedApp,
 } from '../../core/models/dashboard.models';
-import { describeChanges } from './config-diff';
+import { compareBackup, describeChanges, keepRetention } from './config-diff';
+
+describe('restoring a backup', () => {
+  const keeping = (backups: number): DashboardConfig => ({
+    ...DEFAULT_DASHBOARD_CONFIG,
+    settings: { ...DEFAULT_DASHBOARD_CONFIG.settings, backups },
+  });
+
+  it('keeps how many copies are kept, whatever the file says', () => {
+    expect(keepRetention(keeping(1), keeping(7)).settings.backups).toBe(7);
+  });
+
+  it('does not count the retention of the file as a change', () => {
+    expect(compareBackup(keeping(7), keeping(1))).toMatchObject({
+      summary: 'No changes',
+      changes: [],
+    });
+  });
+});
 
 const app = (id: string, name: string): SelfhostedApp => ({
   id,
