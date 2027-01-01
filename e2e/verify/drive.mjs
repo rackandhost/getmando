@@ -98,9 +98,16 @@ const run = {
   readBackups: async () => {
     const directory = path.join(path.dirname(VERIFY_CONFIG), 'backups');
     const names = await readdir(directory).catch(() => []);
-    return Promise.all(
-      names.map(async (file) => load(await readFile(path.join(directory, file), 'utf8'))),
+    const contents = await Promise.all(
+      names.map((file) =>
+        // The app may delete a backup between the listing and this read.
+        readFile(path.join(directory, file), 'utf8').catch((error) => {
+          if (error.code === 'ENOENT') return null;
+          throw error;
+        }),
+      ),
     );
+    return contents.filter((content) => content !== null).map((content) => load(content));
   },
 };
 
