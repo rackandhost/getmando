@@ -3,7 +3,6 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
   ElementRef,
   inject,
@@ -19,8 +18,6 @@ import {
   heroDocument,
   heroSquare2Stack,
 } from '@ng-icons/heroicons/outline';
-import { firstValueFrom } from 'rxjs';
-
 import {
   Bookmark,
   Category,
@@ -30,18 +27,10 @@ import {
   SelfhostedApp,
 } from '../../core/models/dashboard.models';
 import { METRICS_SOURCE, type Cancel } from '../../core/scroll/metrics-source';
-import { AppService } from '../../core/services/app.service';
 import { ConfigExportService } from '../../core/services/config-export.service';
-import {
-  ConfigWriteService,
-  type ServerCapabilities,
-} from '../../core/services/config-write.service';
 import { DemoService } from '../../core/services/demo.service';
-import { NotificationService } from '../../core/services/notification.service';
 import { SettingsService } from '../../core/services/settings.service';
-import { ThemeService } from '../../core/services/theme.service';
 import { YamlCodecService } from '../../core/services/yaml-codec.service';
-import { YamlLoaderService } from '../../core/services/yaml-loader.service';
 import { ParseError } from '../../core/services/yaml-parser.service';
 import {
   AppSegmentedComponent,
@@ -67,6 +56,7 @@ import {
   SECTION_CLEARANCE,
   type ConfiguratorSection,
 } from './configurator-chrome';
+import { ConfiguratorSession } from './configurator.session';
 
 /** Where the user is: the section the navigation marks, its distance from the top of the viewport, and whether the page was scrolled to its end. */
 interface PlaceInView {
@@ -133,24 +123,15 @@ const SECTIONS = [
 })
 export class ConfiguratorPageComponent {
   protected readonly store = inject(ConfiguratorStore);
-  private readonly appService = inject(AppService);
+  protected readonly session = inject(ConfiguratorSession);
   private readonly configExport = inject(ConfigExportService);
-  private readonly configWrite = inject(ConfigWriteService);
   protected readonly isDemo = inject(DemoService).isDemo;
   private readonly settingsService = inject(SettingsService);
-  private readonly themeService = inject(ThemeService);
-  private readonly notifications = inject(NotificationService);
   private readonly yamlCodec = inject(YamlCodecService);
-  private readonly yamlLoader = inject(YamlLoaderService);
   private readonly document = inject(DOCUMENT);
 
   /** The arrangement follows the active configuration; the draft's layout is only data until it is saved. */
   protected readonly layout = this.settingsService.layout;
-
-  /** Asked again after a save and after a deletion; `undefined` until the server answers. */
-  protected readonly capabilities = signal<ServerCapabilities | undefined>(undefined);
-  /** `false` only when the server says it has no write token; until it answers (or if it cannot), Save stays available. */
-  protected readonly writeEnabled = computed(() => this.capabilities()?.write !== false);
 
   /** The sections as the navigation lists them, each with a link that stays on this page. */
   protected readonly sectionLinks: readonly ConfiguratorSection[] = SECTIONS.map((section) => ({
@@ -172,8 +153,7 @@ export class ConfiguratorPageComponent {
 
   constructor() {
     const destroyRef = inject(DestroyRef);
-    void this.loadCapabilities();
-    void this.loadSavedConfigAgain();
+    this.session.enter((next) => this.keepPlace(next));
 
     afterNextRender(() => {
       const stops = [
@@ -234,13 +214,6 @@ export class ConfiguratorPageComponent {
   /** Data actions: 44 px, radius 10, on `--surface-2`. */
   protected readonly secondaryActionClass =
     'flex h-11 items-center gap-2 rounded-[10px] border border-line-strong bg-surface-2 px-3.5 text-sm font-medium text-text transition-colors duration-200 hover:bg-line';
-  protected readonly isSavingToServer = signal(false);
-  /** Whether the next save keeps the current file as a backup. */
-  protected readonly makesBackup = computed(
-    () => this.store.canReloadSavedConfig() && this.draft().settings.backups > 0,
-  );
-  /** Save asked for the write token. */
-  protected readonly tokenNeeded = signal(false);
   protected readonly searchEngineOptions: readonly DashboardSettings['searchEngines'][number][] = [
     'google',
     'duckduckgo',
@@ -293,7 +266,7 @@ export class ConfiguratorPageComponent {
     this.store.importLocalYaml(await this.readFileText(file));
     input.value = '';
     // The summary is at the top of the page and Import at the bottom.
-    if (this.validationErrors().length > 0) this.revealErrors();
+    this.revealRejection();
   }
 
   protected updateMetadata(field: keyof DashboardMetadata, event: Event): void {
@@ -480,142 +453,27 @@ export class ConfiguratorPageComponent {
   }
 
   protected async saveToServer(): Promise<void> {
-    const config = this.exportableConfig();
-    if (!config) return;
-
-    if (!this.configWrite.hasToken()) {
-      this.tokenNeeded.set(true);
-      return;
-    }
-
-    await this.performSave(config);
-  }
-
-  protected async overwriteServer(): Promise<void> {
-    const conflict = this.store.conflict();
-    if (!conflict) return;
-
-    this.store.rebase(conflict.version);
-    await this.saveToServer();
-  }
-
-  protected async loadServerVersion(): Promise<void> {
-    const result = await firstValueFrom(this.yamlLoader.rereadMountedConfig());
-    if (result.status === 'valid') {
-      this.store.reloadSavedConfig();
-      return;
-    }
-
-    this.notifications.error(
-      'The configuration on the server could not be loaded. Your draft is unchanged.',
-    );
-  }
-
-  /**
-   * The file may have changed since the app loaded it. The draft follows it unless it has unsaved
-   * changes, which the route keeps while the user is away, or it was touched while the file was read.
-   */
-  private async loadSavedConfigAgain(): Promise<void> {
-    const entered = this.draft();
-    const result = await firstValueFrom(this.yamlLoader.rereadMountedConfig());
-    if (result.status === 'valid' && !this.store.isDirty() && this.draft() === entered) {
-      this.store.discard();
-    }
+    if (await this.session.save()) this.revealErrors();
   }
 
   protected async confirmToken(token: string): Promise<void> {
-    this.configWrite.setToken(token);
-    this.tokenNeeded.set(false);
-
-    const config = this.exportableConfig();
-    if (!config) return;
-
-    await this.performSave(config);
+    if (await this.session.confirmToken(token)) this.revealErrors();
   }
 
-  private async performSave(config: DashboardConfig): Promise<void> {
-    this.isSavingToServer.set(true);
-    this.store.conflict.set(null);
-    const sent = this.draft();
-    // Read before `markSaved` changes what counts as the saved configuration.
-    const keepsBackup = this.makesBackup();
-    const result = await firstValueFrom(this.configWrite.save(config, this.store.baseVersion));
-    this.isSavingToServer.set(false);
-
-    if (result.status === 'saved') {
-      // Also when edits arrived meanwhile: the next save replaces what this one wrote.
-      this.store.rebase(result.version);
-      // Edits made while the request was in flight were not sent.
-      if (this.draft() === sent) this.store.markSaved();
-      const saved = this.isDemo()
-        ? 'Configuration saved in this browser.'
-        : 'Configuration saved to the server.';
-      this.notifications.success(
-        keepsBackup ? 'Configuration saved. The previous version is now the latest backup.' : saved,
-      );
-      // A saved default that differs from the live one replaces this device's own choice, so the page
-      // shows what was just saved. The choice goes before the refresh, which then delivers the new default.
-      if (config.settings.theme !== this.settingsService.settings().theme) {
-        this.themeService.clearPreference();
-      }
-      // Not awaited: the live dashboard must not wait for it.
-      void this.loadCapabilities();
-      await this.refreshLiveConfig();
-      return;
-    }
-
-    if (result.status === 'conflict') {
-      this.store.conflict.set({ version: result.version });
-      // So that the saved configuration the page compares with, and Discard, are the server's.
-      await firstValueFrom(this.yamlLoader.rereadMountedConfig());
-      return;
-    }
-
-    if (result.status === 'invalid') {
-      this.store.reportServerValidationErrors(result.errors);
-      this.revealErrors();
-      this.notifications.error('The server rejected the configuration. Check the errors below.');
-      return;
-    }
-
-    if (result.status === 'unauthorized') {
-      this.tokenNeeded.set(true);
-    }
-
-    this.notifications.error(result.message);
+  protected async overwriteServer(): Promise<void> {
+    if (await this.session.overwrite()) this.revealErrors();
   }
 
   protected restoreBackup({ content, ...from }: RestoredBackup & { content: string }): void {
     this.store.restoreBackup(content, from);
-    if (this.validationErrors().length > 0) this.revealErrors();
+    this.revealRejection();
   }
 
-  protected discardChanges(): void {
-    this.tokenNeeded.set(false);
-    this.store.discard();
-  }
-
-  protected async loadCapabilities(): Promise<void> {
-    this.capabilities.set(await firstValueFrom(this.configWrite.getCapabilities()));
-  }
-
-  /**
-   * Re-fetches the just-saved YAML and pushes it into the live dashboard state, so the running
-   * app reflects the save immediately instead of only after a manual reload (F5). When that changes the
-   * layout the page draws its sections again inside the other chrome, so where the user was and the Save
-   * button they pressed are put back once it has.
-   */
-  private async refreshLiveConfig(): Promise<void> {
-    const result = await firstValueFrom(this.yamlLoader.refreshMountedConfig());
-    if (result.status !== 'valid') return;
-
-    if (result.config.settings.layout === this.layout()) {
-      this.appService.initializeConfig(result.config);
-      return;
-    }
+  /** A saved layout redraws the page inside the other chrome: put the user and Save back once it has. */
+  private keepPlace(next: DashboardConfig): void {
+    if (next.settings.layout === this.layout()) return;
 
     const place = this.placeInView();
-    this.appService.initializeConfig(result.config);
     afterNextRender(() => this.restorePlace(place), { injector: this.injector });
   }
 
@@ -682,6 +540,10 @@ export class ConfiguratorPageComponent {
       }
     };
     this.source.requestFrame(check);
+  }
+
+  private revealRejection(): void {
+    if (this.validationErrors().length > 0) this.revealErrors();
   }
 
   /** The validated draft, or `undefined` after bringing the error summary into view. */

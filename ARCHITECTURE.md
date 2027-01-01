@@ -134,7 +134,8 @@ through the `getmando.code-workspace` multi-root workspace.
 
 [app.routes.ts](src/app/app.routes.ts) declares two routes. `''` renders `DashboardComponent`,
 which draws the dashboard of the active layout (see Layouts). `configure` lazy-loads
-`CONFIGURATOR_ROUTES`, which provides `ConfiguratorStore` and renders `ConfiguratorPageComponent`.
+`CONFIGURATOR_ROUTES`, which provides `ConfiguratorStore` and `ConfiguratorSession` and renders
+`ConfiguratorPageComponent`.
 [AppShellComponent](src/app/shared/components/app-shell/app-shell.component.ts) is the page
 container shared by both routes and follows the layout: a centred column (max 1360 px) followed by
 the footer bar for `horizontal`, full width with no footer bar for `vertical` (the rail carries the
@@ -224,9 +225,14 @@ consumes. It changes nothing on its own; the only write path is the explicit Sav
 
 `ConfiguratorStore` (provided per route) holds a `ConfiguratorDraft` signal plus `isDirty` and
 `validationErrors`. The draft starts from the saved configuration when `mountedConfigResult()` is
-`valid`, and empty otherwise. The app may have loaded that long ago, so on entering the page calls
-`YamlLoaderService.rereadMountedConfig()` and the draft follows the file unless it was already
-edited; a file that cannot be fetched keeps the previous outcome.
+`valid`, and empty otherwise.
+
+`ConfiguratorSession` (provided beside it) is everything the editor does with the server: the save and
+its write token, the server's capabilities, conflicts, and installing what was saved. The page renders
+its signals, forwards the user's choices and keeps what needs the DOM: revealing rejected errors and
+keeping the user's place. The app may have loaded the file long ago, so `enter`, which the page calls
+on each visit, calls `YamlLoaderService.rereadMountedConfig()` and the draft follows the file unless it
+was already edited; a file that cannot be fetched keeps the previous outcome.
 
 **Saving over what was loaded.** The loader names each file it reads with `computeConfigVersion`
 (`dashboard.models.ts`, shared with the sidecar; a change detector, not a security measure). The
@@ -246,7 +252,7 @@ through `ConfigWriteService`, and asks for the write token in place when there i
 backup once, parses it like the saved file and shows what `describeChanges` (`config-diff.ts`) finds
 against `ConfiguratorStore.savedConfig`; the sidecar is not involved beyond serving the files.
 `ConfiguratorStore.restoreBackup` puts one into the draft, keeping the draft's `settings.backups`, and
-remembers it in `restoredFrom`; an invalid one leaves the draft alone. The page asks
+remembers it in `restoredFrom`; an invalid one leaves the draft alone. The session asks
 `GET /api/capabilities` again after a save and after a deletion.
 
 The only Save is `SaveBarComponent`, stuck to the bottom of the viewport in both arrangements, with
@@ -277,19 +283,20 @@ Output paths:
 - **Copy / Download** — `serializeExportableDraft()` serializes only a schema-valid config to
   canonical YAML through `YamlCodecService`; `ConfigExportService` performs the clipboard or
   blob-download effect and its notification.
-- **Save to server** — posts the validated config to the write sidecar via `ConfigWriteService`. A
+- **Save to server** — `ConfiguratorSession` posts the validated config to the write sidecar via `ConfigWriteService`. A
   missing token opens the prompt in the save bar; the token is kept in `localStorage` under
   `config-write-token` and cleared on a `401`. On success the store is marked clean (unless the draft
   was edited while the request was in flight) and
   `YamlLoaderService.refreshMountedConfig()` re-fetches the YAML and installs it into live
-  `AppService` state, so the dashboard reflects the save without a reload. The editor asks
+  `AppService` state, so the dashboard reflects the save without a reload. The session asks
   `ConfigWriteService.getCapabilities()` (`GET /api/capabilities`) and disables Save, with the reason
   next to it, only when the sidecar answers `{write: false}`; an unreachable sidecar or an
   unexpected answer leaves Save available, and Save then reports the real error.
 
 The editor's arrangement follows the *active* configuration's `settings.layout`, never the draft's:
 choosing a layout in the Layout control only edits the draft. After a successful Save that changes
-the layout, the page redraws inside the other chrome and `restorePlace` puts the user back at the
+the layout, the session tells the page just before installing it (`beforeInstall`); the page redraws
+inside the other chrome and `restorePlace` puts the user back at the
 same section and offset (or at the end of the page) and refocuses Save. Because the Items per row
 field is disabled with the vertical layout, `ConfiguratorStore.updateSettings` replaces an invalid
 value with the default when `vertical` is chosen and raises an `info` notification, so the draft
@@ -381,8 +388,8 @@ or mixed content.
   known statuses. After that it clears them, so the badges disappear instead of passing for current,
   and asks every 5 minutes, and also when the tab is shown again, until the server answers.
 - `AppCardComponent` renders the badge when `healthCheck` is true and a status exists. The badge is
-  decorative: the state is part of the card's accessible name, and a check mark versus a cross keeps
-  it distinguishable without colour.
+  decorative: the state is part of the card's accessible name, and its `UP` / `DOWN` text keeps it
+  distinguishable without colour.
 
 ## State and Interaction Flow
 
@@ -410,8 +417,8 @@ Examples:
 - `NotificationService` owns a bounded signal list and timer-backed dismissal.
 - `ThemeService` owns the device's stored theme choice, the committed theme, the transient preview and
   `<html data-theme>` (see Theme Resolution).
-- `ConfiguratorStore` owns the editor draft, dirty flag, and validation errors for the lifetime of
-  the `configure` route.
+- `ConfiguratorStore` owns the editor draft, dirty flag, and validation errors, from the first visit to
+  `configure` until the page unloads; `ConfiguratorSession` owns the state of saving it.
 - `AppStatusService` owns the statuses signal keyed by application id and its polling lifecycle (see
   App Status Checks).
 - `ScrollStateService` owns one scroll state (`static`, `top` or `scrolled`) per sticky chrome (see
@@ -769,7 +776,7 @@ repository itself.
 | Config schema or defaults      | `dashboard.models.ts`, parser, example YAML                                | Parser and loader specs; fallback; sidecar validation; README          |
 | Mounted-config outcomes        | `YamlLoaderService`, `dashboard.initializer.ts`                            | Retry boundary, each `MountedConfigResult`, warning ownership          |
 | Configurator editing or export | `ConfiguratorStore`, `configurator-page.component`, `YamlCodecService`     | Draft validation, per-field errors, canonical YAML, empty-draft guard  |
-| Config write / Save            | `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, atomic write + backups and retention, proxy path |
+| Config write / Save            | `ConfiguratorSession`, `ConfigWriteService`, `server/src/app.ts`, `write-config.ts`, `nginx.conf` | Token auth, shared-schema rejection, conflicts, atomic write + backups and retention, proxy path |
 | App status badges              | `AppStatusService`, `app-card`, `status-poller.ts`, `status-checker.ts`    | Opt-in default, any response is up, polls only while monitored         |
 | Sticky dock or header behavior | `ScrollStateService`, `StickyDockDirective`, the page's dock markup        | Pure-core specs, loop-free eligibility, breaker, reduced motion, short viewports |
 | Layout, rail or page chrome   | `SettingsService.layout`, `DashboardComponent`, `AppShellComponent`, `rail/`, `ConfiguratorChrome` | Both layouts at 1920, 834 and 390 px, layout swap keeps place, axe, keyboard walk, horizontal pixel diff |

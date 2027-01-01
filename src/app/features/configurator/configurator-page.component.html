@@ -333,11 +333,11 @@
       </div>
       <app-backup-list
         class="mt-7 border-t border-line pt-6"
-        [capabilities]="capabilities()"
+        [capabilities]="session.capabilities()"
         [inEditor]="store.restoredFrom()?.id ?? null"
         [retentionHref]="anchorHref('field-settings-backups')"
         [saved]="store.savedConfig()"
-        (deleted)="loadCapabilities()"
+        (deleted)="session.refreshCapabilities()"
         (restored)="restoreBackup($event)"
         (retentionRequested)="jumpToField(['settings', 'backups'], $event)"
       />
@@ -350,16 +350,16 @@
       [demo]="isDemo()"
       [dirty]="store.isDirty()"
       [justSaved]="store.justSaved()"
-      [makesBackup]="makesBackup()"
+      [makesBackup]="session.makesBackup()"
       [restoredFrom]="store.restoredFrom()"
-      [saving]="isSavingToServer()"
-      [tokenNeeded]="tokenNeeded()"
-      [writeEnabled]="writeEnabled()"
-      (cancelToken)="tokenNeeded.set(false)"
-      (loadServer)="loadServerVersion()"
+      [saving]="session.saving()"
+      [tokenNeeded]="session.tokenNeeded()"
+      [writeEnabled]="session.writeEnabled()"
+      (cancelToken)="session.cancelToken()"
+      (loadServer)="session.loadServerVersion()"
       (overwrite)="overwriteServer()"
       (confirmToken)="confirmToken($event)"
-      (discard)="discardChanges()"
+      (discard)="session.discard()"
       (save)="saveToServer()"
     />
   </div>
