@@ -14,7 +14,7 @@ die() { echo "verify-mando: $*" >&2; exit 1; }
 
 usage() {
   die 'usage: verify-mando.sh all [--dist <dir>] [<evidence dir>]
-       verify-mando.sh launch [--no-token] [--no-config] [--dist <dir>]
+       verify-mando.sh launch [--no-token] [--no-config] [--demo] [--dist <dir>]
        verify-mando.sh doctor <run> | run <run> <scenario.mjs> | stop <run>'
 }
 
@@ -64,11 +64,12 @@ build() {
 }
 
 launch() {
-  local TOKEN=verify-token CONFIG_MODE=seed dist=
+  local TOKEN=verify-token CONFIG_MODE=seed DEMO=false dist=
   while (($#)); do
     case $1 in
       --no-token) TOKEN= ;;
       --no-config) CONFIG_MODE=none ;;
+      --demo) DEMO=true ;;
       --dist) dist=$(cd "${2:?--dist needs a directory}" && pwd); shift ;;
       *) usage ;;
     esac
@@ -105,14 +106,14 @@ launch() {
   ')
   sed -e "s#__APP__#http://127.0.0.1:$APP_PORT#g" -e "s#__API__#http://127.0.0.1:$API_PORT#g" \
     "$HARNESS_DIR/seed.yaml" >"$RUN_DIR/seed.yaml"
-  declare -p RUN_ID TOKEN CONFIG_MODE CHROMIUM APP_PORT API_PORT | sed 's/^declare -- //' >"$RUN_DIR/run.env"
+  declare -p RUN_ID TOKEN CONFIG_MODE DEMO CHROMIUM APP_PORT API_PORT | sed 's/^declare -- //' >"$RUN_DIR/run.env"
   reset_config
 
   # Kill first: under `set -e` a failing command here would skip the ones after it.
   trap 'kill_ours; tail -n 20 "$RUN_DIR"/*.log >&2' EXIT
   cd "$APP_DIR"
   CONFIG_WRITE_TOKEN="$TOKEN" CONFIG_PATH="$RUN_DIR/config/dashboard.yaml" PORT="$API_PORT" \
-    HOST=127.0.0.1 STATUS_CHECK_INTERVAL_MS=2000 \
+    HOST=127.0.0.1 STATUS_CHECK_INTERVAL_MS=2000 DEMO_MODE="$DEMO" \
     setsid node --import "$APP_DIR/server/node_modules/tsx/dist/loader.mjs" server/src/index.ts \
     "--verify-run=$RUN_ID" >"$RUN_DIR/sidecar.log" 2>&1 </dev/null &
   echo $! >"$RUN_DIR/sidecar.pid"
@@ -133,7 +134,7 @@ launch() {
 doctor() {
   load "${1:-}"
   local url="http://127.0.0.1:$APP_PORT" failed=0 write=false stale
-  [[ $TOKEN ]] && write=true
+  [[ $TOKEN && $DEMO == false ]] && write=true
 
   check() {
     if "${@:2}" >/dev/null 2>&1; then echo "ok    $1"; else echo "FAIL  $1"; failed=1; fi
@@ -142,6 +143,7 @@ doctor() {
   check 'web process is ours' alive web
   check "port $APP_PORT serves this run" test "$(get "$url/__verify")" = "$RUN_ID"
   check "sidecar reports write=$write" grep -q "\"write\":$write," <<<"$(get "$url/api/capabilities")"
+  check "sidecar reports demo=$DEMO" grep -q "\"demo\":$DEMO}" <<<"$(get "$url/api/capabilities")"
   check 'chromium is executable' test -x "$CHROMIUM"
   stale=$(cd "$APP_DIR" && find src server/src public angular.json package.json tsconfig*.json \
     -type f -newer "$RUN_DIR/built" -not -path 'public/config/*')
