@@ -32,6 +32,7 @@ export class App {
 
     const isImageAnUrl = selectedImage.startsWith('https') || selectedImage.startsWith('http');
 
-    bgLayer.style.backgroundImage = `url(${isImageAnUrl ? '' : '/img/'}${selectedImage})`;
+    // Quoted: a bare url() is invalid with a space or a parenthesis in the name.
+    bgLayer.style.backgroundImage = `url(${JSON.stringify(`${isImageAnUrl ? '' : '/img/'}${selectedImage}`)})`;
   }
 }

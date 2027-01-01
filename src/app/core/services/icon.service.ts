@@ -53,7 +53,12 @@ export class IconService {
    * @returns Icon URL string
    */
   getIconUrlFromConfig(iconConfig: IconConfig, appName: string): string {
-    const cacheKey = `${iconConfig.type}-${iconConfig.value}`;
+    // Initials take their colour, and often their letters, from the application's name.
+    const cacheKey = JSON.stringify([
+      iconConfig.type,
+      iconConfig.value,
+      iconConfig.type === 'initials' ? appName : '',
+    ]);
 
     // Check cache
     if (this.iconCache.has(cacheKey)) {
@@ -131,7 +136,7 @@ export class IconService {
         <rect width="128" height="128" fill="${backgroundColor}" rx="24"/>
         <text x="50%" y="50%" font-family="Arial, sans-serif" font-size="48" font-weight="bold"
               fill="white" text-anchor="middle" dominant-baseline="middle">
-          ${displayInitials}
+          ${displayInitials.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}
         </text>
       </svg>
     `;
