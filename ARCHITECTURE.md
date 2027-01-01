@@ -38,8 +38,8 @@ Versions below are the ranges declared in [package.json](package.json) and
 
 | Technology              | Current version | Role                                                                 |
 | ----------------------- | --------------- | -------------------------------------------------------------------- |
-| Angular                 | 21.2            | Standalone application, DI, signals, HTTP, routing, and build        |
-| TypeScript              | 5.9             | Strictly typed application, sidecar, and tests                       |
+| Angular                 | 22.3            | Standalone application, DI, signals, HTTP, routing, and build        |
+| TypeScript              | 6.0 / 5.9       | Strictly typed: 6.0 in the application, 5.9 in the sidecar           |
 | RxJS                    | 7.8             | HTTP startup flow and other genuine asynchronous boundaries          |
 | Vitest                  | 4.0             | Unit and component tests, in the app and the sidecar                 |
 | Angular Testing Library | 19.1            | User-oriented component rendering and interaction tests              |
@@ -47,7 +47,7 @@ Versions below are the ranges declared in [package.json](package.json) and
 | Zod                     | 4.3             | Runtime dashboard schema and inferred types, shared with the sidecar |
 | js-yaml                 | 4.3             | YAML text parsing and serialization, shared with the sidecar         |
 | Fastify                 | 5.2             | `server/` config-write sidecar HTTP server                           |
-| Angular CLI / build     | 21.2            | Development server, production bundle, and test integration          |
+| Angular CLI / build     | 22.3            | Development server, production bundle, and test integration          |
 
 Supporting tools include ESLint 9, Prettier 3, axe-core 4, PostCSS 8, esbuild (sidecar bundling),
 and npm 11. CI uses Node 24; the Docker build stages use `node:24-alpine`, and the production image

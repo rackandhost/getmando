@@ -19,7 +19,7 @@ Use **configurator** for the `/configure` page and **sidecar** for `server/` (th
 
 ## Environment Setup
 
-- Node 24 is what CI uses; the Docker build stages use `node:24-alpine`. Do not rely on APIs that
+- Node 24 (24.15+) is what CI uses; Docker builds with `node:24-alpine`. Do not rely on APIs that
   Node 24 lacks in `server/`.
 - Package manager is `npm` (pinned in `package.json`). Never switch to yarn or pnpm and never commit
   a second lockfile.
