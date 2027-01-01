@@ -4,6 +4,7 @@
 
 ### CI & Tooling
 
+- **Angular 22**: the app moves from Angular 21 to 22, with TypeScript 6 and `@ng-icons` 36. Building from source needs Node.js 24.15 or later; the Docker image is built as before. This also clears the known advisories in the build and test dependencies.
 - **Documentation pushes no longer rerun the tests**: a pull request, or a push over a commit that already passed, that only changes Markdown (other than `AGENTS.md`) or `screenshots/` skips the test, container and browser jobs. The secret scan still runs.
 
 ### New Features

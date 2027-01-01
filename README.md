@@ -7,8 +7,8 @@
 </p>
 
 ![Version](https://badgen.net/github/release/rackandhost/getmando/stable)
-![Angular](https://img.shields.io/badge/Angular-21.2.25-red)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue)
+![Angular](https://img.shields.io/badge/Angular-22.3-red)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue)
 ![Github stars](https://badgen.net/github/stars/rackandhost/getmando?icon=github&label=stars)
 ![Github last-commit](https://img.shields.io/github/last-commit/rackandhost/getmando)
 ![Github last-commit](https://badgen.net/github/license/rackandhost/getmando)
@@ -50,7 +50,7 @@
 - **🎨 Inspiring Design** - Minimalist glass interface: a one-row clock, a dock that compacts as you scroll, and surfaces that stay legible over any background photo
 - **🌗 Themes** - Dark, Light and [Catppuccin Mocha](https://catppuccin.com), chosen from a picker that previews each theme before you apply it; the choice is remembered per browser and `settings.theme` sets the default
 - **🧭 Two Layouts** - Choose a horizontal bar (clock and categories on top) or a vertical bar (sticky sidebar, apps use the full width) with `settings.layout`, from the configurator or the YAML
-- **⚡ Fast & Lightweight** - Built with Angular 21 and TailwindCSS 4 for optimal performance
+- **⚡ Fast & Lightweight** - Built with Angular 22 and TailwindCSS 4 for optimal performance
 - **🔍 Spotlight Search** - Press `/` or use the Search button to open a search window over your applications and bookmarks; `↑ ↓` move, `↵` opens the result, `Esc` closes
 - **🏷️ Categories** - Organize your apps into customizable categories
 - **🔗 Web Search Integration** - The same window offers one "Search the web" row per search engine you turn on: Google, DuckDuckGo, Startpage and YouTube
@@ -696,7 +696,7 @@ Semantics and guarantees:
 
 ### Prerequisites
 
-- Node.js 24 LTS (recommended; matches the version used in CI)
+- Node.js 24 LTS, 24.15 or later (Angular 22 requires it; CI uses Node 24)
 - npm 11+
 
 GitHub Actions CI runs on Node.js 24 LTS, and using the same version locally is recommended.
