@@ -454,6 +454,38 @@ describe('ThemeService', () => {
       ]);
     });
 
+    it('keeps theme-color on the background of the theme shown, previews included', () => {
+      const themeColor = () =>
+        document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+      configure('dark');
+      const service = create();
+
+      service.select('light');
+      TestBed.flushEffects();
+      expect(themeColor()).toBe('#F3F1EC');
+
+      service.preview('catppuccin-mocha');
+      TestBed.flushEffects();
+      expect(themeColor()).toBe('#1E1E2E');
+
+      service.cancelPreview();
+      TestBed.flushEffects();
+      expect(themeColor()).toBe('#F3F1EC');
+    });
+
+    it('moves theme-color with the system while the preference is auto', () => {
+      const themeColor = () =>
+        document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+      configure('auto');
+      create();
+
+      changeSystem(true);
+      expect(themeColor()).toBe('#F3F1EC');
+
+      changeSystem(false);
+      expect(themeColor()).toBe('#0D0F11');
+    });
+
     it('stops listening to the system when the service is destroyed', () => {
       create();
       const listener = systemThemeChange;

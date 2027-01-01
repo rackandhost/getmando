@@ -6,6 +6,11 @@
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/x-icon" href="img/mando.png" />
+    <!-- `use-credentials`: without it the manifest is fetched without cookies and an authenticating proxy rejects it. -->
+    <link rel="manifest" href="manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png" />
+    <!-- The default theme's background; ThemeService keeps it on the theme shown. -->
+    <meta name="theme-color" content="#0D0F11" />
     <!--
       First paint: copy the stored theme to <html data-theme> before the stylesheet paints, so a returning
       user never sees the default theme flash. Only `auto` is interpreted (what resolveTheme does, in two

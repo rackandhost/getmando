@@ -402,7 +402,8 @@ derived from it. A theme is the stylesheet `styles/themes/<id>.css`, selected by
 stored choice so the configured theme governs again: the configurator's Save calls it when the saved
 `settings.theme` differs from the one in force, before refreshing the live configuration, so the
 saved theme shows at once; saving anything else keeps the device's choice. One effect writes
-`data-theme` on `<html>`, the only DOM write (there is no `dark` class). The dashboard picks
+`data-theme` on `<html>` (there is no `dark` class) and `<meta name="theme-color">` from the theme's
+`swatch.bg`, which therefore must equal its `--bg`; these are the only DOM writes. The dashboard picks
 `lightBackgroundImage` or `darkBackgroundImage` from `info().background`.
 
 First paint: an inline script in `index.html` copies the stored value to `data-theme` before the
@@ -686,11 +687,16 @@ The [Dockerfile](Dockerfile) has three build stages:
    configuration, `entrypoint.sh`, a curl-based health check, the Node runtime and `tini`, and a
    writable `/app/config` mount directory.
 
+Mando is installable as a PWA: [public/manifest.webmanifest](public/manifest.webmanifest) (static; the
+name does not follow `metadata.title`), the icons in `public/img/icons/` and the tags in
+`src/index.html`. There is no service worker, so there is no offline start. The icons are not hashed
+and are cached for a year: give a replaced image a new file name.
+
 [nginx.conf](nginx.conf) serves the single-page application with an `index.html` fallback. Hashed
-static assets receive long immutable caching; the application shell and dashboard YAML are not
-cached. `/config/dashboard.yaml` (exact match, so no other file of the config directory is served)
-aliases `/app/config/dashboard.yaml`, `/api/` is proxied to the
-sidecar on `127.0.0.1:3000`, `/health` returns HTTP 200, and hidden files are denied. The default
+static assets receive long immutable caching; the application shell, the dashboard YAML and the
+manifest (served as `application/manifest+json`) are not cached. `/config/dashboard.yaml` (exact
+match, so no other file of the config directory is served) aliases `/app/config/dashboard.yaml`,
+`/api/` is proxied to the sidecar on `127.0.0.1:3000`, `/health` returns HTTP 200, and hidden files are denied. The default
 public YAML is part of a local Angular build, but the container location expects the mounted
 runtime file. `ENTRYPOINT` is `tini -- /entrypoint.sh`, which backgrounds the sidecar and execs
 nginx as the foreground process.
@@ -728,6 +734,7 @@ repository itself.
 | Theme or backgrounds           | `theme.registry.ts`, `ThemeService`, `ThemePickerComponent`, `SettingsService`, dashboard view | Registry-derived lists, precedence and unknown stored values, preview vs commit, storage failures, auto media changes, Save clearing the device choice, background slots, first paint |
 | Search or categories           | `SearchService`, `CategoryService`, `AppService`                           | Local UI state, computed filtering, keyboard behavior                  |
 | Notifications or errors        | Producer, `NotificationService`, `GlobalErrorHandler`                      | One notification owner, safe copy, diagnostics, root toast             |
+| Install (PWA) metadata or icons | `public/manifest.webmanifest`, `public/img/icons/`, `index.html`, `nginx.conf` | `pwa.spec.ts` (unit and browser), container MIME type and cache headers |
 | Deployment or config mount     | `angular.json`, Dockerfile, nginx config, `entrypoint.sh`                  | Output path, cache rules, mount path, `/api` proxy, health, multi-arch |
 | Kubernetes manifests           | `deploy/kubernetes/`, `docker-publish.yml`, `scripts/verify-k8s.mjs`       | `kubectl kustomize` + kubeconform, `npm run verify:k8s`, digest pin    |
 

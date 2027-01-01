@@ -293,6 +293,21 @@ checked per stage, so missing tooling makes a stage skip (exit 0) rather than fa
 
 ---
 
+## 📲 Install as an app
+
+Mando can be installed on a phone or desktop and opens from its own icon in a standalone window.
+Use your browser's menu: **Install app** in Chrome or Edge, **Add to Home Screen** in Safari on iOS.
+
+- **It needs HTTPS** (`localhost` also works). Opened as `http://192.0.2.10`, the dashboard works as
+  usual but the browser does not offer to install it.
+- **It needs the server.** There is no offline mode, and browsers do not prompt you to install it on
+  their own.
+- **Behind an authentication proxy**, the manifest is requested with your session cookies. If the
+  installed app has no icon, let `/img/icons/` through without authentication.
+- The installed app is always named **Mando**, whatever `metadata.title` says.
+
+---
+
 ## ⚙️ Configuration
 
 Mando's configuration is a single `dashboard.yaml` in the mounted config directory,

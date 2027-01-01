@@ -8,6 +8,7 @@ import {
   signal,
   type Signal,
 } from '@angular/core';
+import { Meta } from '@angular/platform-browser';
 
 import {
   resolveTheme,
@@ -23,8 +24,9 @@ import { NotificationService } from './notification.service';
 import { SettingsService } from './settings.service';
 
 /**
- * Owns which theme the app shows and applies it as `<html data-theme="<id>">`, the only DOM write:
- * each theme's stylesheet (`styles/themes/<id>.css`) is selected by that attribute.
+ * Owns which theme the app shows and applies it to the document: `<html data-theme="<id>">`, which
+ * selects the theme's stylesheet (`styles/themes/<id>.css`), and `<meta name="theme-color">`, which
+ * colours the browser's and the installed app's window chrome.
  *
  * Three layers, from the one that persists to the one that does not:
  * - `preference`: the device's stored choice if there is one, else `settings.theme` (may be `auto`);
@@ -35,6 +37,7 @@ import { SettingsService } from './settings.service';
 export class ThemeService {
   private readonly settingsService = inject(SettingsService);
   private readonly document = inject(DOCUMENT);
+  private readonly meta = inject(Meta);
   private readonly logger = inject(LoggerService);
   private readonly notifications = inject(NotificationService);
 
@@ -65,7 +68,10 @@ export class ThemeService {
     mediaQuery.addEventListener('change', onChange);
     inject(DestroyRef).onDestroy(() => mediaQuery.removeEventListener('change', onChange));
 
-    effect(() => this.document.documentElement.setAttribute('data-theme', this.theme()));
+    effect(() => {
+      this.document.documentElement.setAttribute('data-theme', this.theme());
+      this.meta.updateTag({ name: 'theme-color', content: this.info().swatch.bg });
+    });
   }
 
   /** Commits a registered theme: it becomes the stored preference (ending `auto` on this device). */
