@@ -26,6 +26,7 @@
 
 ### Bug Fixes
 
+- **Renaming a category in the configurator keeps its applications**: they followed the old ID, so the draft stopped being valid until each one was reassigned.
 - **The previous configuration is no longer public**: the web server answered `/config/dashboard.yaml.bak` (the copy made by every Save from the configurator) and `/config/dashboard.yaml.tmp` to anyone who asked, without the write token. Only `/config/dashboard.yaml` is served now. If the previous configuration held internal addresses you did not mean to expose, treat them as seen.
 
 ## v3.0.1
