@@ -299,8 +299,8 @@ UI changes are verified on the real surface: open the app in a browser, in both 
 - User-visible changes add an entry under `## Unreleased` in [CHANGELOG.md](CHANGELOG.md), in the
   existing sections (New Features, Changed, Bug Fixes, CI & Tooling, Testing & Quality,
   Documentation) and in user terms. Internal refactors and test-only changes do not.
-- Documentation changes follow the code: update `README.md` or `docs/` for user-facing behaviour and
-  `ARCHITECTURE.md` for ownership, flows or the change map in the same pull request.
+- Documentation follows the code in the same pull request: `README.md` or `docs/` for behaviour,
+  `ARCHITECTURE.md` for ownership and flows. Each release rebuilds and reruns `npm run screenshots`.
 - Never push to `main` or `develop` here directly, force-push, or list an agent as a commit
   co-author. The owner merges pull requests. Drafting a commit or PR does not authorize publishing.
 - Before working on an issue, check for an existing branch or pull request.
